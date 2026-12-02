@@ -125,7 +125,12 @@ function switchTab(tab, persist=true){
   if(!valid.includes(tab)) tab='today';
   state.activeTab=tab;
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===`${tab}View`));
-  document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  document.querySelectorAll('.nav-item').forEach(b=>{
+    const active=b.dataset.tab===tab;
+    b.classList.toggle('active',active);
+    if(active)b.setAttribute('aria-current','page');
+    else b.removeAttribute('aria-current');
+  });
   saveState();
   if(persist){ history.replaceState(null,'',`#${tab}`); window.scrollTo({top:0,behavior:'smooth'}); }
   if(tab==='adhkar') renderDhikr();
