@@ -9,6 +9,9 @@
     return value;
   }
 
+  let actionHandlerAttached = false;
+  let actionHandlerPending = null;
+
   async function sync(settings, options) {
     const native = bridge();
     if (!native || !Core) return { ok: false, code: 'not-native' };
@@ -30,16 +33,22 @@
   async function attachActionHandler() {
     const native = bridge();
     if (!native || typeof native.LocalNotifications.addListener !== 'function') return false;
-    await native.LocalNotifications.addListener('localNotificationActionPerformed', event => {
-      const extra = event && event.notification && event.notification.extra;
-      if (!extra || extra.app !== 'wird') return;
-      root.dispatchEvent(new CustomEvent('wird:native-notification-action', { detail: {
-        tab: extra.tab === 'adhkar' ? 'adhkar' : 'settings',
-        category: extra.category === 'morning' || extra.category === 'evening' ? extra.category : null,
-        reminder: typeof extra.reminder === 'string' ? extra.reminder : ''
-      }}));
-    });
-    return true;
+    if (actionHandlerAttached) return true;
+    if (actionHandlerPending) return actionHandlerPending;
+    actionHandlerPending = Promise.resolve()
+      .then(() => native.LocalNotifications.addListener('localNotificationActionPerformed', event => {
+        const extra = event && event.notification && event.notification.extra;
+        if (!extra || extra.app !== 'wird') return;
+        root.dispatchEvent(new CustomEvent('wird:native-notification-action', { detail: {
+          tab: extra.tab === 'adhkar' ? 'adhkar' : 'settings',
+          category: extra.category === 'morning' || extra.category === 'evening' ? extra.category : null,
+          reminder: typeof extra.reminder === 'string' ? extra.reminder : ''
+        }}));
+      }))
+      .then(() => { actionHandlerAttached = true; return true; })
+      .catch(() => false)
+      .finally(() => { actionHandlerPending = null; });
+    return actionHandlerPending;
   }
 
   root.WirdNativeReminders = Object.freeze({ isNative, platform, sync, scheduleTest, attachActionHandler });
