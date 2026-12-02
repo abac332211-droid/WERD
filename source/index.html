@@ -24,7 +24,7 @@
       </a>
       <div class="top-actions">
         <button class="icon-btn" id="themeToggle" type="button" title="تبديل المظهر" aria-label="تبديل المظهر">◐</button>
-        <button class="icon-btn" id="installButton" type="button" hidden title="تثبيت التطبيق">↓</button>
+        <button class="icon-btn" id="installButton" type="button" hidden title="تثبيت التطبيق" aria-label="تثبيت تطبيق وِرد">↓</button>
       </div>
     </header>
 
@@ -53,7 +53,7 @@
             <strong id="personalCount">0</strong><small>ورد أضفته بنفسك</small>
           </button>
           <button class="dash-card" data-tab="muhasabah">
-            <span class="dash-icon">۞</span><span class="dash-title">محاسبة النفس</span>
+            <span class="dash-icon" aria-hidden="true">◈</span><span class="dash-title">محاسبة النفس</span>
             <strong id="todayWirdPeriods">0 / 12</strong><small>مسارات اليوم</small>
           </button>
         </div>
@@ -77,7 +77,7 @@
           <button class="segment" data-category="sleep" role="tab" aria-selected="false">النوم والاستيقاظ</button>
         </div>
         <div class="toolbar">
-          <label class="search-box"><span>⌕</span><input id="dhikrSearch" type="search" placeholder="ابحث في الأذكار…" autocomplete="off"></label>
+          <label class="search-box" aria-label="البحث في الأذكار"><span aria-hidden="true">⌕</span><input id="dhikrSearch" type="search" aria-label="ابحث في الأذكار" placeholder="ابحث في الأذكار…" autocomplete="off"></label>
           <button class="filter-btn" id="favoritesFilter" type="button" aria-pressed="false">☆ المفضلة</button>
         </div>
         <div class="session-summary" id="sessionSummary"></div>
@@ -96,7 +96,7 @@
         <div class="panel">
           <div class="section-heading compact"><div><h2>تسجيل قراءة اليوم</h2><p>حدّث مقدار ما قرأته اليوم.</p></div><span class="today-chip">اليوم</span></div>
           <div class="daily-reading"><button class="round-step" data-action="quran-minus" aria-label="إنقاص صفحة">−</button><div class="reading-count"><strong id="quranTodayRead">0</strong><span>صفحة اليوم</span></div><button class="round-step primary" data-action="quran-plus" aria-label="إضافة صفحة">+</button></div>
-          <div class="field-row"><label for="quranCustomPages">أدخل عدد الصفحات التي قرأتها</label><div class="inline-form"><input type="number" min="0" max="604" id="quranCustomPages" inputmode="numeric" placeholder="مثلاً 5"><button class="btn btn-primary" id="quranSavePages">حفظ</button></div></div>
+          <div class="field-row"><label for="quranCustomPages">أدخل عدد الصفحات التي قرأتها</label><div class="inline-form"><input type="number" min="0" max="2000" id="quranCustomPages" inputmode="numeric" placeholder="مثلاً 5"><button class="btn btn-primary" id="quranSavePages">حفظ</button></div></div>
           <div id="quranTodayMessage" class="helper-text">ابدأ بما تيسر، وسجّل إنجازك.</div>
         </div>
         <div class="panel plan-panel">
@@ -150,6 +150,7 @@
           <div class="review-limbs-title">معاهدة الجوارح — اختر ما تريد استحضاره</div>
           <div class="review-limbs-grid" id="reviewLimbsGrid">
             <label><input class="review-limb" type="checkbox" value="العين"><span><b>العين</b><small>حفظ البصر</small></span></label>
+            <label><input class="review-limb" type="checkbox" value="الأذن"><span><b>الأذن</b><small>حفظ السمع</small></span></label>
             <label><input class="review-limb" type="checkbox" value="اللسان"><span><b>اللسان</b><small>حفظ اللسان</small></span></label>
             <label><input class="review-limb" type="checkbox" value="البطن"><span><b>البطن</b><small>تحرّي الحلال</small></span></label>
             <label><input class="review-limb" type="checkbox" value="الفرج"><span><b>الفرج</b><small>العفة والحفظ</small></span></label>
@@ -209,7 +210,7 @@
 
         <div class="panel review-summary-panel">
           <h2>ملخص يومك — بلا درجات</h2>
-          <p id="muhasabahDailySummary" class="helper-text">هذا ملخص لما سجلته فقط، وليس تقييمًا لدينك أو قبول عملك.</p>
+          <p class="helper-text">هذا ملخص لما سجلته فقط، وليس تقييمًا لدينك أو قبول عملك.</p><p id="muhasabahDailySummary" class="helper-text" aria-live="polite"></p>
         </div>
       </section>
 
@@ -242,12 +243,12 @@
     </main>
 
     <nav class="bottom-nav" aria-label="التنقل الرئيسي">
-      <button class="nav-item active" data-tab="today"><span>⌂</span><small>اليوم</small></button>
-      <button class="nav-item" data-tab="adhkar"><span>✧</span><small>الأذكار</small></button>
-      <button class="nav-item" data-tab="quran"><span>۞</span><small>القرآن</small></button>
-      <button class="nav-item" data-tab="awrad"><span>◎</span><small>أورادي</small></button>
-      <button class="nav-item" data-tab="muhasabah"><span>۞</span><small>المحاسبة</small></button>
-      <button class="nav-item" data-tab="settings"><span>⚙</span><small>الإعدادات</small></button>
+      <button class="nav-item active" data-tab="today" aria-current="page"><span aria-hidden="true">⌂</span><small>اليوم</small></button>
+      <button class="nav-item" data-tab="adhkar"><span aria-hidden="true">✧</span><small>الأذكار</small></button>
+      <button class="nav-item" data-tab="quran"><span aria-hidden="true">۞</span><small>القرآن</small></button>
+      <button class="nav-item" data-tab="awrad"><span aria-hidden="true">◎</span><small>أورادي</small></button>
+      <button class="nav-item" data-tab="muhasabah"><span aria-hidden="true">◈</span><small>المحاسبة</small></button>
+      <button class="nav-item" data-tab="settings"><span aria-hidden="true">⚙</span><small>الإعدادات</small></button>
     </nav>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
