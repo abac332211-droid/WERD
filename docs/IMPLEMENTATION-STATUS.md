@@ -1,31 +1,34 @@
-# WERD — حالة المستودع
+# WERD — Implementation Status
 
-**الحالة:** `SCAFFOLD_IN_PROGRESS`
-**مرجع المصدر المحلي:** WERD 1.3.0
-**SHA-256 لحزمة المصدر:** `8fe6d67a957a3b9524cbbcbcbccebc15de1c9b7e4aaed41d9800582dccf4d1f5`
+**Status:** `SOURCE_TRANSFER_PENDING`  
+**Target baseline:** WERD 1.3.0  
+**Original ZIP SHA-256:** `8fe6d67a957a3b9524cbbcbcbccebc15de1c9b7e4aaed41d9800582dccf4d1f5`
 
-## ما ثبت في هذا المستودع
-- مستودع رسمي باسم WERD وفرع `main`.
-- وثائق خارطة الطريق، ودراسة دمج كتاب ترتيب الأوراد، ومراجعة مصادر المحاسبة، وتقرير الجودة، وملاحظات Android.
-- سكربت استعادة مصمم للتحقق من SHA-256 قبل فك المصدر.
-- سير عمل أولي للتحقق وبناء Android.
+## Verified repository state
 
-## ما لم يثبت بعد
-- ملفات المصدر الكاملة لم تُستعد بعد داخل شجرة Git الحالية.
-- لا يوجد APK مبني من هذا المستودع.
-- لم تُشغّل اختبارات 35/35 من checkout لهذا المستودع.
-- لم يُجر اختبار ميداني للإشعارات على جهاز Android.
+- The GitHub repository exists and uses `main` as its initial working branch.
+- Project documentation has been separated under `docs/`.
+- A restore script and manual-only GitHub Actions workflows are present as scaffolding.
+- Automatic push/PR CI is intentionally disabled until the complete source archive is committed.
 
-## بوابة الإيداع
-لا تُعلن جاهزية المستودع ولا تنشر PWA أو APK قبل:
-1. إيداع جميع أجزاء أرشيف 1.3.0 في `source-archive/`.
-2. تشغيل `scripts/restore-source.sh` والتحقق من بصمة ZIP.
-3. تشغيل `npm run verify` من مجلد `source/` المستعاد.
-4. نشر PWA تجريبي وتشغيل اختبارات HTTP/المتصفح.
-5. بناء APK وتثبيته واختبار الإشعارات بعد الإغلاق على جهاز حقيقي.
+## Not yet completed
 
-## سياسة التغيير
-- لا تُعدّل `main` مباشرة بعد اكتمال التأسيس؛ استخدم فروعًا وطلبات دمج.
-- لا تُحذف النسخ الاحتياطية أو أدلة الفشل.
-- لا يُغلق أي اختبار دون سجل وبيئة وبصمة مصدر.
-- لا تُعامل الأرقام أو النسب على أنها مقياس للتقوى أو قبول العمل.
+- The complete 1.3.0 source tree has **not** been committed to this repository.
+- No reproducible checkout build has been run from this repository.
+- No APK has been built from this repository.
+- No Android device notification test has been completed.
+- The earlier 35/35 regression result belongs to the prepared local 1.3.0 package; it is not yet a CI result from this Git repository.
+
+## Next gates
+
+1. Commit every source-archive part and its manifest.
+2. Run `scripts/restore-source.sh`; it must verify the original ZIP SHA-256 before extraction.
+3. Run the regression suite from the restored checkout.
+4. Run a browser smoke test and verify all PWA assets resolve.
+5. Build the debug APK through the manual Android workflow.
+6. Install on a physical Android device; verify permission handling, scheduled morning/evening reminders, notification click navigation, reboot behavior, and battery-restriction behavior.
+7. Only then enable push/PR CI and consider a tagged release.
+
+## Evidence policy
+
+A source-level test is not a browser test. A successful Gradle build is not a device test. A scheduled notification shown in a pending list is not proof that it fires on time after process death or reboot. Keep these evidence classes separate.
