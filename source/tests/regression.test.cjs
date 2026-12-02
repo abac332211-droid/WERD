@@ -595,6 +595,13 @@ test('state v4 persists personal tracking modes, steps, archive state and daily 
   assert.equal(result.state.personalDone[today]['p-check'], true);
 });
 
+test('state v4 rejects reserved personal identifiers', () => {
+  const invalid = sampleState({
+    personal: [{ id: '__proto__', title: 'ورد', text: '', target: 1, kind: 'personal' }]
+  });
+  assert.equal(WirdCore.validateState(invalid).valid, false);
+});
+
 test('state v4 rejects invalid manual markers, impossible dates, unsafe keys and invalid steps', () => {
   assert.equal(WirdCore.validateState(sampleState({ personalDone: { [today]: { 'p-1': 'true' } } })).valid, false);
   assert.equal(WirdCore.validateState(sampleState({ personalDone: { '2026-02-30': { 'p-1': true } } })).valid, false);
