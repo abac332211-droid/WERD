@@ -11,6 +11,3 @@ node_modules/
 *.bak
 .env
 .env.*
-
-# Local restored source (rebuilt by scripts/restore-source.sh)
-source/
