@@ -9,18 +9,20 @@ const vm = require('node:vm');
 const WirdCore = require('../state-core.js');
 const ReminderCore = require('../reminder-core.js');
 const MuhasabahCore = require('../muhasabah-core.js');
+const WirdAwrad = require('../awrad-core.js');
 
 const root = path.resolve(__dirname, '..');
 const today = '2026-12-02';
 
 function sampleState(overrides = {}) {
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     theme: 'light',
     favorites: ['morning-ayat'],
     dailyCounts: { [today]: { 'morning:morning-ayat': 1 } },
     personal: [{ id: 'p-1', title: 'استغفار', text: 'أستغفر الله', target: 100, kind: 'dhikr' }],
     personalCounts: { [today]: { 'p-1': 5 } },
+    personalDone: {},
     quran: { pages: 604, days: 30, start: today, logs: { [today]: 12 } },
     reminders: { enabled: false, morning: '06:00', evening: '17:00', lastSent: {} },
     muhasabah: { days: {} },
@@ -59,15 +61,15 @@ test('state normalizer accepts the supported schema and preserves progress', () 
   assert.equal(result.valid, true);
   assert.equal(result.state.quran.logs[today], 12);
   assert.equal(result.state.personalCounts[today]['p-1'], 5);
-  assert.equal(result.state.schemaVersion, 3);
+  assert.equal(result.state.schemaVersion, 4);
 });
 
-test('v2 state migrates to v3 and keeps all previously stored Wird data', () => {
+test('v2 state migrates to v4 and keeps all previously stored Wird data', () => {
   const legacy = sampleState({ schemaVersion: 2 });
   delete legacy.muhasabah;
   const storage = new MemoryStorage({ [WirdCore.DEFAULT_KEYS.main]: JSON.stringify(legacy) });
   const loaded = storeFor(storage).load(() => sampleState());
-  assert.equal(loaded.state.schemaVersion, 3);
+  assert.equal(loaded.state.schemaVersion, 4);
   assert.equal(loaded.state.personal[0].id, 'p-1');
   assert.equal(loaded.state.quran.logs[today], 12);
   assert.equal(Object.keys(loaded.state.muhasabah.days).length, 0);
@@ -123,7 +125,7 @@ test('muhasabah content limits prevent oversized or unbounded daily records', ()
   assert.equal(WirdCore.validateState(sampleState({ muhasabah: tooManyDays })).valid, false);
 });
 
-test('eight visible review areas match the domain model and are accepted by the v3 state validator', () => {
+test('eight visible review areas match the domain model and are accepted by the v4 state validator', () => {
   const limbs = ['العين','الأذن','اللسان','البطن','الفرج','اليد','الرجل','القلب'];
   const state = sampleState({ muhasabah: { days: { [today]: { limbs } } } });
   assert.equal(WirdCore.validateState(state).valid, true);
@@ -159,7 +161,7 @@ test('hourly self-review cycles through neutral categories without producing a s
   assert.equal(Object.prototype.hasOwnProperty.call(summary, 'score'), false);
 });
 
-test('legacy unversioned state migrates to schema v3 without dropping user data', () => {
+test('legacy unversioned state migrates to schema v4 without dropping user data', () => {
   const legacy = sampleState();
   delete legacy.schemaVersion;
   const storage = new MemoryStorage({ [WirdCore.DEFAULT_KEYS.main]: JSON.stringify(legacy) });
@@ -168,7 +170,7 @@ test('legacy unversioned state migrates to schema v3 without dropping user data'
   assert.equal(loaded.state.quran.logs[today], 12);
   assert.equal(loaded.state.personal[0].id, 'p-1');
   assert.ok(loaded.notice.includes('تحديث') || loaded.notice.includes('ترحيل') || loaded.notice === '');
-  assert.equal(JSON.parse(storage.getItem(WirdCore.DEFAULT_KEYS.main)).schemaVersion, 3);
+  assert.equal(JSON.parse(storage.getItem(WirdCore.DEFAULT_KEYS.main)).schemaVersion, 4);
   assert.ok(storage.getItem(WirdCore.DEFAULT_KEYS.backup), 'original valid state is kept as recovery backup');
 });
 
@@ -187,17 +189,24 @@ test('prototype-polluting keys are rejected in nested state', () => {
   assert.equal(WirdCore.validateState(payload).valid, false);
 });
 
-test('backup version 3 validates and older v1/v2 backups remain importable', () => {
+test('v4 backup validates and v1/v2/v3 backups remain importable', () => {
   const backup = WirdCore.createBackup(sampleState(), '2026-12-02T00:00:00.000Z');
-  assert.equal(backup.formatVersion, 3);
+  assert.equal(backup.formatVersion, 4);
   assert.equal(WirdCore.validateBackup(backup).valid, true);
-  const older = { app: 'wird', version: 1, exportedAt: '2026-01-01T00:00:00Z', state: sampleState({ schemaVersion: 1 }) };
-  assert.equal(WirdCore.validateBackup(older).valid, true);
-  const v2 = { app: 'wird', formatVersion: 2, state: sampleState({ schemaVersion: 2 }) };
-  delete v2.state.muhasabah;
-  const migratedV2 = WirdCore.validateBackup(v2);
-  assert.equal(migratedV2.valid, true);
-  assert.equal(Object.keys(migratedV2.state.muhasabah.days).length, 0);
+  const v1 = { app: 'wird', version: 1, exportedAt: '2026-01-01T00:00:00Z', state: sampleState({ schemaVersion: 1 }) };
+  assert.equal(WirdCore.validateBackup(v1).valid, true);
+  const v2State = sampleState({ schemaVersion: 2 });
+  delete v2State.muhasabah;
+  assert.equal(WirdCore.validateBackup({ app: 'wird', formatVersion: 2, state: v2State }).valid, true);
+  const v3State = sampleState({ schemaVersion: 3 });
+  delete v3State.personalDone;
+  v3State.personal[0] = { id: 'p-1', title: 'استغفار', text: 'أستغفر الله', target: 100, kind: 'dhikr' };
+  const migrated = WirdCore.validateBackup({ app: 'wird', formatVersion: 3, state: v3State });
+  assert.equal(migrated.valid, true);
+  assert.equal(migrated.state.schemaVersion, 4);
+  assert.equal(migrated.state.personal[0].mode, 'count');
+  assert.equal(migrated.state.personal[0].step, 1);
+  assert.deepEqual(Object.keys(migrated.state.personalDone), []);
   assert.equal(WirdCore.validateBackup({ app: 'wird', version: 99, state: sampleState() }).valid, false);
 });
 
@@ -250,7 +259,7 @@ test('failed transactional import restores the old main and backup values', () =
   });
   let failed = false;
   selective.failWrite = (key, value) => {
-    if (!failed && key === WirdCore.DEFAULT_KEYS.main && value.includes('"theme":"dark"') && value.includes('"schemaVersion":3')) {
+    if (!failed && key === WirdCore.DEFAULT_KEYS.main && value.includes('"theme":"dark"') && value.includes('"schemaVersion":4')) {
       failed = true;
       return true;
     }
@@ -326,7 +335,7 @@ test('startup recovers an interrupted import before loading state', () => {
 
 test('service worker deletes only caches belonging to Wird and skips missing precache assets', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.match(sw, /const CACHE_NAME = 'wird-shell-v1\.3\.0'/);
+  assert.match(sw, /const CACHE_NAME = 'wird-shell-v1\.4\.0'/);
   assert.match(sw, /key\.startsWith\(CACHE_PREFIX\)/);
   assert.doesNotMatch(sw, /keys\.filter\(k\s*=>\s*k\s*!==\s*CACHE_NAME\)/);
   assert.match(sw, /cache\.add\(asset\)\.catch/);
@@ -343,19 +352,20 @@ test('PWA manifest references all app shell files and browser loads the core bef
   assert.ok(html.indexOf('native-bridge.bundle.js') < html.indexOf('native-reminders.js'));
   assert.ok(html.indexOf('native-reminders.js') < html.indexOf('app.js'));
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '1.3.0');
+  assert.equal(pkg.version, '1.4.0');
   assert.ok(sw.includes(`wird-shell-v${pkg.version}`));
   assert.equal(manifest.lang, 'ar');
   assert.equal(manifest.dir, 'rtl');
   assert.ok(html.indexOf('muhasabah-core.js') < html.indexOf('app.js'));
+  assert.ok(html.indexOf('awrad-core.js') < html.indexOf('app.js'));
   assert.ok(html.includes('muhasabahView'));
   assert.ok(html.includes('data-tab="muhasabah"'));
-  for (const asset of ['./index.html','./styles.css','./state-core.js','./muhasabah-core.js','./reminder-core.js','./native-bridge.bundle.js','./native-reminders.js','./app.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png']) {
+  for (const asset of ['./index.html','./styles.css','./state-core.js','./muhasabah-core.js','./awrad-core.js','./reminder-core.js','./native-bridge.bundle.js','./native-reminders.js','./app.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png']) {
     assert.ok(fs.existsSync(path.join(root, asset.replace(/^\.\//, ''))), `asset exists: ${asset}`);
     assert.ok(sw.includes(asset), `asset is precached: ${asset}`);
   }
   assert.match(html, /Content-Security-Policy/);
-  assert.match(html, /الإصدار 1\.3\.0/);
+  assert.match(html, /الإصدار 1\.4\.0/);
 });
 
 test('self-review interface wires every persisted field and six maqamat to real controls', () => {
@@ -377,7 +387,7 @@ test('self-review interface wires every persisted field and six maqamat to real 
 });
 
 test('all first-party JavaScript files pass the Node syntax checker', () => {
-  for (const file of ['state-core.js','muhasabah-core.js','reminder-core.js','native-bridge-entry.mjs','native-bridge.bundle.js','native-reminders.js','app.js','sw.js']) {
+  for (const file of ['state-core.js','muhasabah-core.js','awrad-core.js','reminder-core.js','native-bridge-entry.mjs','native-bridge.bundle.js','native-reminders.js','app.js','sw.js']) {
     execFileSync(process.execPath, ['--check', path.join(root, file)], { stdio: 'pipe' });
   }
 });
@@ -564,4 +574,117 @@ test('native notification action listener attaches once across repeated schedule
   const second = await window.WirdNativeReminders.attachActionHandler();
   assert.equal(second, true);
   assert.equal(registrations, 1);
+});
+
+
+test('state v4 persists personal tracking modes, steps, archive state and daily manual checks', () => {
+  const data = sampleState({
+    personal: [
+      { id: 'p-count', title: 'استغفار', text: '', target: 1000, kind: 'dhikr', mode: 'count', step: 100 },
+      { id: 'p-check', title: 'سورة الملك', text: 'قبل النوم', target: 1, kind: 'quran', mode: 'check', step: 1 },
+      { id: 'p-old', title: 'ورد مؤرشف', text: '', target: 20, mode: 'count', step: 1, archived: true }
+    ],
+    personalCounts: { [today]: { 'p-count': 300 } },
+    personalDone: { [today]: { 'p-check': true } }
+  });
+  const result = WirdCore.validateState(data);
+  assert.equal(result.valid, true, result.error);
+  assert.equal(result.state.personal[0].step, 100);
+  assert.equal(result.state.personal[1].mode, 'check');
+  assert.equal(result.state.personal[2].archived, true);
+  assert.equal(result.state.personalDone[today]['p-check'], true);
+});
+
+test('state v4 rejects invalid manual markers, impossible dates, unsafe keys and invalid steps', () => {
+  assert.equal(WirdCore.validateState(sampleState({ personalDone: { [today]: { 'p-1': 'true' } } })).valid, false);
+  assert.equal(WirdCore.validateState(sampleState({ personalDone: { '2026-02-30': { 'p-1': true } } })).valid, false);
+  const unsafe = JSON.parse(JSON.stringify(sampleState()));
+  unsafe.personalDone = { [today]: JSON.parse('{"__proto__":true}') };
+  assert.equal(WirdCore.validateState(unsafe).valid, false);
+  assert.equal(WirdCore.validateState(sampleState({
+    personal: [{ id: 'p-1', title: 'ورد', text: '', target: 10, mode: 'count', step: 11 }]
+  })).valid, false);
+});
+
+test('v3 legacy personal awrad retain one-by-one counting after migration', () => {
+  const legacy = sampleState({ schemaVersion: 3 });
+  delete legacy.personalDone;
+  legacy.personal[0] = { id: 'p-1', title: 'استغفار', text: 'أستغفر الله', target: 100, kind: 'dhikr' };
+  const result = WirdCore.validateState(legacy);
+  assert.equal(result.valid, true);
+  assert.equal(result.state.personal[0].mode, 'count');
+  assert.equal(result.state.personal[0].step, 1);
+  assert.equal(result.state.personalCounts[today]['p-1'], 5);
+});
+
+test('manual misbahah adds configured batches and clamps exactly at the target', () => {
+  const wird = WirdAwrad.normalizeWird({ id: 'p-1', title: 'الاستغفار', target: 1000, step: 100, mode: 'count' });
+  let count = 0;
+  for (let i = 0; i < 9; i += 1) count = WirdAwrad.applyBatchDelta(count, 100, 1000);
+  assert.equal(count, 900);
+  count = WirdAwrad.applyBatchDelta(count, 100, 1000);
+  assert.equal(count, 1000);
+  assert.equal(WirdAwrad.applyBatchDelta(count, 100, 1000), 1000);
+  const progress = WirdAwrad.getProgress(wird, { 'p-1': count }, {});
+  assert.equal(progress.autoDone, true);
+  assert.equal(progress.done, true);
+  assert.equal(progress.remaining, 0);
+});
+
+test('misbahah undo never becomes negative and fractional deltas are ignored', () => {
+  assert.equal(WirdAwrad.applyBatchDelta(250, -100, 1000), 150);
+  assert.equal(WirdAwrad.applyBatchDelta(20, -100, 1000), 0);
+  assert.equal(WirdAwrad.applyBatchDelta(10, 1.5, 1000), 10);
+});
+
+test('manual completion is independent from partial counter progress', () => {
+  const wird = WirdAwrad.normalizeWird({ id: 'p-1', title: 'ورد', target: 100, step: 10, mode: 'count' });
+  const partial = { 'p-1': 40 };
+  assert.equal(WirdAwrad.isCompleted(wird, partial, { 'p-1': true }), true);
+  assert.equal(WirdAwrad.getCount(wird, partial), 40);
+  assert.equal(WirdAwrad.isCompleted(wird, partial, {}), false);
+});
+
+test('check-only personal wird completes using manual check without a counter', () => {
+  const wird = WirdAwrad.normalizeWird({ id: 'p-check', title: 'قراءة الملك', target: 1, mode: 'check' });
+  assert.equal(wird.mode, 'check');
+  assert.equal(WirdAwrad.isCompleted(wird, {}, {}), false);
+  assert.equal(WirdAwrad.isCompleted(wird, {}, { 'p-check': true }), true);
+  assert.equal(WirdAwrad.getProgress(wird, {}, { 'p-check': true }).percent, 100);
+});
+
+test('daily summary excludes archived entries and history follows selected date', () => {
+  const active = WirdAwrad.normalizeWird({ id: 'p-1', title: 'استغفار', target: 10, step: 1, mode: 'count' });
+  const archived = WirdAwrad.normalizeWird({ id: 'p-2', title: 'قديم', target: 1, mode: 'check', archived: true });
+  assert.deepEqual(WirdAwrad.summarizeDay([active, archived], { 'p-1': 2 }, {}), {
+    total: 1, done: 0, remaining: 1
+  });
+  const history = WirdAwrad.getWirdHistory(active, {
+    '2026-12-01': { 'p-1': 10 }, '2026-12-02': { 'p-1': 2 }
+  }, {}, '2026-12-02', 7);
+  assert.equal(history.length, 7);
+  assert.equal(history[5].dateKey, '2026-12-01');
+  assert.equal(history[5].status, 'done');
+  assert.equal(history[6].dateKey, '2026-12-02');
+  assert.equal(history[6].status, 'partial');
+});
+
+test('awrad core rejects impossible dates and unsafe IDs', () => {
+  assert.equal(WirdAwrad.isDateKey('2026-12-02'), true);
+  assert.equal(WirdAwrad.isDateKey('2026-02-30'), false);
+  assert.equal(WirdAwrad.normalizeWird({ id: '__proto__', title: 'باطل', target: 1 }), null);
+});
+
+test('awrad interface wires date, archive, filters and safe text rendering', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.match(html, /id="awradSelectedDate"/);
+  assert.match(html, /id="awradArchiveToggle"/);
+  assert.match(html, /data-awrad-filter="remaining"/);
+  assert.match(html, /name="step"/);
+  assert.match(app, /list\.replaceChildren\(\)/);
+  assert.match(app, /description\.textContent = wird\.text/);
+  assert.match(app, /wird-toggle-done/);
+  assert.match(app, /wird-delta/);
+  assert.match(app, /wird-archive/);
 });
