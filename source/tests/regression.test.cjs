@@ -122,10 +122,16 @@ test('muhasabah content limits prevent oversized or unbounded daily records', ()
   assert.equal(WirdCore.validateState(sampleState({ muhasabah: tooManyDays })).valid, false);
 });
 
-test('eight review commitments including hearing are accepted by the v3 state validator', () => {
+test('eight visible review areas match the domain model and are accepted by the v3 state validator', () => {
   const limbs = ['العين','الأذن','اللسان','البطن','الفرج','اليد','الرجل','القلب'];
   const state = sampleState({ muhasabah: { days: { [today]: { limbs } } } });
   assert.equal(WirdCore.validateState(state).valid, true);
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const visibleLimbs = Array.from(html.matchAll(/class="review-limb" type="checkbox" value="([^"]+)"/g), match => match[1]);
+  assert.deepEqual(visibleLimbs, limbs);
+  assert.deepEqual(MuhasabahCore.LIMBS.map(item => item.id), limbs);
+  assert.equal(MuhasabahCore.LIMBS.find(item => item.id === 'القلب').group, 'الباطن');
+  assert.equal(MuhasabahCore.LIMBS.filter(item => item.group === 'الجوارح').length, 7);
 });
 
 test('book-based time plan has seven day slots, four night slots and one sleep slot without invented clock times', () => {
@@ -524,4 +530,13 @@ test('HTML document IDs are unique and all referenced first-party assets exist',
     assert.ok(safePath.startsWith(root + path.sep), `asset path must stay inside project: ${ref}`);
     assert.ok(fs.existsSync(safePath), `referenced asset exists: ${ref}`);
   }
+});
+
+test('active navigation keeps aria-current synchronized with the selected tab', () => {
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const switchTab = app.match(/function switchTab\(tab, persist=true\)\s*\{([\s\S]*?)\n\}/);
+  assert.ok(switchTab, 'switchTab function exists');
+  assert.match(switchTab[1], /b\.setAttribute\('aria-current','page'\)/);
+  assert.match(switchTab[1], /b\.removeAttribute\('aria-current'\)/);
+  assert.match(switchTab[1], /b\.dataset\.tab===tab/);
 });
