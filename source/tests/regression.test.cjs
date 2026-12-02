@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const WirdCore = require('../state-core.js');
 const ReminderCore = require('../reminder-core.js');
 const MuhasabahCore = require('../muhasabah-core.js');
@@ -115,7 +116,7 @@ test('muhasabah content limits prevent oversized or unbounded daily records', ()
   const tooManyCommitments = sampleState({ muhasabah: { days: { [today]: { commitments: Array.from({length:31}, (_,i)=>({id:`c-${i}`,title:'عهد'})) } } } });
   assert.equal(WirdCore.validateState(tooManyCommitments).valid, false);
   const start = Date.UTC(2010, 0, 1);
-  const manyDays = Object.create(null);
+  const manyDays = {};
   for (let i = 0; i < 3661; i++) { const d = new Date(start + i * 86400000); const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}-${String(d.getUTCDate()).padStart(2,'0')}`; manyDays[key] = {}; }
   const tooManyDays = { days: manyDays };
   assert.equal(WirdCore.validateState(sampleState({ muhasabah: tooManyDays })).valid, false);
@@ -230,14 +231,6 @@ test('transactional import commits only after read-back verification', () => {
 test('failed transactional import restores the old main and backup values', () => {
   const oldMain = JSON.stringify(sampleState({ theme: 'light' }));
   const oldBackup = JSON.stringify(sampleState({ theme: 'dark' }));
-  const storage = new MemoryStorage({
-    [WirdCore.DEFAULT_KEYS.main]: oldMain,
-    [WirdCore.DEFAULT_KEYS.backup]: oldBackup
-  }, (key, value) => key === WirdCore.DEFAULT_KEYS.main && value.includes('"theme":"dark"') === false && value.includes('"theme":"light"') === false);
-  const store = storeFor(storage);
-  store.load(() => sampleState());
-  // Trigger a one-off failure only for the new imported state payload.
-  storage.failed = true; // reset failure flag state, then arm a selective one below
   const selective = new MemoryStorage({
     [WirdCore.DEFAULT_KEYS.main]: oldMain,
     [WirdCore.DEFAULT_KEYS.backup]: oldBackup
@@ -370,10 +363,9 @@ test('self-review interface wires every persisted field and six maqamat to real 
   assert.doesNotMatch(html, /درجة الإيمان|مقياس التقوى|أفضل مستخدم/);
 });
 
-test('all first-party JavaScript files have valid syntax', () => {
-  for (const file of ['state-core.js','muhasabah-core.js','reminder-core.js','native-bridge.bundle.js','native-reminders.js','app.js','sw.js']) {
-    const source = fs.readFileSync(path.join(root, file), 'utf8');
-    assert.ok(source.length > 0, `${file} is not empty`);
+test('all first-party JavaScript files pass the Node syntax checker', () => {
+  for (const file of ['state-core.js','muhasabah-core.js','reminder-core.js','native-bridge-entry.mjs','native-bridge.bundle.js','native-reminders.js','app.js','sw.js']) {
+    execFileSync(process.execPath, ['--check', path.join(root, file)], { stdio: 'pipe' });
   }
 });
 
