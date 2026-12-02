@@ -21,7 +21,7 @@
   });
   const ALLOWED_TABS = new Set(['today', 'adhkar', 'quran', 'awrad', 'muhasabah', 'settings']);
   const MUHASABAH_HOUR_STATES = new Set(['worship', 'repair', 'permissible']);
-  const MUHASABAH_LIMBS = new Set(['العين', 'اللسان', 'البطن', 'الفرج', 'اليد', 'الرجل', 'القلب']);
+  const MUHASABAH_LIMBS = new Set(['العين', 'الأذن', 'اللسان', 'البطن', 'الفرج', 'اليد', 'الرجل', 'القلب']);
   const MUHASABAH_PERIOD_IDS = new Set([
     'dawn-sunrise', 'sunrise-zawal-1', 'sunrise-zawal-2',
     'zawal-asr-1', 'zawal-asr-2', 'asr-maghrib-1', 'asr-maghrib-2',
@@ -110,7 +110,7 @@
 
       const intention = rawDay.intention === undefined ? '' : boundedString(rawDay.intention, 500, `muhasabah.days.${date}.intention`, true);
       const limbsInput = rawDay.limbs === undefined ? [] : rawDay.limbs;
-      if (!Array.isArray(limbsInput) || limbsInput.length > 7) throw new WirdValidationError('Invalid body-part commitments', `muhasabah.days.${date}.limbs`);
+      if (!Array.isArray(limbsInput) || limbsInput.length > 8) throw new WirdValidationError('Invalid body-part commitments', `muhasabah.days.${date}.limbs`);
       const limbs = [];
       const limbSet = new Set();
       for (const limb of limbsInput) {
