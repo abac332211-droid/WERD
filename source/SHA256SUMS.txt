@@ -25,8 +25,8 @@ a3dcb3abb8bdf2dbf8eab326e4211995094ae3045d484c8140185fa0337a7d00  ./reminder-cor
 f966adf0279366f1141cc6c2c0f7e7e85eb4f239533171db4d07fb9c10defba4  ./resources/android/drawable/ic_stat_wird.xml
 a21f759cd286c5dd01a8f25f142674bd40c91757644eedc11fcdfa05b19277a7  ./resources/android/raw/wird_chime.wav
 3dae8331f09d8e4ae2a05a87468264001b27b156156eed2959a3c2cb24aece53  ./start_windows.bat
-cff5c2388ec0edcb16e097140846d8d508ad113efcf856b8fe53cfed421fc814  ./state-core.js
+177fc2cebf5eb53b4e3c03dcc0d45f9d539cb4a2a456135d2debcd2d0f8ffe3c  ./state-core.js
 a0a89bc85ea14211810789cbad11c2598d4364a1e4b31edc3a33263354e158fe  ./styles.css
 6a2db49de606df632fd4365e34ad16d1b2d41ba9b03f19bf485da6e73c174108  ./sw.js
-8d0566810560adba9a547b619efbe6510ff93fb427c462935ac60fbc70dffb31  ./tests/regression.test.cjs
+d3fb0e6d79141a28fdd0b9c658428a86aa7cdd69a7326c11c3081b2c2e3f3ed8  ./tests/regression.test.cjs
 327b3c7f09986ed32982280c40937b7f9f78947b4875b21d816756f24299defb  ./awrad-core.js
