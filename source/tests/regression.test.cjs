@@ -166,7 +166,7 @@ test('legacy unversioned state migrates to schema v4 without dropping user data'
   delete legacy.schemaVersion;
   const storage = new MemoryStorage({ [WirdCore.DEFAULT_KEYS.main]: JSON.stringify(legacy) });
   const loaded = storeFor(storage).load(() => sampleState({ dailyCounts: {}, personal: [], personalCounts: {}, quran: { pages: 604, days: 30, start: today, logs: {} } }));
-  assert.equal(loaded.state.schemaVersion, 3);
+  assert.equal(loaded.state.schemaVersion, 4);
   assert.equal(loaded.state.quran.logs[today], 12);
   assert.equal(loaded.state.personal[0].id, 'p-1');
   assert.ok(loaded.notice.includes('تحديث') || loaded.notice.includes('ترحيل') || loaded.notice === '');
