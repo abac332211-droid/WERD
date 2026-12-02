@@ -327,7 +327,7 @@ test('startup recovers an interrupted import before loading state', () => {
 
 test('service worker deletes only caches belonging to Wird and skips missing precache assets', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.match(sw, /const CACHE_NAME = 'wird-shell-v1\.3\.0'/);
+  assert.match(sw, /const CACHE_NAME = 'wird-shell-v1\.3\.1'/);
   assert.match(sw, /key\.startsWith\(CACHE_PREFIX\)/);
   assert.doesNotMatch(sw, /keys\.filter\(k\s*=>\s*k\s*!==\s*CACHE_NAME\)/);
   assert.match(sw, /cache\.add\(asset\)\.catch/);
@@ -344,19 +344,20 @@ test('PWA manifest references all app shell files and browser loads the core bef
   assert.ok(html.indexOf('native-bridge.bundle.js') < html.indexOf('native-reminders.js'));
   assert.ok(html.indexOf('native-reminders.js') < html.indexOf('app.js'));
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '1.3.0');
+  assert.equal(pkg.version, '1.3.1');
   assert.ok(sw.includes(`wird-shell-v${pkg.version}`));
   assert.equal(manifest.lang, 'ar');
   assert.equal(manifest.dir, 'rtl');
-  assert.ok(html.indexOf('muhasabah-core.js') < html.indexOf('app.js'));
+  assert.ok(html.indexOf('muhasabah-core.js') < html.indexOf('session-core.js'));
+  assert.ok(html.indexOf('session-core.js') < html.indexOf('app.js'));
   assert.ok(html.includes('muhasabahView'));
   assert.ok(html.includes('data-tab="muhasabah"'));
-  for (const asset of ['./index.html','./styles.css','./state-core.js','./muhasabah-core.js','./reminder-core.js','./native-bridge.bundle.js','./native-reminders.js','./app.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png']) {
+  for (const asset of ['./index.html','./styles.css','./state-core.js','./muhasabah-core.js','./session-core.js','./reminder-core.js','./native-bridge.bundle.js','./native-reminders.js','./app.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png']) {
     assert.ok(fs.existsSync(path.join(root, asset.replace(/^\.\//, ''))), `asset exists: ${asset}`);
     assert.ok(sw.includes(asset), `asset is precached: ${asset}`);
   }
   assert.match(html, /Content-Security-Policy/);
-  assert.match(html, /الإصدار 1\.3\.0/);
+  assert.match(html, /الإصدار 1\.3\.1/);
 });
 
 test('self-review interface wires every persisted field and six maqamat to real controls', () => {
