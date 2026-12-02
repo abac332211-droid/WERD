@@ -1,0 +1,9 @@
+node_modules/
+android/
+ios/
+web/
+dist/
+release-web/
+*.log
+.DS_Store
+Thumbs.db

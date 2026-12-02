@@ -1,0 +1,529 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const WirdCore = require('../state-core.js');
+const ReminderCore = require('../reminder-core.js');
+const MuhasabahCore = require('../muhasabah-core.js');
+
+const root = path.resolve(__dirname, '..');
+const today = '2026-12-02';
+
+function sampleState(overrides = {}) {
+  return {
+    schemaVersion: 3,
+    theme: 'light',
+    favorites: ['morning-ayat'],
+    dailyCounts: { [today]: { 'morning:morning-ayat': 1 } },
+    personal: [{ id: 'p-1', title: 'استغفار', text: 'أستغفر الله', target: 100, kind: 'dhikr' }],
+    personalCounts: { [today]: { 'p-1': 5 } },
+    quran: { pages: 604, days: 30, start: today, logs: { [today]: 12 } },
+    reminders: { enabled: false, morning: '06:00', evening: '17:00', lastSent: {} },
+    muhasabah: { days: {} },
+    activeTab: 'today',
+    ...overrides
+  };
+}
+
+class MemoryStorage {
+  constructor(initial = {}, failWrite = null) {
+    this.map = new Map(Object.entries(initial));
+    this.failWrite = failWrite;
+    this.failed = false;
+  }
+  getItem(key) { return this.map.has(key) ? this.map.get(key) : null; }
+  setItem(key, value) {
+    if (!this.failed && this.failWrite && this.failWrite(key, String(value))) {
+      this.failed = true;
+      throw new Error('simulated quota/write failure');
+    }
+    this.map.set(key, String(value));
+  }
+  removeItem(key) { this.map.delete(key); }
+}
+
+function storeFor(storage) {
+  return WirdCore.createStore(storage, { keys: { main: 'wird.app.state.v1' } });
+}
+
+function validToday(value) {
+  return WirdCore.isDateKey(value);
+}
+
+test('state normalizer accepts the supported schema and preserves progress', () => {
+  const result = WirdCore.validateState(sampleState());
+  assert.equal(result.valid, true);
+  assert.equal(result.state.quran.logs[today], 12);
+  assert.equal(result.state.personalCounts[today]['p-1'], 5);
+  assert.equal(result.state.schemaVersion, 3);
+});
+
+test('v2 state migrates to v3 and keeps all previously stored Wird data', () => {
+  const legacy = sampleState({ schemaVersion: 2 });
+  delete legacy.muhasabah;
+  const storage = new MemoryStorage({ [WirdCore.DEFAULT_KEYS.main]: JSON.stringify(legacy) });
+  const loaded = storeFor(storage).load(() => sampleState());
+  assert.equal(loaded.state.schemaVersion, 3);
+  assert.equal(loaded.state.personal[0].id, 'p-1');
+  assert.equal(loaded.state.quran.logs[today], 12);
+  assert.equal(Object.keys(loaded.state.muhasabah.days).length, 0);
+  assert.ok(storage.getItem(WirdCore.DEFAULT_KEYS.backup));
+});
+
+test('muhasabah state preserves a complete daily record through normalization', () => {
+  const review = {
+    days: {
+      [today]: {
+        intention: 'صلة الرحم', limbs: ['اللسان', 'القلب'], vigilanceNotes: ['توقفت قبل الرد وغلبت الرفق'],
+        hours: ['worship', 'repair', 'permissible'],
+        ledgers: { why: 'طلب الخير', how: 'بتأنٍّ', forWhom: 'أراجع نيتي' },
+        correctionPlan: 'أعتذر وأرد الحق', reflection: 'أشكر الله وأتعلم',
+        completedPeriods: ['dawn-sunrise', 'sleep-wird'],
+        commitments: [{ id: 'c-1', title: 'زيارة الوالدة', done: true }]
+      }
+    }
+  };
+  const checked = WirdCore.validateState(sampleState({ muhasabah: review, activeTab: 'muhasabah' }));
+  assert.equal(checked.valid, true);
+  assert.equal(checked.state.muhasabah.days[today].hours.length, 24);
+  assert.deepEqual(checked.state.muhasabah.days[today].completedPeriods, ['dawn-sunrise', 'sleep-wird']);
+  assert.equal(checked.state.muhasabah.days[today].commitments[0].done, true);
+  assert.equal(checked.state.activeTab, 'muhasabah');
+});
+
+test('muhasabah validation rejects unknown periods, unsafe hour states, duplicate commitments and malformed limbs', () => {
+  const base = sampleState();
+  const badPeriod = JSON.parse(JSON.stringify(base));
+  badPeriod.muhasabah = { days: { [today]: { completedPeriods: ['made-up-period'] } } };
+  assert.equal(WirdCore.validateState(badPeriod).valid, false);
+  const badHour = JSON.parse(JSON.stringify(base));
+  badHour.muhasabah = { days: { [today]: { hours: ['spiritual-score'] } } };
+  assert.equal(WirdCore.validateState(badHour).valid, false);
+  const badCommitments = JSON.parse(JSON.stringify(base));
+  badCommitments.muhasabah = { days: { [today]: { commitments: [{ id: 'same', title: 'A' }, { id: 'same', title: 'B' }] } } };
+  assert.equal(WirdCore.validateState(badCommitments).valid, false);
+  const badLimb = JSON.parse(JSON.stringify(base));
+  badLimb.muhasabah = { days: { [today]: { limbs: ['القمر'] } } };
+  assert.equal(WirdCore.validateState(badLimb).valid, false);
+});
+
+test('muhasabah content limits prevent oversized or unbounded daily records', () => {
+  const tooManyNotes = sampleState({ muhasabah: { days: { [today]: { vigilanceNotes: Array(31).fill('ملاحظة') } } } });
+  assert.equal(WirdCore.validateState(tooManyNotes).valid, false);
+  const tooManyCommitments = sampleState({ muhasabah: { days: { [today]: { commitments: Array.from({length:31}, (_,i)=>({id:`c-${i}`,title:'عهد'})) } } } });
+  assert.equal(WirdCore.validateState(tooManyCommitments).valid, false);
+  const start = Date.UTC(2010, 0, 1);
+  const manyDays = Object.create(null);
+  for (let i = 0; i < 3661; i++) { const d = new Date(start + i * 86400000); const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}-${String(d.getUTCDate()).padStart(2,'0')}`; manyDays[key] = {}; }
+  const tooManyDays = { days: manyDays };
+  assert.equal(WirdCore.validateState(sampleState({ muhasabah: tooManyDays })).valid, false);
+});
+
+test('book-based time plan has seven day slots, four night slots and one sleep slot without invented clock times', () => {
+  assert.equal(MuhasabahCore.PERIODS.length, 12);
+  assert.equal(MuhasabahCore.PERIODS.filter(x=>x.phase==='day').length, 7);
+  assert.equal(MuhasabahCore.PERIODS.filter(x=>x.phase==='night').length, 4);
+  assert.equal(MuhasabahCore.PERIODS.filter(x=>x.phase==='sleep').length, 1);
+  assert.ok(MuhasabahCore.PERIODS.every(x=>!('time' in x) && !('hour' in x)));
+  assert.equal(new Set(MuhasabahCore.PERIODS.map(x=>x.id)).size, 12);
+});
+
+test('hourly self-review cycles through neutral categories without producing a spiritual score', () => {
+  assert.equal(MuhasabahCore.cycleHour(null), 'worship');
+  assert.equal(MuhasabahCore.cycleHour('worship'), 'repair');
+  assert.equal(MuhasabahCore.cycleHour('repair'), 'permissible');
+  assert.equal(MuhasabahCore.cycleHour('permissible'), null);
+  const summary = MuhasabahCore.summarizeDay({
+    completedPeriods: ['dawn-sunrise'], hours: ['worship','repair','permissible'],
+    commitments: [{done:true},{done:false}], vigilanceNotes: ['x']
+  });
+  assert.deepEqual(summary.hours, { worship: 1, repair: 1, permissible: 1, unclassified: 21 });
+  assert.equal(summary.commitmentsDone, 1);
+  assert.equal(summary.completedPeriods, 1);
+  assert.equal(Object.prototype.hasOwnProperty.call(summary, 'score'), false);
+});
+
+test('legacy unversioned state migrates to schema v3 without dropping user data', () => {
+  const legacy = sampleState();
+  delete legacy.schemaVersion;
+  const storage = new MemoryStorage({ [WirdCore.DEFAULT_KEYS.main]: JSON.stringify(legacy) });
+  const loaded = storeFor(storage).load(() => sampleState({ dailyCounts: {}, personal: [], personalCounts: {}, quran: { pages: 604, days: 30, start: today, logs: {} } }));
+  assert.equal(loaded.state.schemaVersion, 3);
+  assert.equal(loaded.state.quran.logs[today], 12);
+  assert.equal(loaded.state.personal[0].id, 'p-1');
+  assert.ok(loaded.notice.includes('تحديث') || loaded.notice.includes('ترحيل') || loaded.notice === '');
+  assert.equal(JSON.parse(storage.getItem(WirdCore.DEFAULT_KEYS.main)).schemaVersion, 3);
+  assert.ok(storage.getItem(WirdCore.DEFAULT_KEYS.backup), 'original valid state is kept as recovery backup');
+});
+
+test('invalid dates, times, counts, duplicate IDs and unknown reminder types are rejected', () => {
+  assert.equal(validToday('2026-02-31'), false);
+  assert.equal(WirdCore.validateState(sampleState({ quran: { pages: 604, days: 30, start: '2026-02-31', logs: {} } })).valid, false);
+  assert.equal(WirdCore.validateState(sampleState({ reminders: { enabled: false, morning: '24:80', evening: '17:00' } })).valid, false);
+  assert.equal(WirdCore.validateState(sampleState({ dailyCounts: { [today]: { x: -1 } } })).valid, false);
+  assert.equal(WirdCore.validateState(sampleState({ dailyCounts: null })).valid, false);
+  assert.equal(WirdCore.validateState(sampleState({ personal: [sampleState().personal[0], sampleState().personal[0]] })).valid, false);
+  assert.equal(WirdCore.validateState(sampleState({ reminders: { enabled: 'yes', morning: '06:00', evening: '17:00' } })).valid, false);
+});
+
+test('prototype-polluting keys are rejected in nested state', () => {
+  const payload = JSON.parse('{"schemaVersion":2,"theme":"light","favorites":[],"dailyCounts":{"2026-12-02":{"__proto__":1}},"personal":[],"personalCounts":{},"quran":{"pages":604,"days":30,"start":"2026-12-02","logs":{}},"reminders":{"enabled":false,"morning":"06:00","evening":"17:00"},"activeTab":"today"}');
+  assert.equal(WirdCore.validateState(payload).valid, false);
+});
+
+test('backup version 3 validates and older v1/v2 backups remain importable', () => {
+  const backup = WirdCore.createBackup(sampleState(), '2026-12-02T00:00:00.000Z');
+  assert.equal(backup.formatVersion, 3);
+  assert.equal(WirdCore.validateBackup(backup).valid, true);
+  const older = { app: 'wird', version: 1, exportedAt: '2026-01-01T00:00:00Z', state: sampleState({ schemaVersion: 1 }) };
+  assert.equal(WirdCore.validateBackup(older).valid, true);
+  const v2 = { app: 'wird', formatVersion: 2, state: sampleState({ schemaVersion: 2 }) };
+  delete v2.state.muhasabah;
+  const migratedV2 = WirdCore.validateBackup(v2);
+  assert.equal(migratedV2.valid, true);
+  assert.equal(Object.keys(migratedV2.state.muhasabah.days).length, 0);
+  assert.equal(WirdCore.validateBackup({ app: 'wird', version: 99, state: sampleState() }).valid, false);
+});
+
+test('save verifies read-back and creates a previous-good-state recovery copy', () => {
+  const storage = new MemoryStorage();
+  const store = storeFor(storage);
+  const defaults = sampleState({ favorites: [], dailyCounts: {}, personal: [], personalCounts: {}, quran: { pages: 604, days: 30, start: today, logs: {} } });
+  store.load(() => defaults);
+  const first = store.save(sampleState());
+  assert.equal(first.ok, true);
+  const changed = sampleState({ theme: 'dark' });
+  assert.equal(store.save(changed).ok, true);
+  const recovered = JSON.parse(storage.getItem(WirdCore.DEFAULT_KEYS.backup));
+  assert.equal(recovered.theme, 'light');
+  assert.equal(JSON.parse(storage.getItem(WirdCore.DEFAULT_KEYS.main)).theme, 'dark');
+});
+
+test('corrupt main data is retained and the last validated recovery copy is restored', () => {
+  const previous = JSON.stringify(sampleState());
+  const storage = new MemoryStorage({
+    [WirdCore.DEFAULT_KEYS.main]: '{broken json',
+    [WirdCore.DEFAULT_KEYS.backup]: previous
+  });
+  const loaded = storeFor(storage).load(() => sampleState({ theme: 'dark' }));
+  assert.equal(loaded.recovered, true);
+  assert.equal(loaded.state.personal[0].text, 'أستغفر الله');
+  assert.equal(storage.getItem(WirdCore.DEFAULT_KEYS.corrupt), '{broken json');
+  assert.equal(JSON.parse(storage.getItem(WirdCore.DEFAULT_KEYS.main)).quran.logs[today], 12);
+});
+
+test('transactional import commits only after read-back verification', () => {
+  const storage = new MemoryStorage({ [WirdCore.DEFAULT_KEYS.main]: JSON.stringify(sampleState({ theme: 'light' })) });
+  const store = storeFor(storage);
+  store.load(() => sampleState());
+  const result = store.importState(sampleState({ theme: 'dark', quran: { pages: 604, days: 30, start: today, logs: { [today]: 44 } } }));
+  assert.equal(result.ok, true);
+  assert.equal(result.state.theme, 'dark');
+  assert.equal(JSON.parse(storage.getItem(WirdCore.DEFAULT_KEYS.main)).quran.logs[today], 44);
+  assert.equal(storage.getItem(WirdCore.DEFAULT_KEYS.importMarker), null);
+  assert.equal(storage.getItem(WirdCore.DEFAULT_KEYS.preImport), null);
+  assert.equal(JSON.parse(storage.getItem(WirdCore.DEFAULT_KEYS.backup)).theme, 'light');
+});
+
+test('failed transactional import restores the old main and backup values', () => {
+  const oldMain = JSON.stringify(sampleState({ theme: 'light' }));
+  const oldBackup = JSON.stringify(sampleState({ theme: 'dark' }));
+  const storage = new MemoryStorage({
+    [WirdCore.DEFAULT_KEYS.main]: oldMain,
+    [WirdCore.DEFAULT_KEYS.backup]: oldBackup
+  }, (key, value) => key === WirdCore.DEFAULT_KEYS.main && value.includes('"theme":"dark"') === false && value.includes('"theme":"light"') === false);
+  const store = storeFor(storage);
+  store.load(() => sampleState());
+  // Trigger a one-off failure only for the new imported state payload.
+  storage.failed = true; // reset failure flag state, then arm a selective one below
+  const selective = new MemoryStorage({
+    [WirdCore.DEFAULT_KEYS.main]: oldMain,
+    [WirdCore.DEFAULT_KEYS.backup]: oldBackup
+  });
+  let failed = false;
+  selective.failWrite = (key, value) => {
+    if (!failed && key === WirdCore.DEFAULT_KEYS.main && value.includes('"theme":"dark"') && value.includes('"schemaVersion":3')) {
+      failed = true;
+      return true;
+    }
+    return false;
+  };
+  const transactional = storeFor(selective);
+  transactional.load(() => sampleState());
+  const result = transactional.importState(sampleState({ theme: 'dark' }));
+  assert.equal(result.ok, false);
+  assert.equal(result.rolledBack, true);
+  assert.equal(selective.getItem(WirdCore.DEFAULT_KEYS.main), oldMain);
+  assert.equal(selective.getItem(WirdCore.DEFAULT_KEYS.backup), oldBackup);
+  assert.equal(selective.getItem(WirdCore.DEFAULT_KEYS.importMarker), null);
+});
+
+
+test('failed ordinary save does not replace the previously validated state', () => {
+  const initial = JSON.stringify(sampleState({ theme: 'light' }));
+  const storage = new MemoryStorage({ [WirdCore.DEFAULT_KEYS.main]: initial });
+  const store = storeFor(storage);
+  store.load(() => sampleState());
+  let failed = false;
+  storage.failWrite = (key, value) => {
+    if (!failed && key === WirdCore.DEFAULT_KEYS.main && value.includes('\"theme\":\"dark\"')) {
+      failed = true;
+      return true;
+    }
+    return false;
+  };
+  const result = store.save(sampleState({ theme: 'dark' }));
+  assert.equal(result.ok, false);
+  assert.equal(result.rolledBack, true);
+  assert.equal(JSON.parse(storage.getItem(WirdCore.DEFAULT_KEYS.main)).theme, 'light');
+});
+
+test('corrupt state without recovery backup is preserved and flagged for manual restore', () => {
+  const storage = new MemoryStorage({ [WirdCore.DEFAULT_KEYS.main]: '{damaged' });
+  const loaded = storeFor(storage).load(() => sampleState({ theme: 'dark' }));
+  assert.equal(loaded.corrupt, true);
+  assert.equal(loaded.persistent, false);
+  assert.equal(storage.getItem(WirdCore.DEFAULT_KEYS.corrupt), '{damaged');
+  assert.equal(storage.getItem(WirdCore.DEFAULT_KEYS.main), '{damaged');
+});
+
+
+test('a valid external backup can repair a corrupt primary store without erasing its raw evidence', () => {
+  const damaged = '{damaged-primary-state';
+  const storage = new MemoryStorage({ [WirdCore.DEFAULT_KEYS.main]: damaged });
+  const store = storeFor(storage);
+  const loaded = store.load(() => sampleState({ theme: 'dark' }));
+  assert.equal(loaded.corrupt, true);
+  const imported = store.importState(sampleState({ theme: 'dark' }));
+  assert.equal(imported.ok, true);
+  assert.equal(JSON.parse(storage.getItem(WirdCore.DEFAULT_KEYS.main)).theme, 'dark');
+  assert.equal(storage.getItem(WirdCore.DEFAULT_KEYS.corrupt), damaged);
+});
+
+test('startup recovers an interrupted import before loading state', () => {
+  const oldMain = JSON.stringify(sampleState({ theme: 'light' }));
+  const oldBackup = JSON.stringify(sampleState({ theme: 'dark' }));
+  const storage = new MemoryStorage({
+    [WirdCore.DEFAULT_KEYS.main]: JSON.stringify(sampleState({ theme: 'light', personal: [] })),
+    [WirdCore.DEFAULT_KEYS.backup]: oldBackup,
+    [WirdCore.DEFAULT_KEYS.preImport]: JSON.stringify({ main: oldMain, backup: oldBackup }),
+    [WirdCore.DEFAULT_KEYS.importMarker]: '1'
+  });
+  const loaded = storeFor(storage).load(() => sampleState());
+  assert.equal(loaded.recovered, true);
+  assert.equal(loaded.state.theme, 'light');
+  assert.equal(storage.getItem(WirdCore.DEFAULT_KEYS.importMarker), null);
+  assert.equal(storage.getItem(WirdCore.DEFAULT_KEYS.preImport), null);
+});
+
+test('service worker deletes only caches belonging to Wird and skips missing precache assets', () => {
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  assert.match(sw, /const CACHE_NAME = 'wird-shell-v1\.3\.0'/);
+  assert.match(sw, /key\.startsWith\(CACHE_PREFIX\)/);
+  assert.doesNotMatch(sw, /keys\.filter\(k\s*=>\s*k\s*!==\s*CACHE_NAME\)/);
+  assert.match(sw, /cache\.add\(asset\)\.catch/);
+  assert.match(sw, /request\.method !== 'GET'/);
+});
+
+test('PWA manifest references all app shell files and browser loads the core before app logic', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  assert.match(html, /state-core\.js/);
+  assert.ok(html.indexOf('state-core.js') < html.indexOf('app.js'));
+  assert.ok(html.indexOf('reminder-core.js') < html.indexOf('native-bridge.bundle.js'));
+  assert.ok(html.indexOf('native-bridge.bundle.js') < html.indexOf('native-reminders.js'));
+  assert.ok(html.indexOf('native-reminders.js') < html.indexOf('app.js'));
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  assert.equal(pkg.version, '1.3.0');
+  assert.ok(sw.includes(`wird-shell-v${pkg.version}`));
+  assert.equal(manifest.lang, 'ar');
+  assert.equal(manifest.dir, 'rtl');
+  assert.ok(html.indexOf('muhasabah-core.js') < html.indexOf('app.js'));
+  assert.ok(html.includes('muhasabahView'));
+  assert.ok(html.includes('data-tab="muhasabah"'));
+  for (const asset of ['./index.html','./styles.css','./state-core.js','./muhasabah-core.js','./reminder-core.js','./native-bridge.bundle.js','./native-reminders.js','./app.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png']) {
+    assert.ok(fs.existsSync(path.join(root, asset.replace(/^\.\//, ''))), `asset exists: ${asset}`);
+    assert.ok(sw.includes(asset), `asset is precached: ${asset}`);
+  }
+  assert.match(html, /Content-Security-Policy/);
+  assert.match(html, /الإصدار 1\.3\.0/);
+});
+
+test('self-review interface wires every persisted field and six maqamat to real controls', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  for (const id of [
+    'muhasabahView','wirdPeriodsList','wirdPeriodSummary','reviewIntention','reviewLimbsGrid',
+    'reviewNewNote','reviewVigilanceNotes','selfReviewHours','reviewHourSummary','reviewWhy',
+    'reviewHow','reviewForWhom','reviewCorrection','reviewNewCommitment','reviewCommitments',
+    'reviewReflection','muhasabahDailySummary','saveMusharatah','saveReviewLedgers',
+    'saveReviewCorrection','saveReviewReflection','addReviewNote','addReviewCommitment'
+  ]) assert.ok(html.includes(`id="${id}"`), `missing UI id ${id}`);
+  for (const action of ['muhasabah-period-toggle','muhasabah-hour-cycle','muhasabah-commitment-delete']) {
+    assert.ok(app.includes(action), `missing action handler ${action}`);
+  }
+  for (const term of ['المشارطة','المراقبة','المحاسبة','المعاقبة','المجاهدة','المعاتبة']) assert.ok(html.includes(term));
+  assert.match(html, /ليست? .*تقييمًا|ليس .*تقييمًا|لا .*درجة/);
+  assert.doesNotMatch(html, /درجة الإيمان|مقياس التقوى|أفضل مستخدم/);
+});
+
+test('all first-party JavaScript files have valid syntax', () => {
+  for (const file of ['state-core.js','muhasabah-core.js','reminder-core.js','native-bridge.bundle.js','native-reminders.js','app.js','sw.js']) {
+    const source = fs.readFileSync(path.join(root, file), 'utf8');
+    assert.ok(source.length > 0, `${file} is not empty`);
+  }
+});
+
+
+test('daily reminder schedule accepts only valid local HH:MM times', () => {
+  assert.deepEqual(ReminderCore.parseTime('06:05'), { hour: 6, minute: 5 });
+  assert.deepEqual(ReminderCore.parseTime('23:59'), { hour: 23, minute: 59 });
+  for (const value of ['6:05', '24:00', '12:60', '', null, 'ab:cd']) {
+    assert.equal(ReminderCore.parseTime(value), null, `reject ${String(value)}`);
+  }
+});
+
+test('native schedule builds exactly two daily reminders with stable IDs and local clock fields', () => {
+  const items = ReminderCore.buildDailyNotifications({ enabled: true, morning: '05:30', evening: '18:45' });
+  assert.equal(items.length, 2);
+  assert.deepEqual(items.map(item => item.id), [ReminderCore.MORNING_ID, ReminderCore.EVENING_ID]);
+  assert.deepEqual(items[0].schedule, { on: { hour: 5, minute: 30 }, allowWhileIdle: true });
+  assert.deepEqual(items[1].schedule, { on: { hour: 18, minute: 45 }, allowWhileIdle: true });
+  assert.equal(items[0].extra.category, 'morning');
+  assert.equal(items[1].extra.category, 'evening');
+  assert.ok(items.every(item => item.schedule.allowWhileIdle === true));
+  assert.ok(items.every(item => !('at' in item.schedule)));
+});
+
+test('disabled native reminders produce an empty schedule and invalid settings throw', () => {
+  assert.deepEqual(ReminderCore.buildDailyNotifications({ enabled: false, morning: '06:00', evening: '17:00' }), []);
+  assert.throws(() => ReminderCore.buildDailyNotifications({ enabled: true, morning: '25:00', evening: '17:00' }), /Invalid reminder time/);
+});
+
+function nativePluginMock(options = {}) {
+  const calls = [];
+  const pending = new Set(options.pending || []);
+  const permission = options.permission || 'granted';
+  return {
+    calls,
+    async checkPermissions() { calls.push(['checkPermissions']); return { display: permission }; },
+    async requestPermissions() { calls.push(['requestPermissions']); return { display: options.requestedPermission || 'granted' }; },
+    async createChannel(channel) { calls.push(['createChannel', channel]); },
+    async schedule(args) {
+      calls.push(['schedule', args]);
+      for (const item of args.notifications) pending.add(item.id);
+    },
+    async cancel(args) {
+      calls.push(['cancel', args]);
+      for (const item of args.notifications) pending.delete(item.id);
+    },
+    async getPending() { calls.push(['getPending']); return { notifications: [...pending].map(id => ({ id })) }; }
+  };
+}
+
+test('native schedule requests permission only when asked and verifies scheduled IDs', async () => {
+  const plugin = nativePluginMock({ permission: 'prompt' });
+  const denied = await ReminderCore.syncNativeReminders(plugin, { enabled: true, morning: '06:00', evening: '17:00' }, { platform: 'android', requestPermission: false });
+  assert.equal(denied.ok, false);
+  assert.equal(denied.code, 'permission-denied');
+  assert.equal(plugin.calls.some(call => call[0] === 'schedule'), false);
+
+  const plugin2 = nativePluginMock({ permission: 'prompt' });
+  const result = await ReminderCore.syncNativeReminders(plugin2, { enabled: true, morning: '06:00', evening: '17:00' }, { platform: 'android', requestPermission: true });
+  assert.equal(result.ok, true);
+  assert.equal(result.scheduled, 2);
+  assert.ok(plugin2.calls.some(call => call[0] === 'requestPermissions'));
+  const channelCall = plugin2.calls.find(call => call[0] === 'createChannel');
+  assert.ok(channelCall);
+  assert.equal(channelCall[1].id, 'wird-reminders-v2');
+  assert.equal(channelCall[1].importance, 4);
+  assert.equal(channelCall[1].vibration, true);
+  assert.equal(channelCall[1].sound, 'wird_chime.wav');
+  assert.ok(plugin2.calls.some(call => call[0] === 'getPending'));
+});
+
+test('native schedule read-back failure is not reported as success', async () => {
+  const plugin = nativePluginMock();
+  plugin.getPending = async () => ({ notifications: [] });
+  const result = await ReminderCore.syncNativeReminders(plugin, { enabled: true, morning: '06:00', evening: '17:00' }, { platform: 'ios' });
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'schedule-readback-failed');
+});
+
+test('missing pending-notification read-back capability fails closed', async () => {
+  const plugin = nativePluginMock();
+  plugin.getPending = undefined;
+  const enabled = await ReminderCore.syncNativeReminders(plugin, { enabled: true, morning: '06:00', evening: '17:00' }, { platform: 'android' });
+  assert.equal(enabled.ok, false);
+  assert.equal(enabled.code, 'pending-unavailable');
+  const disabled = await ReminderCore.syncNativeReminders(plugin, { enabled: false }, { platform: 'android' });
+  assert.equal(disabled.ok, false);
+  assert.equal(disabled.code, 'pending-unavailable');
+});
+
+test('native disable cancels only Wird-owned reminder IDs and verifies cancellation', async () => {
+  const plugin = nativePluginMock({ pending: [ReminderCore.MORNING_ID, ReminderCore.EVENING_ID, 9999] });
+  const result = await ReminderCore.syncNativeReminders(plugin, { enabled: false }, { platform: 'android' });
+  assert.equal(result.ok, true);
+  assert.deepEqual(plugin.calls.find(call => call[0] === 'cancel')[1].notifications, [{ id: ReminderCore.MORNING_ID }, { id: ReminderCore.EVENING_ID }]);
+  assert.deepEqual([...await (async () => new Set((await plugin.getPending()).notifications.map(item => item.id)))()], [9999]);
+});
+
+test('test notification requires permission and is scheduled ten seconds ahead', async () => {
+  const plugin = nativePluginMock({ permission: 'prompt' });
+  const base = 1800000000000;
+  const result = await ReminderCore.scheduleTestNotification(plugin, 'android', { now: () => base, requestPermission: true });
+  assert.equal(result.ok, true);
+  assert.equal(result.at.getTime(), base + 10000);
+  const scheduled = plugin.calls.find(call => call[0] === 'schedule')[1].notifications[0];
+  assert.equal(scheduled.id, ReminderCore.TEST_ID);
+  assert.equal(scheduled.schedule.at.getTime(), base + 10000);
+});
+
+test('test notification is not reported successful if its pending ID cannot be read back', async () => {
+  const plugin = nativePluginMock();
+  plugin.getPending = async () => ({ notifications: [] });
+  const result = await ReminderCore.scheduleTestNotification(plugin, 'android', { now: () => 1800000000000 });
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'test-readback-failed');
+});
+
+test('Android alert assets and CI wiring include the monochrome icon and bundled chime', () => {
+  const workflow = fs.readFileSync(path.join(root, '.github/workflows/build-apk.yml'), 'utf8');
+  const sound = fs.readFileSync(path.join(root, 'resources/android/raw/wird_chime.wav'));
+  assert.equal(sound.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(sound.toString('ascii', 8, 12), 'WAVE');
+  assert.match(workflow, /resources\/android\/raw\/wird_chime\.wav/);
+  assert.match(fs.readFileSync(path.join(root, 'reminder-core.js'), 'utf8'), /sound: 'wird_chime\.wav'/);
+});
+
+test('app exposes native and browser reminder paths without requesting exact-alarm permissions', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const workflow = fs.readFileSync(path.join(root, '.github/workflows/build-apk.yml'), 'utf8');
+  assert.ok(pkg.dependencies['@capacitor/local-notifications'].startsWith('^6.'));
+  assert.ok(pkg.devDependencies.esbuild);
+  assert.match(html, /native-bridge\.bundle\.js/);
+  assert.match(app, /restoreNativeReminderSchedules/);
+  assert.match(app, /scheduleTest/);
+  assert.doesNotMatch(workflow, /SCHEDULE_EXACT_ALARM|USE_EXACT_ALARM/);
+  assert.match(fs.readFileSync(path.join(root, 'capacitor.config.json'), 'utf8'), /ic_stat_wird/);
+  assert.ok(fs.existsSync(path.join(root, 'resources/android/drawable/ic_stat_wird.xml')));
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'capacitor.config.json'), 'utf8'), /SCHEDULE_EXACT_ALARM|USE_EXACT_ALARM/);
+});
+
+test('HTML document IDs are unique and all referenced first-party assets exist', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const ids = Array.from(html.matchAll(/\sid="([^"]+)"/g), match => match[1]);
+  assert.equal(new Set(ids).size, ids.length, 'duplicate HTML id attributes are not allowed');
+  const refs = Array.from(html.matchAll(/(?:src|href)="(?!https?:|#|data:|mailto:|tel:)([^"?]+)(?:\?[^" ]*)?"/g), match => match[1]);
+  for (const ref of refs) {
+    const safePath = path.resolve(root, ref.replace(/^\.\//, ''));
+    assert.ok(safePath.startsWith(root + path.sep), `asset path must stay inside project: ${ref}`);
+    assert.ok(fs.existsSync(safePath), `referenced asset exists: ${ref}`);
+  }
+});

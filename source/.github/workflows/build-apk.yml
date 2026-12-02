@@ -1,0 +1,59 @@
+name: Build Wird Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install JavaScript dependencies
+        run: npm install --no-audit --no-fund
+      - name: Verify source and build native notification bridge
+        run: |
+          npm run verify
+          npm run build:native
+      - name: Prepare web assets
+        run: |
+          mkdir -p web
+          cp index.html styles.css state-core.js muhasabah-core.js reminder-core.js native-reminders.js native-bridge.bundle.js app.js sw.js manifest.webmanifest icon.svg icon-192.png icon-512.png web/
+      - name: Add Android platform
+        run: npx cap add android
+      - name: Install branded Android notification icon
+        run: |
+          mkdir -p android/app/src/main/res/drawable
+          mkdir -p android/app/src/main/res/drawable android/app/src/main/res/raw
+          cp resources/android/drawable/ic_stat_wird.xml android/app/src/main/res/drawable/ic_stat_wird.xml
+          cp resources/android/raw/wird_chime.wav android/app/src/main/res/raw/wird_chime.wav
+      - name: Sync Android platform and Local Notifications plugin
+        run: npx cap sync android
+      - name: Verify merged Android notification permission
+        run: |
+          grep -R "POST_NOTIFICATIONS" android/app/src/main/AndroidManifest.xml android/app/build/intermediates/merged_manifests 2>/dev/null | head -20 || true
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: wird-android-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30

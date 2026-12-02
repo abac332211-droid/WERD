@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#123b32">
+  <meta name="description" content="وِرد — تطبيق عربي للأذكار المأثورة، وورد القرآن، والأوراد الشخصية، يعمل دون اتصال ويحفظ تقدمك على جهازك.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+  <title>وِرد — صاحبك على الطاعة</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="وِرد">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#today" aria-label="وِرد - الرئيسية" data-tab="today">
+        <span class="brand-mark" aria-hidden="true">و</span>
+        <span><strong>وِرد</strong><small>رفيق الذكر والقرآن</small></span>
+      </a>
+      <div class="top-actions">
+        <button class="icon-btn" id="themeToggle" type="button" title="تبديل المظهر" aria-label="تبديل المظهر">◐</button>
+        <button class="icon-btn" id="installButton" type="button" hidden title="تثبيت التطبيق">↓</button>
+      </div>
+    </header>
+
+    <main id="appMain" tabindex="-1">
+      <section id="todayView" class="view active" aria-labelledby="todayHeading">
+        <div class="welcome-panel">
+          <div class="welcome-copy">
+            <span class="eyebrow">مساحة عبادتك اليومية</span>
+            <h1 id="todayHeading">السلام عليك، حيّ على وِردك</h1>
+            <p>قليلٌ دائم، بقلب حاضر. اجعل للذكر والقرآن موضعًا ثابتًا في يومك.</p>
+          </div>
+          <div class="ornament" aria-hidden="true">۞</div>
+        </div>
+        <div class="date-line" id="todayDate"></div>
+        <div class="dashboard-grid">
+          <button class="dash-card" data-tab="adhkar">
+            <span class="dash-icon">✧</span><span class="dash-title">الأذكار المأثورة</span>
+            <strong id="todayDhikrProgress">0 / 0</strong><small>ورد اليوم</small>
+          </button>
+          <button class="dash-card" data-tab="quran">
+            <span class="dash-icon">۞</span><span class="dash-title">ورد القرآن</span>
+            <strong id="todayQuranProgress">0 / 20</strong><small>صفحة من هدفك اليومي</small>
+          </button>
+          <button class="dash-card" data-tab="awrad">
+            <span class="dash-icon">◎</span><span class="dash-title">أورادي الخاصة</span>
+            <strong id="personalCount">0</strong><small>ورد أضفته بنفسك</small>
+          </button>
+          <button class="dash-card" data-tab="muhasabah">
+            <span class="dash-icon">۞</span><span class="dash-title">محاسبة النفس</span>
+            <strong id="todayWirdPeriods">0 / 12</strong><small>مسارات اليوم</small>
+          </button>
+        </div>
+        <section class="section-block">
+          <div class="section-heading"><div><span class="eyebrow">ابدأ الآن</span><h2>ورد مقترح لهذا الوقت</h2></div><button class="text-btn" data-tab="adhkar">جميع الأذكار ←</button></div>
+          <div id="suggestedDhikr" class="suggested-card"></div>
+        </section>
+        <section class="quote-strip">
+          <span class="quote-mark">“</span>
+          <p>«أحبُّ الأعمالِ إلى اللهِ أدومُها وإن قلَّ»</p>
+          <small>متفق عليه — صحيح البخاري وصحيح مسلم</small>
+        </section>
+      </section>
+
+      <section id="adhkarView" class="view" aria-labelledby="adhkarHeading">
+        <div class="page-heading"><span class="eyebrow">من القرآن والسنة</span><h1 id="adhkarHeading">الأذكار المأثورة</h1><p>نصوص مختارة، مع العدد والمرجع لكل ذكر.</p></div>
+        <div class="segmented" role="tablist" aria-label="أقسام الأذكار">
+          <button class="segment active" data-category="morning" role="tab" aria-selected="true">الصباح</button>
+          <button class="segment" data-category="evening" role="tab" aria-selected="false">المساء</button>
+          <button class="segment" data-category="prayer" role="tab" aria-selected="false">بعد الصلاة</button>
+          <button class="segment" data-category="sleep" role="tab" aria-selected="false">النوم والاستيقاظ</button>
+        </div>
+        <div class="toolbar">
+          <label class="search-box"><span>⌕</span><input id="dhikrSearch" type="search" placeholder="ابحث في الأذكار…" autocomplete="off"></label>
+          <button class="filter-btn" id="favoritesFilter" type="button" aria-pressed="false">☆ المفضلة</button>
+        </div>
+        <div class="session-summary" id="sessionSummary"></div>
+        <div id="dhikrList" class="dhikr-list"></div>
+        <p class="disclaimer-note">تنبيه: العدد المعروض هو الوارد في المرجع المذكور عند الذكر، وليس إلزامًا بإكمال جلسة التطبيق. لا تُحوّل الأوراد الشخصية إلى أعداد منسوبة للسنة.</p>
+      </section>
+
+      <section id="quranView" class="view" aria-labelledby="quranHeading">
+        <div class="page-heading"><span class="eyebrow">خطة مرنة للختمة</span><h1 id="quranHeading">ورد القرآن</h1><p>خطّط لقراءتك، وسجّل ما أنجزته، وتابع ختمتك دون ضغط.</p></div>
+        <div class="quran-feature">
+          <div class="quran-feature-top"><span>ختمتك الحالية</span><span class="pill" id="quranDaysLabel">خطة 30 يومًا</span></div>
+          <div class="big-number"><strong id="quranTotalRead">0</strong><span> / <span id="quranTotalPages">604</span> صفحة</span></div>
+          <div class="progress-track"><span id="quranOverallBar" style="width:0%"></span></div>
+          <div class="quran-stats"><div><strong id="quranRemaining">604</strong><small>صفحة متبقية</small></div><div><strong id="quranDailyTarget">21</strong><small>هدفك اليومي</small></div><div><strong id="quranDaysLeft">30</strong><small>يوم متبقٍ بالخطة</small></div></div>
+        </div>
+        <div class="panel">
+          <div class="section-heading compact"><div><h2>تسجيل قراءة اليوم</h2><p>حدّث مقدار ما قرأته اليوم.</p></div><span class="today-chip">اليوم</span></div>
+          <div class="daily-reading"><button class="round-step" data-action="quran-minus" aria-label="إنقاص صفحة">−</button><div class="reading-count"><strong id="quranTodayRead">0</strong><span>صفحة اليوم</span></div><button class="round-step primary" data-action="quran-plus" aria-label="إضافة صفحة">+</button></div>
+          <div class="field-row"><label for="quranCustomPages">أدخل عدد الصفحات التي قرأتها</label><div class="inline-form"><input type="number" min="0" max="604" id="quranCustomPages" inputmode="numeric" placeholder="مثلاً 5"><button class="btn btn-primary" id="quranSavePages">حفظ</button></div></div>
+          <div id="quranTodayMessage" class="helper-text">ابدأ بما تيسر، وسجّل إنجازك.</div>
+        </div>
+        <div class="panel plan-panel">
+          <div class="section-heading compact"><div><h2>إعداد الخطة</h2><p>تتكيّف الخطة مع وقتك.</p></div><button class="text-btn" id="resetQuranPlan">إعادة ضبط الخطة</button></div>
+          <div class="form-grid">
+            <label class="field">عدد صفحات المصحف<input type="number" id="planPages" min="1" max="2000" value="604"></label>
+            <label class="field">مدة الختمة بالأيام<input type="number" id="planDays" min="1" max="365" value="30"></label>
+          </div>
+          <div class="plan-result" id="planResult">هدفك المقترح: 21 صفحة يوميًا تقريبًا.</div>
+          <button class="btn btn-primary full" id="saveQuranPlan">حفظ الخطة</button>
+        </div>
+        <a class="external-resource" href="https://qurancomplex.gov.sa/" target="_blank" rel="noopener"><span class="resource-icon">۞</span><span><strong>مصحف المدينة النبوية</strong><small>المصدر الرسمي لمجمع الملك فهد لطباعة المصحف الشريف</small></span><span class="resource-arrow">↗</span></a>
+        <p class="disclaimer-note">هذا القسم لمتابعة مقدار القراءة فقط، وليس مصحفًا رقميًا. افتح مصحفًا موثوقًا لقراءة النص القرآني، واختر عدد صفحات مصحفك في إعداد الخطة.</p>
+      </section>
+
+      <section id="awradView" class="view" aria-labelledby="awradHeading">
+        <div class="page-heading"><span class="eyebrow">رتّب عبادتك كما تحب</span><h1 id="awradHeading">أورادي الخاصة</h1><p>أنشئ قائمة شخصية للقراءة أو الدعاء أو الاستغفار، مع عدّاد مستقل.</p></div>
+        <div class="panel add-panel">
+          <h2>إضافة ورد جديد</h2>
+          <form id="addWirdForm">
+            <label class="field">اسم الورد<input name="title" required maxlength="60" placeholder="مثلاً: الاستغفار"></label>
+            <label class="field">النص أو الوصف<textarea name="text" rows="3" required maxlength="600" placeholder="اكتب الذكر أو الدعاء أو وصف الورد…"></textarea></label>
+            <div class="form-grid"><label class="field">العدد المستهدف<input name="target" type="number" min="1" max="100000" value="100" required></label><label class="field">التصنيف<select name="kind"><option value="personal">ورد شخصي</option><option value="quran">قراءة قرآنية</option><option value="dua">دعاء</option><option value="dhikr">ذكر</option></select></label></div>
+            <p class="helper-text">الأوراد التي تضيفها هنا شخصية، ولا تُنسب إلى السنة أو إلى فضل مخصوص إلا بدليل.</p>
+            <button class="btn btn-primary full" type="submit">＋ إضافة إلى أورادي</button>
+          </form>
+        </div>
+        <div class="section-heading"><div><span class="eyebrow">قائمتك</span><h2>ما أضفته</h2></div><span class="counter-badge" id="awradCount">0</span></div>
+        <div id="personalList" class="personal-list"></div>
+      </section>
+
+      <section id="muhasabahView" class="view" aria-labelledby="muhasabahHeading">
+        <div class="page-heading"><span class="eyebrow">ترتيب الوقت ومراجعة النفس</span><h1 id="muhasabahHeading">محاسبة النفس</h1><p>خطّة هادئة لليوم: عهدٌ قبل العمل، يقظةٌ أثناءه، ومراجعةٌ برفق في ختامه.</p></div>
+
+        <div class="quran-feature wird-book-intro">
+          <div class="quran-feature-top"><span>من كتاب ترتيب الأوراد في الأوقات</span><span class="pill">إحياء علوم الدين · ص 464–465</span></div>
+          <h2>اثنا عشر مسارًا للذكر عبر اليوم</h2>
+          <p>ذكر الكتاب سبعة أوراد للنهار، وأربعة لليل، ووردًا خاصًا بالنوم. هذه خريطة تنظيمية مستوحاة من تقسيمه، وليست أوقاتًا بالدقيقة أو واجبًا شرعيًا. علّم ما أنجزته فقط، واترك ما لم يتيسر دون حرج.</p>
+          <div class="wird-period-totals"><span>النهار: 7</span><span>الليل: 4</span><span>النوم: 1</span></div>
+        </div>
+
+        <div class="panel">
+          <div class="section-heading compact"><div><h2>مسارات الأوراد</h2><p>اضغط على المسار لتسجيل إنجازه أو إلغاء العلامة.</p></div><span class="today-chip" id="wirdPeriodSummary">0 من 12</span></div>
+          <div id="wirdPeriodsList" class="wird-periods-list"></div>
+          <p class="disclaimer-note">لم يضع هذا القسم مواقيت فلكية أو أعدادًا من عنده؛ فبداية الفترات ونهايتها تختلف باختلاف بلدك واليوم، كما أن مقدار الورد يتبع طاقتك وما ثبت دليله.</p>
+        </div>
+
+        <div class="panel self-review-panel">
+          <div class="section-heading compact"><div><span class="eyebrow">المقام الأول</span><h2>المشارطة — قبل اليوم</h2><p>نية واقعية وعهد مختار، لا قائمة تكليفات مرهقة.</p></div></div>
+          <label class="field">نية اليوم<input id="reviewIntention" type="text" maxlength="500" placeholder="ما الخير الذي تنوي المحافظة عليه اليوم؟"></label>
+          <div class="review-limbs-title">معاهدة الجوارح — اختر ما تريد استحضاره</div>
+          <div class="review-limbs-grid" id="reviewLimbsGrid">
+            <label><input class="review-limb" type="checkbox" value="العين"><span><b>العين</b><small>حفظ البصر</small></span></label>
+            <label><input class="review-limb" type="checkbox" value="اللسان"><span><b>اللسان</b><small>حفظ اللسان</small></span></label>
+            <label><input class="review-limb" type="checkbox" value="البطن"><span><b>البطن</b><small>تحرّي الحلال</small></span></label>
+            <label><input class="review-limb" type="checkbox" value="الفرج"><span><b>الفرج</b><small>العفة والحفظ</small></span></label>
+            <label><input class="review-limb" type="checkbox" value="اليد"><span><b>اليد</b><small>استعمالها في الخير</small></span></label>
+            <label><input class="review-limb" type="checkbox" value="الرجل"><span><b>الرجل</b><small>السعي إلى الخير</small></span></label>
+            <label><input class="review-limb" type="checkbox" value="القلب"><span><b>القلب</b><small>النية والخواطر</small></span></label>
+          </div>
+          <button class="btn btn-primary full" id="saveMusharatah" type="button">حفظ المشارطة</button>
+        </div>
+
+        <details class="panel review-accordion" open>
+          <summary><span><small>المقام الثاني</small><strong>المراقبة — أثناء اليوم</strong></span><span class="summary-mark">＋</span></summary>
+          <p class="helper-text">سجّل موقفًا أو خاطرًا تريد تذكره، دون ذكر أسماء أو معلومات خاصة عن الآخرين.</p>
+          <label class="field">ملاحظة خاصة<textarea id="reviewNewNote" rows="3" maxlength="1000" placeholder="متى انتبهت إلى نيتك أو أصلحت تصرفًا؟"></textarea></label>
+          <button class="btn btn-secondary full" id="addReviewNote" type="button">إضافة الملاحظة</button>
+          <div id="reviewVigilanceNotes" class="review-notes"></div>
+        </details>
+
+        <details class="panel review-accordion">
+          <summary><span><small>المقام الثالث</small><strong>المحاسبة — في ختام اليوم</strong></span><span class="summary-mark">＋</span></summary>
+          <p class="helper-text">افتح سجل الساعات الأربع والعشرين بوصفه دفتر تذكّر شخصيًا، لا ميزانًا شرعيًا للحكم على نفسك.</p>
+          <div class="review-hour-legend">
+            <span class="legend-worship">طاعة أو عمل نافع</span><span class="legend-repair">يحتاج إصلاحًا</span><span class="legend-permissible">مباح أو راحة</span><span class="legend-empty">لم يُراجع</span>
+          </div>
+          <div id="selfReviewHours" class="review-hours-grid"></div>
+          <p class="helper-text" id="reviewHourSummary"></p>
+          <div class="review-ledgers">
+            <h3>الدفاتر الثلاثة</h3>
+            <label class="field">لِمَ؟ — ما الدافع أو النية؟<textarea id="reviewWhy" rows="2" maxlength="500" placeholder="ما الذي أردت تحقيقه؟"></textarea></label>
+            <label class="field">كيف؟ — هل كان العمل على بصيرة؟<textarea id="reviewHow" rows="2" maxlength="500" placeholder="ما الذي أحسنت فيه، وما الذي يحتاج إلى تعلم أو تعديل؟"></textarea></label>
+            <label class="field">لِمَنْ؟ — لمن أخلصت العمل؟<textarea id="reviewForWhom" rows="2" maxlength="500" placeholder="راجع النية بلطف دون الجزم بما في القلوب."></textarea></label>
+            <button class="btn btn-primary full" id="saveReviewLedgers" type="button">حفظ الدفاتر الثلاثة</button>
+          </div>
+        </details>
+
+        <details class="panel review-accordion">
+          <summary><span><small>المقام الرابع</small><strong>المعاقبة — تصحيح المسار</strong></span><span class="summary-mark">＋</span></summary>
+          <p class="helper-text">اختر خطوة إصلاح نافعة وممكنة: اعتذار، رد حق، استغفار، تعلّم، أو ترك سبب الخطأ.</p>
+          <label class="field">خطوة الإصلاح<textarea id="reviewCorrection" rows="3" maxlength="800" placeholder="ما الخطوة العملية التي ستقوم بها؟"></textarea></label>
+          <p class="safety-note">لا تستخدم هذا القسم لإيذاء نفسك، أو حرمانها مما تحتاجه، أو إلزامها بنذر أو عقوبة بدنية. المقصود إصلاح السلوك بعمل آمن ومشروع.</p>
+          <button class="btn btn-secondary full" id="saveReviewCorrection" type="button">حفظ خطوة الإصلاح</button>
+        </details>
+
+        <details class="panel review-accordion">
+          <summary><span><small>المقام الخامس</small><strong>المجاهدة — عهود شخصية</strong></span><span class="summary-mark">＋</span></summary>
+          <p class="helper-text">أضف عملًا واحدًا أو أكثر يناسب حالك، ثم علّم ما تم. هذه القائمة اختيارية ولا تمثل مقياسًا للتقوى أو القبول.</p>
+          <div class="inline-form review-add-row"><input id="reviewNewCommitment" type="text" maxlength="80" placeholder="مثلاً: صلة رحم أو قراءة نافعة"><button class="btn btn-primary" id="addReviewCommitment" type="button">إضافة</button></div>
+          <div id="reviewCommitments" class="review-commitments"></div>
+        </details>
+
+        <details class="panel review-accordion">
+          <summary><span><small>المقام السادس</small><strong>المعاتبة — برفق وإنصاف</strong></span><span class="summary-mark">＋</span></summary>
+          <p class="helper-text">لا تجعل المراجعة جلدًا للذات. سمّ الخطأ بوضوح، واعترف بما تيسر من الخير، وحدد خطوة صغيرة للغد.</p>
+          <label class="field">ماذا تعلمت اليوم؟<textarea id="reviewReflection" rows="4" maxlength="1000" placeholder="ما الذي أريد أن أشكر الله عليه؟ وما الشيء الواحد الذي سأصلحه؟"></textarea></label>
+          <button class="btn btn-primary full" id="saveReviewReflection" type="button">حفظ خاتمة اليوم</button>
+        </details>
+
+        <div class="panel review-summary-panel">
+          <h2>ملخص يومك — بلا درجات</h2>
+          <p id="muhasabahDailySummary" class="helper-text">هذا ملخص لما سجلته فقط، وليس تقييمًا لدينك أو قبول عملك.</p>
+        </div>
+      </section>
+
+      <section id="settingsView" class="view" aria-labelledby="settingsHeading">
+        <div class="page-heading"><span class="eyebrow">تحكم وخصوصية</span><h1 id="settingsHeading">الإعدادات</h1><p>بياناتك محفوظة محليًا في هذا الجهاز.</p></div>
+        <div class="panel settings-panel">
+          <h2>التذكير بالأوراد</h2>
+          <p class="helper-text">في نسخة Android المبنية عبر Capacitor تُجدول التذكيرات محليًا بواسطة نظام الجهاز، فتستطيع الظهور مع إغلاق واجهة التطبيق بعد منح الإذن. في نسخة المتصفح يقتصر التذكير على وقت بقاء الصفحة نشطة. قد يؤخر النظام الإشعار بسبب توفير الطاقة أو قيود الجهاز.</p>
+          <label class="toggle-row"><span><strong>تفعيل التذكير اليومي</strong><small>موعد مستقل لأذكار الصباح وموعد لأذكار المساء.</small></span><input type="checkbox" id="reminderEnabled"></label>
+          <div class="form-grid"><label class="field">تذكير الصباح<input type="time" id="morningTime" value="06:00"></label><label class="field">تذكير المساء<input type="time" id="eveningTime" value="17:00"></label></div>
+          <button class="btn btn-secondary full" id="saveReminders">حفظ وجدولة التذكيرات</button>
+          <button class="btn btn-ghost full" id="testReminder" type="button">اختبار الإشعار</button>
+          <div id="reminderStatus" class="helper-text" role="status" aria-live="polite"></div>
+        </div>
+        <div class="panel settings-panel">
+          <h2>النسخ الاحتياطي</h2><p class="helper-text">صدّر أورادك وتقدمك في ملف، أو استعد نسخة سابقة على هذا الجهاز.</p>
+          <div class="button-row"><button class="btn btn-secondary" id="exportData">↓ تصدير نسخة</button><label class="btn btn-ghost file-label">↑ استيراد نسخة<input type="file" id="importData" accept="application/json,.json"></label></div>
+          <p id="backupStatus" class="helper-text" role="status"></p>
+        </div>
+        <div class="panel settings-panel">
+          <h2>المراجع ومنهج المحتوى</h2>
+          <ul class="reference-list">
+            <li><a href="https://risala.prh.gov.sa/ar/content/51" target="_blank" rel="noopener">حصن المسلم من أذكار الكتاب والسنة</a><small>تأليف الشيخ سعيد بن علي بن وهف القحطاني — النصوص المختارة في النسخة الأولية مرتبطة بهذا المصدر.</small></li>
+            <li><a href="https://qurancomplex.gov.sa/" target="_blank" rel="noopener">مجمع الملك فهد لطباعة المصحف الشريف</a><small>مرجع المصحف الرسمي وروابط تطبيقات مصحف المدينة.</small></li>
+          </ul>
+          <div class="integrity-note"><strong>مبدأ الدقة:</strong> نفرّق بين النص المأثور والورد الشخصي، ونُظهر المصدر والعدد حين يكون مذكورًا. راجع المرجع عند اختلاف الروايات أو الضبط.</div>
+        </div>
+        <div class="about-line">وِرد · الإصدار 1.3.0 · تطبيق مستقل لا يتبع جهة رسمية.</div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" aria-label="التنقل الرئيسي">
+      <button class="nav-item active" data-tab="today"><span>⌂</span><small>اليوم</small></button>
+      <button class="nav-item" data-tab="adhkar"><span>✧</span><small>الأذكار</small></button>
+      <button class="nav-item" data-tab="quran"><span>۞</span><small>القرآن</small></button>
+      <button class="nav-item" data-tab="awrad"><span>◎</span><small>أورادي</small></button>
+      <button class="nav-item" data-tab="muhasabah"><span>۞</span><small>المحاسبة</small></button>
+      <button class="nav-item" data-tab="settings"><span>⚙</span><small>الإعدادات</small></button>
+    </nav>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="state-core.js" defer></script>
+  <script src="muhasabah-core.js" defer></script>
+  <script src="reminder-core.js" defer></script>
+  <script src="native-bridge.bundle.js" defer></script>
+  <script src="native-reminders.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
