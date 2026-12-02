@@ -251,19 +251,19 @@ function renderPersonal() {
           .format(new Date(awradSelectedDate + 'T12:00:00'));
     summaryEl.textContent = summary.total === 0
       ? 'أضف أورادك الشخصية لتبدأ متابعة إنجازك'
-      : \`أتممت \${summary.done} من \${summary.total} \${dateText}\`;
+      : `أتممت ${summary.done} من ${summary.total} ${dateText}`;
   }
   if (barEl) {
     const percent = summary.total ? Math.round(summary.done / summary.total * 100) : 0;
-    barEl.style.width = \`\${percent}%\`;
+    barEl.style.width = `${percent}%`;
     barEl.parentElement?.setAttribute('aria-valuenow', String(percent));
   }
   if (drawer && active.length === 0) drawer.open = true;
   if (archiveToggle) {
     const archivedCount = state.personal.filter(item => item.archived === true).length;
     archiveToggle.textContent = awradShowArchived
-      ? \`العودة إلى أورادي (\${active.length})\`
-      : \`الأرشيف (\${archivedCount})\`;
+      ? `العودة إلى أورادي (${active.length})`
+      : `الأرشيف (${archivedCount})`;
     archiveToggle.setAttribute('aria-pressed', String(awradShowArchived));
     archiveToggle.disabled = archivedCount === 0 && !awradShowArchived;
   }
@@ -294,20 +294,20 @@ function renderPersonal() {
     if (!wird) continue;
     const progress = WirdAwrad.getProgress(wird, maps.counts, maps.done);
     const card = document.createElement('article');
-    card.className = \`personal-card awrad-card\${progress.done ? ' is-done' : ''}\`;
+    card.className = `personal-card awrad-card${progress.done ? ' is-done' : ''}`;
 
     const header = document.createElement('div');
     header.className = 'personal-header';
     const check = awradButton(
       progress.done ? '✓' : '○',
-      \`wird-check-btn\${progress.done ? ' checked' : ''}\`,
+      `wird-check-btn${progress.done ? ' checked' : ''}`,
       'wird-toggle-done',
       wird.id
     );
     check.setAttribute('aria-pressed', String(progress.done));
     check.setAttribute('aria-label', progress.autoDone
-      ? \`اكتمل عدد \${wird.title}\`
-      : (progress.manualDone ? \`إلغاء التأشير عن \${wird.title}\` : \`تأشير إتمام \${wird.title}\`));
+      ? `اكتمل عدد ${wird.title}`
+      : (progress.manualDone ? `إلغاء التأشير عن ${wird.title}` : `تأشير إتمام ${wird.title}`));
     if (progress.autoDone || wird.archived) check.disabled = true;
 
     const main = document.createElement('div');
@@ -338,7 +338,7 @@ function renderPersonal() {
     } else {
       const detail = document.createElement('span');
       detail.textContent = wird.mode === 'count'
-        ? \`المتبقي \${progress.remaining.toLocaleString('ar-EG')} · نحو \${progress.remainingBatches.toLocaleString('ar-EG')} دفعة\`
+        ? `المتبقي ${progress.remaining.toLocaleString('ar-EG')} · نحو ${progress.remainingBatches.toLocaleString('ar-EG')} دفعة`
         : 'بانتظار التأشير عند الإتمام';
       meta.appendChild(detail);
     }
@@ -352,20 +352,20 @@ function renderPersonal() {
       const labels = document.createElement('div');
       labels.className = 'wird-meter-labels';
       const current = document.createElement('strong');
-      current.textContent = \`\${progress.count.toLocaleString('ar-EG')} / \${progress.target.toLocaleString('ar-EG')}\`;
+      current.textContent = `${progress.count.toLocaleString('ar-EG')} / ${progress.target.toLocaleString('ar-EG')}`;
       const percent = document.createElement('span');
-      percent.textContent = \`\${progress.percent}%\`;
+      percent.textContent = `${progress.percent}%`;
       labels.append(current, percent);
 
       const track = document.createElement('div');
       track.className = 'wird-meter-track';
       track.setAttribute('role', 'progressbar');
-      track.setAttribute('aria-label', \`تقدم \${wird.title}\`);
+      track.setAttribute('aria-label', `تقدم ${wird.title}`);
       track.setAttribute('aria-valuemin', '0');
       track.setAttribute('aria-valuemax', String(progress.target));
       track.setAttribute('aria-valuenow', String(progress.count));
       const fill = document.createElement('span');
-      fill.style.width = \`\${progress.percent}%\`;
+      fill.style.width = `${progress.percent}%`;
       track.appendChild(fill);
       meter.append(labels, track);
       card.appendChild(meter);
@@ -374,11 +374,11 @@ function renderPersonal() {
       actions.className = 'misbahah-actions';
       const batch = Math.min(progress.step, progress.remaining);
       const batchLabel = progress.step > 1
-        ? \`+ \${batch.toLocaleString('ar-EG')} (\${batch === progress.step ? 'مسبحة' : 'إتمام'})\`
+        ? `+ ${batch.toLocaleString('ar-EG')} (${batch === progress.step ? 'مسبحة' : 'إتمام'})`
         : '+ 1';
       const plus = awradButton(batchLabel, 'batch-btn', 'wird-delta', wird.id, { delta: batch });
       plus.disabled = progress.done || wird.archived;
-      plus.setAttribute('aria-label', \`إضافة \${batch} إلى \${wird.title}\`);
+      plus.setAttribute('aria-label', `إضافة ${batch} إلى ${wird.title}`);
       actions.appendChild(plus);
 
       if (progress.step > 1) {
@@ -388,9 +388,9 @@ function renderPersonal() {
       }
 
       const undo = Math.min(progress.step, progress.count);
-      const minus = awradButton(\`− \${undo.toLocaleString('ar-EG')}\`, 'step-btn', 'wird-delta', wird.id, { delta: -undo });
+      const minus = awradButton(`− ${undo.toLocaleString('ar-EG')}`, 'step-btn', 'wird-delta', wird.id, { delta: -undo });
       minus.disabled = undo === 0 || wird.archived;
-      minus.setAttribute('aria-label', \`التراجع عن \${undo} من \${wird.title}\`);
+      minus.setAttribute('aria-label', `التراجع عن ${undo} من ${wird.title}`);
       actions.appendChild(minus);
 
       const editCount = awradButton('تعديل العدد', 'reset-btn', 'wird-set-count', wird.id);
@@ -411,11 +411,11 @@ function renderPersonal() {
     );
     for (const day of history) {
       const dot = document.createElement('span');
-      dot.className = \`history-dot \${day.status}\`;
+      dot.className = `history-dot ${day.status}`;
       const status = day.status === 'done'
         ? 'مكتمل'
-        : (day.status === 'partial' ? \`جزئي: \${day.count}\` : 'غير مسجل');
-      dot.title = \`\${day.dateKey}: \${status}\`;
+        : (day.status === 'partial' ? `جزئي: ${day.count}` : 'غير مسجل');
+      dot.title = `${day.dateKey}: ${status}`;
       dot.setAttribute('aria-label', dot.title);
       dots.appendChild(dot);
     }
@@ -483,7 +483,7 @@ function handleAwradAction(action, id, deltaValue) {
   if (action === 'wird-set-count') {
     if (wird.archived || wird.mode !== 'count') return;
     const raw = window.prompt(
-      \`أدخل عدد «\${wird.title}» من 0 إلى \${wird.target}:\`,
+      `أدخل عدد «${wird.title}» من 0 إلى ${wird.target}:`,
       String(WirdAwrad.getCount(wird, maps.counts))
     );
     if (raw === null) return;
@@ -494,7 +494,7 @@ function handleAwradAction(action, id, deltaValue) {
     }
     const count = Number(clean);
     if (!Number.isSafeInteger(count) || count < 0 || count > wird.target) {
-      showToast(\`العدد يجب أن يكون بين 0 و\${wird.target}.\`);
+      showToast(`العدد يجب أن يكون بين 0 و${wird.target}.`);
       return;
     }
     commitAwradChange(next => {
