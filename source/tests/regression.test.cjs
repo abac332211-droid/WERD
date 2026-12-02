@@ -122,6 +122,12 @@ test('muhasabah content limits prevent oversized or unbounded daily records', ()
   assert.equal(WirdCore.validateState(sampleState({ muhasabah: tooManyDays })).valid, false);
 });
 
+test('eight review commitments including hearing are accepted by the v3 state validator', () => {
+  const limbs = ['العين','الأذن','اللسان','البطن','الفرج','اليد','الرجل','القلب'];
+  const state = sampleState({ muhasabah: { days: { [today]: { limbs } } } });
+  assert.equal(WirdCore.validateState(state).valid, true);
+});
+
 test('book-based time plan has seven day slots, four night slots and one sleep slot without invented clock times', () => {
   assert.equal(MuhasabahCore.PERIODS.length, 12);
   assert.equal(MuhasabahCore.PERIODS.filter(x=>x.phase==='day').length, 7);
