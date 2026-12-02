@@ -78,3 +78,26 @@ body.dark .review-hour-legend .legend-permissible{background:#48422d;color:#eadc
 body.dark .safety-note{background:#3d3523;color:#f1dfb3}
 body.dark .wird-period-copy strong{color:var(--ink)}
 @media(max-width:620px){.wird-periods-list{grid-template-columns:1fr}.dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bottom-nav{padding-inline:5px}.nav-item small{font-size:9px}.nav-item span{font-size:19px}.review-add-row{flex-direction:column}.review-add-row button{width:100%}}
+
+
+/* Accessibility and responsive fixes — verified against the 1.3.0 markup */
+.review-accordion>.btn.full{width:calc(100% - 38px)}
+.toast{max-width:calc(100vw - 28px);white-space:normal;text-align:center;overflow-wrap:anywhere}
+.search-box:focus-within{outline:2px solid var(--green);outline-offset:2px;border-radius:14px}
+.file-label input{
+  display:block;position:absolute;width:1px;height:1px;padding:0;margin:-1px;
+  overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0
+}
+.file-label:focus-within{outline:2px solid var(--green);outline-offset:3px}
+.counter-btn,.round-step,.review-hour{touch-action:manipulation;user-select:none;-webkit-user-select:none}
+body.dark .btn-primary,
+body.dark .counter-btn,
+body.dark .round-step.primary,
+body.dark .brand-mark,
+body.dark .wird-period.is-done .wird-period-check{background:#266451;color:#fff}
+body.dark .round-step.primary{border-color:#266451}
+body.dark .btn-secondary{border-color:#3a5b4a}
+body.dark .mini-btn.favorite.active{background:#3a311d;border-color:#6b5830;color:#ebd08f}
+body.dark .empty-state{background:#17241e;border-color:var(--line)}
+body.dark .counter-value.done{color:#8ad3a6}
+@media(max-width:420px){.review-hours-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
