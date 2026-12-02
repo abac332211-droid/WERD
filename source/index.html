@@ -113,19 +113,87 @@
       </section>
 
       <section id="awradView" class="view" aria-labelledby="awradHeading">
-        <div class="page-heading"><span class="eyebrow">رتّب عبادتك كما تحب</span><h1 id="awradHeading">أورادي الخاصة</h1><p>أنشئ قائمة شخصية للقراءة أو الدعاء أو الاستغفار، مع عدّاد مستقل.</p></div>
-        <div class="panel add-panel">
-          <h2>إضافة ورد جديد</h2>
-          <form id="addWirdForm">
-            <label class="field">اسم الورد<input name="title" required maxlength="60" placeholder="مثلاً: الاستغفار"></label>
-            <label class="field">النص أو الوصف<textarea name="text" rows="3" required maxlength="600" placeholder="اكتب الذكر أو الدعاء أو وصف الورد…"></textarea></label>
-            <div class="form-grid"><label class="field">العدد المستهدف<input name="target" type="number" min="1" max="100000" value="100" required></label><label class="field">التصنيف<select name="kind"><option value="personal">ورد شخصي</option><option value="quran">قراءة قرآنية</option><option value="dua">دعاء</option><option value="dhikr">ذكر</option></select></label></div>
-            <p class="helper-text">الأوراد التي تضيفها هنا شخصية، ولا تُنسب إلى السنة أو إلى فضل مخصوص إلا بدليل.</p>
-            <button class="btn btn-primary full" type="submit">＋ إضافة إلى أورادي</button>
-          </form>
+        <div class="page-heading">
+          <span class="eyebrow">وردك اليومي ومسبحتك</span>
+          <h1 id="awradHeading">أورادي الخاصة</h1>
+          <p>أنشئ قائمتك، تابع العدد بالمسبحة اليدوية، أو أشّر عند إتمام الورد خارج التطبيق.</p>
         </div>
-        <div class="section-heading"><div><span class="eyebrow">قائمتك</span><h2>ما أضفته</h2></div><span class="counter-badge" id="awradCount">0</span></div>
-        <div id="personalList" class="personal-list"></div>
+
+        <div class="panel awrad-summary-panel">
+          <div class="section-heading compact">
+            <div>
+              <h2>متابعة أورادك</h2>
+              <p id="awradDaySummaryText" aria-live="polite">أضف أورادك الشخصية لتبدأ متابعة إنجازك</p>
+            </div>
+            <span class="counter-badge" id="awradCount">0</span>
+          </div>
+          <div class="awrad-progress-track" role="progressbar" aria-label="نسبة إنجاز أوراد اليوم" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <span id="awradDayBar"></span>
+          </div>
+          <div class="awrad-controls-row">
+            <label class="awrad-date-pick">
+              تاريخ السجل
+              <input type="date" id="awradSelectedDate" required>
+            </label>
+            <div class="segmented awrad-filters" role="group" aria-label="تصفية الأوراد">
+              <button type="button" class="segment active" data-awrad-filter="all" aria-pressed="true">الكل</button>
+              <button type="button" class="segment" data-awrad-filter="remaining" aria-pressed="false">المتبقي</button>
+              <button type="button" class="segment" data-awrad-filter="done" aria-pressed="false">المُنجز ✓</button>
+            </div>
+          </div>
+          <button type="button" class="archive-toggle" id="awradArchiveToggle" aria-pressed="false" disabled>الأرشيف (0)</button>
+        </div>
+
+        <div id="personalList" class="personal-list" aria-live="polite"></div>
+
+        <details class="panel review-accordion add-panel" id="addWirdDrawer">
+          <summary>
+            <span><small>إدارة القائمة</small><strong>＋ إضافة ورد جديد</strong></span>
+            <span class="summary-mark" aria-hidden="true">＋</span>
+          </summary>
+          <form id="addWirdForm" class="awrad-form-body">
+            <label class="field">اسم الورد
+              <input name="title" required maxlength="60" placeholder="مثلاً: الاستغفار أو سورة الملك">
+            </label>
+            <label class="field">النص أو الوصف (اختياري)
+              <textarea name="text" rows="2" maxlength="600" placeholder="اكتب الذكر أو موضع القراءة إن أحببت…"></textarea>
+            </label>
+            <div class="form-grid">
+              <label class="field">طريقة المتابعة
+                <select name="mode" id="wirdModeSelect">
+                  <option value="count">عدّاد ومسبحة يدوية</option>
+                  <option value="check">تأشير بالإتمام فقط ✓</option>
+                </select>
+              </label>
+              <label class="field">التصنيف
+                <select name="kind">
+                  <option value="dhikr">ذكر</option>
+                  <option value="quran">قراءة قرآنية</option>
+                  <option value="dua">دعاء</option>
+                  <option value="personal">ورد شخصي</option>
+                </select>
+              </label>
+            </div>
+            <div id="wirdCountFields" class="form-grid">
+              <label class="field">العدد المستهدف
+                <input id="wirdTargetInput" name="target" type="number" min="1" max="100000" value="1000" inputmode="numeric" required>
+              </label>
+              <label class="field">حجم المسبحة (الدفعة)
+                <input id="wirdStepInput" name="step" type="number" min="1" max="10000" value="100" inputmode="numeric" required>
+              </label>
+            </div>
+            <div class="bead-presets" id="beadPresets" role="group" aria-label="اختيارات سريعة لحجم المسبحة">
+              <span>مسبحتي:</span>
+              <button type="button" class="chip-btn active" data-step="100">100 حبة</button>
+              <button type="button" class="chip-btn" data-step="99">99 حبة</button>
+              <button type="button" class="chip-btn" data-step="33">33 حبة</button>
+              <button type="button" class="chip-btn" data-step="10">10</button>
+              <button type="button" class="chip-btn" data-step="1">1</button>
+            </div>
+            <p class="helper-text">الأوراد التي تضيفها هنا شخصية، ولا تُنسب إلى السنة أو إلى فضل مخصوص إلا بدليل.</p>
+            <button class="btn btn-primary full" type="submit">＋ حفظ وإضافة إلى أورادي</button>
+          </form>
+        </details>
       </section>
 
       <section id="muhasabahView" class="view" aria-labelledby="muhasabahHeading">
@@ -238,7 +306,7 @@
           </ul>
           <div class="integrity-note"><strong>مبدأ الدقة:</strong> نفرّق بين النص المأثور والورد الشخصي، ونُظهر المصدر والعدد حين يكون مذكورًا. راجع المرجع عند اختلاف الروايات أو الضبط.</div>
         </div>
-        <div class="about-line">وِرد · الإصدار 1.3.0 · تطبيق مستقل لا يتبع جهة رسمية.</div>
+        <div class="about-line">وِرد · الإصدار 1.4.0 · تطبيق مستقل لا يتبع جهة رسمية.</div>
       </section>
     </main>
 
@@ -254,6 +322,7 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="state-core.js" defer></script>
   <script src="muhasabah-core.js" defer></script>
+  <script src="awrad-core.js" defer></script>
   <script src="reminder-core.js" defer></script>
   <script src="native-bridge.bundle.js" defer></script>
   <script src="native-reminders.js" defer></script>
