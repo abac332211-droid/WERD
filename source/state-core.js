@@ -221,6 +221,7 @@
       const item = personalInput[i];
       assertSafeObject(item, `personal[${i}]`);
       const id = boundedString(item.id, 100, `personal[${i}].id`, false);
+      if (UNSAFE_KEYS.has(id)) throw new WirdValidationError('Unsafe personal id', `personal[${i}].id`);
       if (ids.has(id)) throw new WirdValidationError('Duplicate personal id', `personal[${i}].id`);
       ids.add(id);
       const kind = item.kind === undefined ? 'personal' : item.kind;
