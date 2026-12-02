@@ -102,3 +102,20 @@ body.dark .mini-btn.favorite.active{background:#3a311d;border-color:#6b5830;colo
 body.dark .empty-state{background:#17241e;border-color:var(--line)}
 body.dark .counter-value.done{color:#8ad3a6}
 @media(max-width:420px){.review-hours-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+
+/* Focus-session timer — time measurement only; no religious scoring or session ranking. */
+.wird-session-panel{margin-top:14px}
+.wird-session-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:5px;margin:12px 0;background:var(--surface-2);border-radius:14px}
+.wird-session-mode-btn{padding:10px 12px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-size:12px;font-weight:700}
+.wird-session-mode-btn[aria-pressed=true]{background:var(--surface);color:var(--green);box-shadow:0 2px 7px #1b3c2c12}
+.wird-session-mode-btn:disabled{opacity:.65;cursor:not-allowed}
+.wird-session-display{margin:10px 0;padding:19px 12px;text-align:center;border:1px solid var(--line);border-radius:18px;background:var(--soft-green);color:var(--green);font-size:clamp(38px,9vw,54px);font-weight:700;line-height:1.25;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.wird-session-display.is-finished{color:var(--muted)}
+.wird-session-status{text-align:center;min-height:24px}
+.wird-session-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.wird-session-controls .btn{margin-top:0}
+.wird-session-controls .btn:disabled{opacity:.5;cursor:not-allowed}
+body.dark .wird-session-mode-btn[aria-pressed=true]{background:#244b3c;color:#e0eee5}
+body.dark .wird-session-display{background:#1e4832;border-color:#356849;color:#c5e7cf}
+@media(max-width:420px){.wird-session-controls{grid-template-columns:1fr 1fr}.wird-session-display{padding:16px 8px}}
