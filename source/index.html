@@ -144,6 +144,24 @@
           <p class="disclaimer-note">لم يضع هذا القسم مواقيت فلكية أو أعدادًا من عنده؛ فبداية الفترات ونهايتها تختلف باختلاف بلدك واليوم، كما أن مقدار الورد يتبع طاقتك وما ثبت دليله.</p>
         </div>
 
+        <div class="panel wird-session-panel" aria-labelledby="sessionTimerHeading">
+          <div class="section-heading compact"><div><span class="eyebrow">تنظيم الوقت برفق</span><h2 id="sessionTimerHeading">جلسة ذكر أو قراءة</h2><p>قِس وقت جلستك أو حدّد مدة تناسبك دون ضغط.</p></div></div>
+          <div class="wird-session-modes" role="group" aria-label="نوع المؤقت">
+            <button type="button" class="wird-session-mode-btn" data-session-timer-mode="stopwatch" aria-pressed="true">ساعة توقيت</button>
+            <button type="button" class="wird-session-mode-btn" data-session-timer-mode="countdown" aria-pressed="false">مؤقت تنازلي</button>
+          </div>
+          <label class="field" for="sessionTimerDuration">مدة الجلسة المحددة
+            <select id="sessionTimerDuration"><option value="5">5 دقائق</option><option value="10">10 دقائق</option><option value="15" selected>15 دقيقة</option><option value="25">25 دقيقة</option><option value="30">30 دقيقة</option><option value="45">45 دقيقة</option><option value="60">ساعة</option><option value="90">90 دقيقة</option></select>
+          </label>
+          <div id="sessionTimerDisplay" class="wird-session-display" aria-live="off">00:00</div>
+          <p id="sessionTimerStatus" class="helper-text wird-session-status" role="status" aria-live="polite">لا توجد جلسة نشطة الآن.</p>
+          <div class="wird-session-controls">
+            <button type="button" class="btn btn-primary" id="sessionTimerStart">ابدأ الجلسة</button><button type="button" class="btn btn-secondary" id="sessionTimerPause" disabled>إيقاف مؤقت</button>
+            <button type="button" class="btn btn-ghost" id="sessionTimerFinish" disabled>إنهاء الجلسة</button><button type="button" class="btn btn-ghost" id="sessionTimerReset" disabled>إعادة ضبط</button>
+          </div>
+          <p class="disclaimer-note">يحفظ وِرد حالة المؤقت على هذا الجهاز ليستكملها عند العودة. لا يسجل مدة العبادة في سجل المحاسبة، ولا يحوّل الوقت إلى نقاط أو تقييم. لا يصدر تنبيهًا عند إغلاق التطبيق.</p>
+        </div>
+
         <div class="panel self-review-panel">
           <div class="section-heading compact"><div><span class="eyebrow">المقام الأول</span><h2>المشارطة — قبل اليوم</h2><p>نية واقعية وعهد مختار، لا قائمة تكليفات مرهقة.</p></div></div>
           <label class="field">نية اليوم<input id="reviewIntention" type="text" maxlength="500" placeholder="ما الخير الذي تنوي المحافظة عليه اليوم؟"></label>
@@ -254,6 +272,7 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="state-core.js" defer></script>
   <script src="muhasabah-core.js" defer></script>
+  <script src="session-core.js" defer></script>
   <script src="reminder-core.js" defer></script>
   <script src="native-bridge.bundle.js" defer></script>
   <script src="native-reminders.js" defer></script>
