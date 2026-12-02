@@ -1,5 +1,5 @@
-ef331e79358232b6ea70c3a9a882cad82f56434e861d3fc4ca4742a6d70102fd  ./.github/workflows/build-apk.yml
-b78b54351510bbc2c72bd7a93b71130bea9e6a103003c94284c763151b6a474f  ./.github/workflows/verify-pwa.yml
+e1f1b8fa616b4378e346b685af9d80fb73c63b3e2c9f3bba52ad20d84a5a9582  ./.github/workflows/build-apk.yml
+06a164174173cb8a457e99b3842795b9e3f2c023182c87fe7aafd63fe3513db0  ./.github/workflows/verify-pwa.yml
 add5adfff1fec7476611d165a7f1a3cd3500108b1c996764c8c17a67c0e549ff  ./.gitignore
 64abb98a187db332c7906625ebd5a36bdefd7bb7cd2ddc471e84e0b6d205681e  ./app.js
 0f843a3322dfd319876dc8b922cdd4f2a4ff9882be4edee97af038ef403bb3cd  ./BOOK-INTEGRATION.md
@@ -15,6 +15,7 @@ add5adfff1fec7476611d165a7f1a3cd3500108b1c996764c8c17a67c0e549ff  ./.gitignore
 20c670a16a62309fe21018df7251e567253ea4b2bd622462076c4e784abc0956  ./native-bridge-entry.mjs
 8a4acf0b00f523af4e91cc03b4122812a49080898a4ca62ca3220eb46756712f  ./native-bridge.bundle.js
 2174764d45bd676360248c8a69433d6915e167c626efbcba2098877493fb85cb  ./native-reminders.js
+c0ad522229e34b16af51e6a213134ab9ead7bbd563d77fae64c20fe99caee87f  ./package-lock.json
 4f3e93a6a038671696998533ba61ae0d7d632527fab735bb89a195319036b6b8  ./package.json
 c7bf20e96eb218f084b66dc417f58a078c792ab842ada24cc310568bfcec2e90  ./QA-REPORT.md
 b8c971691ecda23a5d3d173a8e259b45e707b09116ab5ad09e11b6a8d8ecaf95  ./README.md
