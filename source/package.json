@@ -1,11 +1,11 @@
 {
   "name": "wird-adhkar-quran",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "private": true,
   "description": "Arabic local-first PWA for adhkar, Quran, time awrad and self-accountability",
   "scripts": {
     "test": "node --test tests/regression.test.cjs",
-    "check": "node --check state-core.js && node --check muhasabah-core.js && node --check native-bridge-entry.mjs && node --check reminder-core.js && node --check native-reminders.js && node --check app.js && node --check sw.js",
+    "check": "node --check session-core.js && node --check state-core.js && node --check muhasabah-core.js && node --check native-bridge-entry.mjs && node --check reminder-core.js && node --check native-reminders.js && node --check app.js && node --check sw.js",
     "build:native": "esbuild native-bridge-entry.mjs --bundle --format=iife --platform=browser --target=es2020 --outfile=native-bridge.bundle.js",
     "build:web": "npm run build:native",
     "verify": "npm run check && npm test"
