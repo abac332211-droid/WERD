@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const vm = require('node:vm');
 const WirdCore = require('../state-core.js');
 const ReminderCore = require('../reminder-core.js');
 const MuhasabahCore = require('../muhasabah-core.js');
@@ -539,4 +540,28 @@ test('active navigation keeps aria-current synchronized with the selected tab', 
   assert.match(switchTab[1], /b\.setAttribute\('aria-current','page'\)/);
   assert.match(switchTab[1], /b\.removeAttribute\('aria-current'\)/);
   assert.match(switchTab[1], /b\.dataset\.tab===tab/);
+});
+
+test('native notification action listener attaches once across repeated schedule restores', async () => {
+  const adapter = fs.readFileSync(path.join(root, 'native-reminders.js'), 'utf8');
+  let registrations = 0;
+  const window = {
+    WirdReminderCore: ReminderCore,
+    WirdNativeBridge: {
+      isNative: true,
+      platform: 'android',
+      LocalNotifications: {
+        async addListener(eventName) {
+          assert.equal(eventName, 'localNotificationActionPerformed');
+          registrations++;
+        }
+      }
+    },
+    dispatchEvent() {}
+  };
+  vm.runInNewContext(adapter, { window });
+  assert.equal(await window.WirdNativeReminders.attachActionHandler(), true);
+  const second = await window.WirdNativeReminders.attachActionHandler();
+  assert.equal(second, true);
+  assert.equal(registrations, 1);
 });
