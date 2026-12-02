@@ -1,8 +1,17 @@
 name: Build WERD Android APK
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'source/**'
+      - '.github/workflows/build-android.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'source/**'
+      - '.github/workflows/build-android.yml'
   workflow_dispatch:
-  workflow_call:
 
 permissions:
   contents: read
@@ -11,45 +20,58 @@ jobs:
   build:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
-      - name: Restore source (SHA-256 checked)
-        run: bash scripts/restore-source.sh
-      - uses: actions/setup-node@v4
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
         with:
-          node-version: 22
-      - uses: actions/setup-java@v4
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
-      - name: Install dependencies and verify
+          java-version: '17'
+
+      - name: Install dependencies and verify source
         working-directory: source
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm run verify
           npm run build:native
+
       - name: Prepare web assets
         working-directory: source
         run: |
           mkdir -p web
           cp index.html styles.css state-core.js muhasabah-core.js reminder-core.js native-reminders.js native-bridge.bundle.js app.js sw.js manifest.webmanifest icon.svg icon-192.png icon-512.png web/
+
       - name: Add Android platform
         working-directory: source
         run: npx cap add android
+
       - name: Install notification resources
         working-directory: source
         run: |
           mkdir -p android/app/src/main/res/drawable android/app/src/main/res/raw
           cp resources/android/drawable/ic_stat_wird.xml android/app/src/main/res/drawable/ic_stat_wird.xml
           cp resources/android/raw/wird_chime.wav android/app/src/main/res/raw/wird_chime.wav
+
       - name: Sync Capacitor
         working-directory: source
         run: npx cap sync android
+
       - name: Build debug APK
         working-directory: source/android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
-      - uses: actions/upload-artifact@v4
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
         with:
           name: werd-android-debug-apk
           path: source/android/app/build/outputs/apk/debug/app-debug.apk
