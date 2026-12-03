@@ -1,61 +1,49 @@
 # WERD — Implementation Status
 
-**Status:** ANDROID_DEBUG_APK_BUILT  
-**Target baseline:** WERD 1.3.0  
-**Main branch source commit:** 8d6c95d4a6736fdda2a569b74f51a44a5e2cb42b  
-**Original ZIP SHA-256:** 8fe6d67a957a3b9524cbbcbcbccebc15de1c9b7e4aaed41d9800582dccf4d1f5
+**Status:** INTEGRATED_1.4.0_CANDIDATE  
+**Main baseline:** WERD 1.3.0  
+**Base main commit:** `a4e3f4e748f5b0bd539b16b72c87dabb18c56cf7`  
+**Integration branch:** `dev/integrated-awrad-session-timer`  
+**Pull request:** [#4](https://github.com/abac332211-droid/WERD/pull/4)  
+**Validated source commit:** `9364ab139010e91f7ebb3a6bde922f699e04411a`
 
-## Verified repository state
+## Integrated scope
 
-- The exact 1.3.0 archive is committed at the repository root.
-- The complete archive source tree is committed under source/; all 32 archive files are present, including both Android notification resources. CI also generated source/package-lock.json.
-- scripts/restore-source.sh verifies the archive SHA-256, tests ZIP integrity, extracts to source/, and checks all entries in source/SHA256SUMS.txt.
-- GitHub Actions run 46821904256 completed successfully: external hash verification, ZIP integrity, internal file hashes, dependency installation, source verification, 35/35 regression tests, browser-bridge build, and source commit.
-- Push/PR verification is enabled for source changes.
-- GitHub Actions run 46822183697 passed the push verification workflow.
-- GitHub Actions run 46822189751 built the Android debug APK and uploaded artifact 15574649303.
+- Personal awrad tracker with counter/misbahah and check-only modes, editable counts, undo, date selection, seven-day history, archive/restore and permanent deletion.
+- Local session stopwatch/countdown with pause, resume, finish, reset and state recovery.
+- Schema/backup format v4 with v1/v2/v3 import compatibility.
+- Session core included in HTML load order, syntax checks, regression tests, Service Worker cache, Android build assets and PWA packaging.
+- Package lock aligned with package version 1.4.0.
+- Backup export status corrected to format v4.
+- Source SHA-256 manifest refreshed for files changed by the integration, including `session-core.js`.
 
-## Verification results
+## Automated verification evidence
 
-| Gate | Result | Evidence |
-|---|---|---|
-| Archive SHA-256 | PASS | Exact expected digest |
-| ZIP integrity | PASS | unzip -t |
-| Internal source manifest | PASS | 31 file hashes verified |
-| JavaScript syntax | PASS | npm run check |
-| Regression suite | 35/35 PASS | npm test |
-| Full source verification | PASS | npm run verify |
-| Browser bridge build | PASS | npm run build:web |
-| Source tree on GitHub | PASS | 32 archive files present in source/ |
-| Android debug build | PASS | GitHub Actions run 46822189751 |
-| APK artifact upload | PASS | Artifact 15574649303 |
-| APK file integrity | PASS | ZIP integrity, DEX and resource entries inspected |
+- Verification workflow run [47044186462](https://github.com/abac332211-droid/WERD/actions/runs/47044186462): `npm run verify` passed, 57/57 tests; browser bridge build passed.
+- Android workflow run [47044186201](https://github.com/abac332211-droid/WERD/actions/runs/47044186201): `npm run verify` passed, 57/57 tests; Capacitor sync and Gradle debug APK build succeeded.
+- Artifact: `werd-android-debug-apk`, ID `15689681920`, uploaded successfully.
+- Artifact ZIP SHA-256: `47b0f32fb02750a764f87916dab063f66a9bf9026bb6e9e578ce04b2be7a433b`.
 
-## APK evidence
-
-- Artifact name: werd-android-debug-apk
-- Artifact ID: 15574649303
-- Artifact archive size: 3,514,533 bytes
-- APK size: 3,899,491 bytes
-- APK SHA-256: 7e69ff90392112d5ba923781dc4d936df648ef7c750d2ccc8a9bb4d10138602f
-- Build type: debug APK; not a production release signature.
+The tested commit predates a subsequent UI-only clock warning and the final README/checksum-manifest refresh. The application logic and regression tests were unchanged by those follow-up edits; the uploaded APK does not include the later warning text.
 
 ## Not yet completed
 
-- Installation and field testing on a physical Android device.
+- Physical Android installation and real-device interaction.
 - Notification delivery after process death/reboot and under battery restrictions.
-- A real browser/Chromium visual and interaction smoke test; the available local Chromium launch was blocked by the environment.
-- Full independent review of the current adhkar texts and takhrij.
-- Independent verification of prayer-time and astronomical calculations; these are not claimed as implemented.
+- Browser visual/accessibility smoke tests.
+- Independent review of adhkar texts, attribution and takhrij.
+- Production signing and release packaging.
+- Merge of PR #4 into `main`.
 
-## Next gates
+## Next acceptance gates
 
-1. Install the debug APK on a physical Android device.
-2. Verify permissions, morning/evening scheduling, notification tap navigation, reboot behavior, and battery restrictions.
-3. Run browser visual/accessibility checks in an unrestricted browser environment.
-4. Complete independent review of texts and their sources before expanding the devotional library.
-5. Only then consider a production release, production signing, or version tag.
+1. Review and merge the integration PR after checking its current head.
+2. Install the resulting APK on a physical Android device.
+3. Test permission grants/denials, notification tap navigation, process death, reboot, time-zone and battery behavior.
+4. Test PWA navigation, offline startup, data migration and backup restore in a real browser.
+5. Complete independent scholarly review of the existing devotional content.
+6. Produce a production-signed build only after the above gates pass.
 
 ## Evidence policy
 
-A source-level test is not a browser test. A successful Gradle build is not a device test. A pending notification is not proof that it fires after process death or reboot. A debug APK is not a production-signed release. Keep these evidence classes separate.
+A passing Node test suite is not a browser test. A successful Gradle build is not a device test. A scheduled notification is not proof of delivery after process death or reboot. A debug APK is not a production-signed release.
