@@ -16,7 +16,7 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
-      - name: Render the pages containing the awrad division and night revival ranks
+      - name: Render pages containing time divisions and night revival ranks
         run: |
           python -m pip install --upgrade pymupdf
           mkdir -p audit/key-pages
@@ -25,7 +25,7 @@ jobs:
           from pathlib import Path
           source = Path("إحياء علوم الدين_2-455-579.pdf")
           doc = fitz.open(source)
-          pages = list(range(10, 20)) + list(range(114, 120))
+          pages = sorted(set(list(range(10, 21)) + [31,33,36,38,40,41,42,44,45,46,48,50,60,61,62,64,65,66,73,74] + list(range(114, 122))))
           rows = []
           for number in pages:
               page = doc[number-1]
@@ -47,7 +47,7 @@ jobs:
       - name: Upload high-resolution source page images
         uses: actions/upload-artifact@v4
         with:
-          name: ihya-key-pages-high-resolution
+          name: ihya-key-pages-high-resolution-v2
           path: audit/key-pages/
           if-no-files-found: error
           retention-days: 30
