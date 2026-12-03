@@ -376,6 +376,7 @@ test('Ihya awrad interface remains isolated and exposes source-linked controls',
   const ui = fs.readFileSync(path.join(root, 'ihya-awrad-ui.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const workflow = fs.readFileSync(path.join(root, '.github/workflows/build-apk.yml'), 'utf8');
+  const rootAndroidWorkflow = fs.readFileSync(path.resolve(root, '../.github/workflows/build-android.yml'), 'utf8');
   for (const id of ['ihyaView','ihyaDayList','ihyaNightList','ihyaSleepCard','ihyaRepeatedWords','ihyaFajrRoutine','ihyaNightRanks','ihyaStorageStatus','ihyaImportProgressFile']) {
     assert.ok(html.includes(`id="${id}"`), `missing Ihya control ${id}`);
   }
@@ -386,6 +387,7 @@ test('Ihya awrad interface remains isolated and exposes source-linked controls',
   assert.match(sw, /\.\/ihya-awrad-core\.js/);
   assert.match(sw, /\.\/ihya-awrad-ui\.js/);
   assert.match(workflow, /ihya-awrad-core\.js ihya-awrad-ui\.js/);
+  assert.match(rootAndroidWorkflow, /ihya-awrad-core\.js ihya-awrad-ui\.js/);
 });
 
 test('self-review interface wires every persisted field and six maqamat to real controls', () => {
