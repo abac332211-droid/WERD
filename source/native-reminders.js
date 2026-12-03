@@ -40,8 +40,7 @@
         const extra = event && event.notification && event.notification.extra;
         if (!extra || extra.app !== 'wird') return;
         root.dispatchEvent(new CustomEvent('wird:native-notification-action', { detail: {
-          tab: extra.tab === 'adhkar' ? 'adhkar' : 'settings',
-          category: extra.category === 'morning' || extra.category === 'evening' ? extra.category : null,
+          tab: extra.tab === 'ihya' ? 'ihya' : 'settings',
           reminder: typeof extra.reminder === 'string' ? extra.reminder : ''
         }}));
       }))
