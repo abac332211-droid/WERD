@@ -1,65 +1,33 @@
-# تقرير التحقق — وِرد 1.5.0 (مرشح تكامل)
+# QA Report — WERD 1.5.0 integration
 
-**التاريخ:** 3 ديسمبر 2026  
-**الفرع:** integration/ihya-1.5.0  
-**رأس الكود الذي اجتاز CI:** 6a456c1cd895c46f09f8e20eee38faebf1af167c  
-**الأساس:** PR #4 commit ef87c426e84f2ef177abf026863473188cd2ee8f  
-**الحالة:** تحقق المصدر وبناء Android ناجحان على رأس الكود أعلاه؛ اختبار الجهاز الفعلي والمراجعة العلمية المستقلة لم يكتملَا.
+**Branch:** `integration/ihya-1.5.0`  
+**PR:** #5 draft  
+**Status:** scope refactor in progress; previous CI evidence is historical and does not validate the current commit.
 
-## نتائج GitHub Actions
+## Scope change requiring fresh verification
 
-| الفحص | التشغيل | النتيجة |
-|---|---:|---|
-| Verify WERD source | 47048793232 | نجاح |
-| اختبارات Node.js | ضمن تشغيل التحقق | 67 نجاحًا، 0 إخفاق |
-| فحص الصياغة | ضمن تشغيل التحقق | نجاح |
-| بناء جسر الويب esbuild | ضمن تشغيل التحقق | نجاح |
-| Build WERD Android APK | 47048793205 | نجاح |
-| اختبارات Node.js في مسار Android | ضمن تشغيل البناء | 67 نجاحًا، 0 إخفاق |
-| Capacitor sync وGradle assembleDebug | ضمن تشغيل Android | BUILD SUCCESSFUL |
-| رفع artifact | ضمن تشغيل Android | نجاح |
+The earlier integration candidate had a live external adhkar library and a self-accountability screen. The current branch removes both from the active interface and runtime:
+- external adhkar list and UI removed;
+- self-accountability UI and module removed;
+- legacy state records retained only for non-destructive migration;
+- personal awrad, misbahah and session timer retained as neutral user tools;
+- reminders now route to the Ihya section.
 
-## ملف Android الناتج
+## Required reruns
 
-- الاسم: werd-android-debug-apk
-- Artifact ID: 15690988735
-- الحجم المضغوط: 3,546,283 بايت
-- SHA-256 للأرشيف: 6ff1868cc9bcb1217da05c17f27e74382d0b259778192482aaa6228d7f2e066c
-- اسم الملف داخل الأرشيف: app-debug.apk
-- حجم APK المستخرج: 3,931,865 بايت
-- SHA-256 للـ APK المستخرج: c4c79ecb1611a3b6bd4425c61c431a5a931727bcfbc21753f27925f0059e938b
-- فُحصت قائمة محتويات APK وتأكد وجود: assets/public/ihya-awrad-core.js، وassets/public/ihya-awrad-ui.js، وassets/public/index.html، وassets/public/sw.js.
-- [تنزيل artifact من GitHub Actions](https://github.com/abac332211-droid/WERD/actions/runs/47048793205/artifacts/15690988735)
+| Check | Status |
+|---|---|
+| Node syntax checks | Pending current commit |
+| Regression tests, including legacy-state retention | Pending current commit |
+| Ihya localStorage failure/rollback/corrupt-state tests | Pending current commit |
+| Android Gradle Debug build | Pending current commit |
+| APK contents inspection (no legacy modules/screens) | Pending current build |
+| PWA offline/cache verification | Pending |
+| Physical Android installation and user-flow test | Pending |
+| Independent scholarly review | Pending |
 
-## نطاق ما أُضيف
+## Evidence policy
 
-- نقل وحدة المجال والواجهة المستقلتين لأوراد الإحياء من PR #3 إلى قاعدة PR #4 الأحدث، من دون دمج تاريخ PR #3 القديم.
-- ربط القسم بالتنقل واللوحة الرئيسية، وإدراج ملفيه في التحميل وService Worker وحزم Android وPWA.
-- إبقاء مخطط الحالة v4 والميزات الأحدث في PR #4.
-- إبقاء مكتبة البطاقات القديمة الـ32 باسم «مكتبة الأذكار السابقة» وفصل مصدرها عن قسم الإحياء.
-- حفظ تقدم الإحياء في مفتاح محلي مستقل: wird.ihya-awrad.progress.v1؛ هذا فصل بمفتاح تخزين، وليس تشفيرًا.
-- الحفظ عبر حالة مرشحة، ثم الكتابة والقراءة الراجعة والتحقق قبل اعتمادها في الذاكرة.
-- عند فشل الكتابة أو اختلاف القراءة الراجعة تُحاول استعادة القيمة السابقة، ولا يُعلن نجاح الاستيراد قبل ثبات البيانات.
-- رفض التواريخ التقويمية غير الصحيحة وملفات الاستيراد الأكبر من 512 KiB، والتحقق من السجلات والمعرفات والأعداد.
+Do not copy the earlier candidate’s passing test counts, APK hash or artifact identifiers into this report as evidence for this scope-refactored branch. After the current workflows complete, record exact commit, run IDs, test totals, artifact ID, APK hash and packaged asset list here.
 
-## الاختبارات الإضافية
-
-- فشل كتابة localStorage لا يغيّر الحالة الفعالة.
-- فشل حفظ الاستيراد لا يبدل التقدم السابق ولا يعلن النجاح.
-- اختلاف القراءة الراجعة يؤدي إلى محاولة rollback.
-- رفض تاريخ غير ممكن مثل 2026-02-30.
-- رفض ملف يتجاوز 512 KiB قبل قراءة محتواه.
-- الاستيراد الصحيح لا يعلن نجاحه إلا بعد القراءة الراجعة المطابقة.
-- لا يوجد تكرار في معرفات HTML، وملفات الإحياء تحمّل قبل app.js وتوجد في Service Worker وAPK.
-
-## ما لم يُختبر بعد
-
-- لم يُثبت APK على هاتف Android فعلي ولم تُجر تجربة تفاعلية على جهاز حقيقي.
-- لم يُختبر offline/cache upgrade أو الإشعارات بعد إغلاق التطبيق أو إعادة تشغيل الجهاز.
-- لم تكتمل مراجعة علمية مستقلة للمادة، ولم تُثبت بيانات الطبعة والناشر والمحقق من المقتطف المتاح.
-- لا تُستكمل إحالات «كتاب الدعوات» أو «كتاب الطهارة» من مصدر بديل.
-- هذا Debug APK وليس حزمة إنتاج موقّعة أو إصدار متجر.
-
-## قرار الاعتماد
-
-اجتاز مرشح 1.5.0 التحقق الآلي وبناء Android على رأس الكود المذكور، وتأكد وجود ملفات الإحياء داخل APK. يظل PR #5 مسودة حتى الاختبار الميداني ومراجعة المحتوى والمصدر. لم يُدمج شيء في main.
+A successful build is not a device test. A Debug APK is not a production-signed release.
