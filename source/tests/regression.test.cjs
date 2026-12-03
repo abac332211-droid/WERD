@@ -773,8 +773,8 @@ test('integrated 1.4.0 release metadata and runtime assets stay aligned', () => 
   assert.match(app, /بصيغة الإصدار 4/);
   for (const workflowPath of [
     '.github/workflows/build-android.yml',
-    '.github/workflows/verify.yml',
-    '.github/workflows/build-android.yml'
+    'source/.github/workflows/build-apk.yml',
+    'source/.github/workflows/verify-pwa.yml'
   ]) {
     const workflow = fs.readFileSync(path.join(root, '..', workflowPath), 'utf8');
     assert.match(workflow, /awrad-core\.js/);
