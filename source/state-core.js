@@ -19,7 +19,7 @@
     importMarker: 'wird.app.importInProgress.v1',
     corrupt: 'wird.app.state.corrupt.v1'
   });
-  const ALLOWED_TABS = new Set(['today', 'adhkar', 'quran', 'awrad', 'muhasabah', 'settings']);
+  const ALLOWED_TABS = new Set(['today', 'adhkar', 'quran', 'awrad', 'ihya', 'muhasabah', 'settings']);
   const MUHASABAH_HOUR_STATES = new Set(['worship', 'repair', 'permissible']);
   const MUHASABAH_LIMBS = new Set(['العين', 'الأذن', 'اللسان', 'البطن', 'الفرج', 'اليد', 'الرجل', 'القلب']);
   const MUHASABAH_PERIOD_IDS = new Set([
