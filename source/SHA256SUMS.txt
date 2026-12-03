@@ -28,7 +28,7 @@ a96b16aa767d142d8f2e5d97a5d30cb27cc39b7d6b0bf255ea9040fc329d4c14  ./package-lock
 a3dcb3abb8bdf2dbf8eab326e4211995094ae3045d484c8140185fa0337a7d00  ./reminder-core.js
 f966adf0279366f1141cc6c2c0f7e7e85eb4f239533171db4d07fb9c10defba4  ./resources/android/drawable/ic_stat_wird.xml
 a21f759cd286c5dd01a8f25f142674bd40c91757644eedc11fcdfa05b19277a7  ./resources/android/raw/wird_chime.wav
-ddb89e25b401713e9a5ec6e89bb037f09cb05150affe4e85e3e9247bbe8cbf37  ./scripts/verify-checksums.cjs
+a59b43b651d2398c021c1653eb1fb5fec2d5167378d48b951d9803110c0ce8f8  ./scripts/verify-checksums.cjs
 75281b77bf2d7ff959a518a1ea94a3db51bbeeef7906dfeb160890cf094c28cb  ./session-core.js
 3dae8331f09d8e4ae2a05a87468264001b27b156156eed2959a3c2cb24aece53  ./start_windows.bat
 1a0ac57c11b7cd5f9c34b3d3664bcf8735519bfc6fa1fc8ac101c9ac3b23bab3  ./state-core.js

@@ -19,8 +19,8 @@ function sourceFileInventory() {
       ['-C', REPOSITORY_ROOT, 'ls-files', '--cached', '--others', '--exclude-standard', '--', 'source'],
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
     );
-    return Array.from(new Set(output.split(/\\r?\\n/).filter(Boolean)))
-      .map((entry) => entry.replace(/^source\\//, '').replace(/\\\\/g, '/'))
+    return Array.from(new Set(output.split(/\r?\n/).filter(Boolean)))
+      .map((entry) => entry.replace(/^source\//, '').replace(/\\/g, '/'))
       .filter((entry) => entry && entry !== MANIFEST_NAME)
       .sort();
   } catch (error) {
@@ -33,7 +33,7 @@ function sourceFileInventory() {
 
 function safeFilePath(relativePath) {
   if (!relativePath || path.isAbsolute(relativePath) ||
-      relativePath.split(/[\\\\/]/).some((part) => part === '..' || part === '')) {
+      relativePath.split(/[\\/]/).some((part) => part === '..' || part === '')) {
     throw new Error('Unsafe checksum path: ' + relativePath);
   }
   const absolute = path.resolve(SOURCE_ROOT, relativePath);
@@ -51,16 +51,17 @@ function writeManifest() {
   const files = sourceFileInventory();
   if (!files) throw new Error('Git file inventory is unavailable.');
   const lines = files.map((relativePath) => digest(relativePath) + '  ./' + relativePath);
-  fs.writeFileSync(MANIFEST_PATH, lines.join('\\n') + '\\n', 'utf8');
-  process.stdout.write('Wrote ' + lines.length + ' SHA-256 entries to SHA256SUMS.txt.\\n');
+  fs.writeFileSync(MANIFEST_PATH, lines.join('\n') + '\n', 'utf8');
+  process.stdout.write('Wrote ' + lines.length + ' SHA-256 entries to SHA256SUMS.txt.\n');
 }
 
 function verifyManifest() {
   const raw = fs.readFileSync(MANIFEST_PATH, 'utf8');
   const entries = new Map();
-  for (const line of raw.split(/\\r?\\n/)) {
+  for (const rawLine of raw.split(/\r?\n/)) {
+    const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
     if (!line.trim()) continue;
-    const match = /^([a-f0-9]{64})  \\.\\/(.+)$/.exec(line);
+    const match = /^([a-f0-9]{64})  \.\/(.+)$/.exec(line);
     if (!match) throw new Error('Malformed checksum line: ' + line);
     const relativePath = match[2];
     safeFilePath(relativePath);
@@ -90,14 +91,14 @@ function verifyManifest() {
     }
   }
 
-  if (failures.length) throw new Error('Source checksum verification failed:\\n- ' + failures.join('\\n- '));
-  process.stdout.write('Verified ' + entries.size + ' SHA-256 entries.\\n');
+  if (failures.length) throw new Error('Source checksum verification failed:\n- ' + failures.join('\n- '));
+  process.stdout.write('Verified ' + entries.size + ' SHA-256 entries.\n');
 }
 
 try {
   if (process.argv.includes('--write')) writeManifest();
   else verifyManifest();
 } catch (error) {
-  process.stderr.write('[checksums] ' + error.message + '\\n');
+  process.stderr.write('[checksums] ' + error.message + '\n');
   process.exitCode = 1;
 }
