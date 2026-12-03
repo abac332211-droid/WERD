@@ -1,7 +1,5 @@
 'use strict';
 
-const QURAN_COMPLEX_URL = 'https://qurancomplex.gov.sa/';
-
 const STORAGE_KEY = 'wird.app.state.v1';
 const SESSION_TIMER_KEY = 'wird.session.timer.v1';
 const todayKey = () => {
