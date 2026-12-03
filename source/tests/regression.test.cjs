@@ -100,6 +100,20 @@ test('legacy self-review records are retained only for non-destructive migration
   assert.match(app, /const valid=\['today','quran','awrad','ihya','settings'\]/);
 });
 
+test('legacy removed tab IDs migrate to today while keeping historical user data', () => {
+  for (const legacyTab of ['adhkar', 'muhasabah']) {
+    const checked = WirdCore.validateState(sampleState({
+      activeTab: legacyTab,
+      favorites: ['old-favorite'],
+      dailyCounts: { [today]: { 'old:counter': 7 } }
+    }));
+    assert.equal(checked.valid, true, checked.error);
+    assert.equal(checked.state.activeTab, 'today');
+    assert.deepEqual(checked.state.favorites, ['old-favorite']);
+    assert.equal(checked.state.dailyCounts[today]['old:counter'], 7);
+  }
+});
+
 test('legacy dhikr counters and favorites survive state normalization but are not an active source catalog', () => {
   const legacy = sampleState({
     favorites: ['morning-ayat'],
@@ -325,8 +339,8 @@ test('PWA packages the Ihya-centered app without legacy Hisn or Muhasabah screen
   assert.match(html, /id="sessionTimerDisplay"/);
   assert.doesNotMatch(html, /id="adhkarView"|id="muhasabahView"|data-tab="adhkar"|data-tab="muhasabah"/);
   assert.doesNotMatch(html, /حصن المسلم|مكتبة الأذكار السابقة|محاسبة النفس/);
-  assert.doesNotMatch(html, /muhasabah-core\.js/);
-  assert.doesNotMatch(app, /\bDHIKR\b|HISN_URL|WirdMuhasabah|renderMuhasabah/);
+  assert.doesNotMatch(html, /muhasabah-core\.js|qurancomplex\.gov\.sa/);
+  assert.doesNotMatch(app, /\bDHIKR\b|HISN_URL|WirdMuhasabah|renderMuhasabah|QURAN_COMPLEX_URL/);
   assert.ok(sw.includes('./ihya-awrad-core.js'));
   assert.ok(sw.includes('./ihya-awrad-ui.js'));
 
