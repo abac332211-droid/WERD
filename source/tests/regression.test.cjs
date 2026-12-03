@@ -8,7 +8,6 @@ const { execFileSync } = require('node:child_process');
 const vm = require('node:vm');
 const WirdCore = require('../state-core.js');
 const ReminderCore = require('../reminder-core.js');
-const MuhasabahCore = require('../muhasabah-core.js');
 const WirdAwrad = require('../awrad-core.js');
 const SessionCore = require('../session-core.js');
 
@@ -77,89 +76,45 @@ test('v2 state migrates to v4 and keeps all previously stored Wird data', () => 
   assert.ok(storage.getItem(WirdCore.DEFAULT_KEYS.backup));
 });
 
-test('muhasabah state preserves a complete daily record through normalization', () => {
-  const review = {
+test('legacy self-review records are retained only for non-destructive migration', () => {
+  const legacyRecord = {
     days: {
       [today]: {
-        intention: 'صلة الرحم', limbs: ['اللسان', 'القلب'], vigilanceNotes: ['توقفت قبل الرد وغلبت الرفق'],
-        hours: ['worship', 'repair', 'permissible'],
-        ledgers: { why: 'طلب الخير', how: 'بتأنٍّ', forWhom: 'أراجع نيتي' },
-        correctionPlan: 'أعتذر وأرد الحق', reflection: 'أشكر الله وأتعلم',
-        completedPeriods: ['dawn-sunrise', 'sleep-wird'],
-        commitments: [{ id: 'c-1', title: 'زيارة الوالدة', done: true }]
+        intention: 'بيانات قديمة', limbs: ['اللسان'], vigilanceNotes: ['سجل سابق'],
+        hours: ['worship'], ledgers: { why: 'قديم' }, correctionPlan: 'قديم',
+        reflection: 'قديم', completedPeriods: ['dawn-sunrise'],
+        commitments: [{ id: 'old-1', title: 'سجل قديم', done: true }]
       }
     }
   };
-  const checked = WirdCore.validateState(sampleState({ muhasabah: review, activeTab: 'muhasabah' }));
+  const checked = WirdCore.validateState(sampleState({ muhasabah: legacyRecord }));
   assert.equal(checked.valid, true);
-  assert.equal(checked.state.muhasabah.days[today].hours.length, 24);
-  assert.deepEqual(checked.state.muhasabah.days[today].completedPeriods, ['dawn-sunrise', 'sleep-wird']);
+  assert.equal(checked.state.muhasabah.days[today].intention, 'بيانات قديمة');
   assert.equal(checked.state.muhasabah.days[today].commitments[0].done, true);
-  assert.equal(checked.state.activeTab, 'muhasabah');
-});
 
-test('muhasabah validation rejects unknown periods, unsafe hour states, duplicate commitments and malformed limbs', () => {
-  const base = sampleState();
-  const badPeriod = JSON.parse(JSON.stringify(base));
-  badPeriod.muhasabah = { days: { [today]: { completedPeriods: ['made-up-period'] } } };
-  assert.equal(WirdCore.validateState(badPeriod).valid, false);
-  const badHour = JSON.parse(JSON.stringify(base));
-  badHour.muhasabah = { days: { [today]: { hours: ['spiritual-score'] } } };
-  assert.equal(WirdCore.validateState(badHour).valid, false);
-  const badCommitments = JSON.parse(JSON.stringify(base));
-  badCommitments.muhasabah = { days: { [today]: { commitments: [{ id: 'same', title: 'A' }, { id: 'same', title: 'B' }] } } };
-  assert.equal(WirdCore.validateState(badCommitments).valid, false);
-  const badLimb = JSON.parse(JSON.stringify(base));
-  badLimb.muhasabah = { days: { [today]: { limbs: ['القمر'] } } };
-  assert.equal(WirdCore.validateState(badLimb).valid, false);
-});
-
-test('muhasabah content limits prevent oversized or unbounded daily records', () => {
-  const tooManyNotes = sampleState({ muhasabah: { days: { [today]: { vigilanceNotes: Array(31).fill('ملاحظة') } } } });
-  assert.equal(WirdCore.validateState(tooManyNotes).valid, false);
-  const tooManyCommitments = sampleState({ muhasabah: { days: { [today]: { commitments: Array.from({length:31}, (_,i)=>({id:`c-${i}`,title:'عهد'})) } } } });
-  assert.equal(WirdCore.validateState(tooManyCommitments).valid, false);
-  const start = Date.UTC(2010, 0, 1);
-  const manyDays = {};
-  for (let i = 0; i < 3661; i++) { const d = new Date(start + i * 86400000); const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}-${String(d.getUTCDate()).padStart(2,'0')}`; manyDays[key] = {}; }
-  const tooManyDays = { days: manyDays };
-  assert.equal(WirdCore.validateState(sampleState({ muhasabah: tooManyDays })).valid, false);
-});
-
-test('eight visible review areas match the domain model and are accepted by the v4 state validator', () => {
-  const limbs = ['العين','الأذن','اللسان','البطن','الفرج','اليد','الرجل','القلب'];
-  const state = sampleState({ muhasabah: { days: { [today]: { limbs } } } });
-  assert.equal(WirdCore.validateState(state).valid, true);
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  const visibleLimbs = Array.from(html.matchAll(/class="review-limb" type="checkbox" value="([^"]+)"/g), match => match[1]);
-  assert.deepEqual(visibleLimbs, limbs);
-  assert.deepEqual(MuhasabahCore.LIMBS.map(item => item.id), limbs);
-  assert.equal(MuhasabahCore.LIMBS.find(item => item.id === 'القلب').group, 'الباطن');
-  assert.equal(MuhasabahCore.LIMBS.filter(item => item.group === 'الجوارح').length, 7);
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.doesNotMatch(html, /muhasabahView|data-tab="muhasabah"|مكتبة الأذكار السابقة|حصن المسلم/);
+  assert.doesNotMatch(html, /muhasabah-core\.js/);
+  assert.doesNotMatch(app, /renderMuhasabah|WirdMuhasabah|mutateTodayReview/);
+  assert.match(app, /const valid=\['today','quran','awrad','ihya','settings'\]/);
 });
 
-test('book-based time plan has seven day slots, four night slots and one sleep slot without invented clock times', () => {
-  assert.equal(MuhasabahCore.PERIODS.length, 12);
-  assert.equal(MuhasabahCore.PERIODS.filter(x=>x.phase==='day').length, 7);
-  assert.equal(MuhasabahCore.PERIODS.filter(x=>x.phase==='night').length, 4);
-  assert.equal(MuhasabahCore.PERIODS.filter(x=>x.phase==='sleep').length, 1);
-  assert.ok(MuhasabahCore.PERIODS.every(x=>!('time' in x) && !('hour' in x)));
-  assert.equal(new Set(MuhasabahCore.PERIODS.map(x=>x.id)).size, 12);
-});
-
-test('hourly self-review cycles through neutral categories without producing a spiritual score', () => {
-  assert.equal(MuhasabahCore.cycleHour(null), 'worship');
-  assert.equal(MuhasabahCore.cycleHour('worship'), 'repair');
-  assert.equal(MuhasabahCore.cycleHour('repair'), 'permissible');
-  assert.equal(MuhasabahCore.cycleHour('permissible'), null);
-  const summary = MuhasabahCore.summarizeDay({
-    completedPeriods: ['dawn-sunrise'], hours: ['worship','repair','permissible'],
-    commitments: [{done:true},{done:false}], vigilanceNotes: ['x']
+test('legacy dhikr counters and favorites survive state normalization but are not an active source catalog', () => {
+  const legacy = sampleState({
+    favorites: ['morning-ayat'],
+    dailyCounts: { [today]: { 'morning:morning-ayat': 2 } },
+    activeTab: 'today'
   });
-  assert.deepEqual(summary.hours, { worship: 1, repair: 1, permissible: 1, unclassified: 21 });
-  assert.equal(summary.commitmentsDone, 1);
-  assert.equal(summary.completedPeriods, 1);
-  assert.equal(Object.prototype.hasOwnProperty.call(summary, 'score'), false);
+  const checked = WirdCore.validateState(legacy);
+  assert.equal(checked.valid, true);
+  assert.deepEqual(checked.state.favorites, ['morning-ayat']);
+  assert.equal(checked.state.dailyCounts[today]['morning:morning-ayat'], 2);
+
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.doesNotMatch(html, /id="adhkarView"|data-tab="adhkar"|حصن المسلم|مكتبة الأذكار السابقة/);
+  assert.doesNotMatch(app, /\bDHIKR\b|HISN_URL|renderDhikr|copyDhikr|addDhikr/);
 });
 
 test('legacy unversioned state migrates to schema v4 without dropping user data', () => {
@@ -343,30 +298,39 @@ test('service worker deletes only caches belonging to Wird and skips missing pre
   assert.match(sw, /request\.method !== 'GET'/);
 });
 
-test('PWA manifest references all app shell files and browser loads the core before app logic', () => {
+test('PWA packages the Ihya-centered app without legacy Hisn or Muhasabah screens', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.match(html, /state-core\.js/);
-  assert.ok(html.indexOf('state-core.js') < html.indexOf('app.js'));
-  assert.ok(html.indexOf('reminder-core.js') < html.indexOf('native-bridge.bundle.js'));
-  assert.ok(html.indexOf('native-bridge.bundle.js') < html.indexOf('native-reminders.js'));
-  assert.ok(html.indexOf('native-reminders.js') < html.indexOf('app.js'));
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+
   assert.equal(pkg.version, '1.5.0');
   assert.ok(sw.includes(`wird-shell-v${pkg.version}`));
   assert.equal(manifest.lang, 'ar');
   assert.equal(manifest.dir, 'rtl');
-  assert.ok(html.indexOf('muhasabah-core.js') < html.indexOf('app.js'));
-  assert.ok(html.indexOf('awrad-core.js') < html.indexOf('app.js'));
-  assert.ok(html.indexOf('session-core.js') < html.indexOf('app.js'));
+  assert.ok(html.indexOf('state-core.js') < html.indexOf('app.js'));
   assert.ok(html.indexOf('ihya-awrad-core.js') < html.indexOf('ihya-awrad-ui.js'));
   assert.ok(html.indexOf('ihya-awrad-ui.js') < html.indexOf('app.js'));
+  assert.ok(html.indexOf('awrad-core.js') < html.indexOf('app.js'));
+  assert.ok(html.indexOf('session-core.js') < html.indexOf('app.js'));
+  assert.ok(html.indexOf('reminder-core.js') < html.indexOf('native-bridge.bundle.js'));
+  assert.ok(html.indexOf('native-bridge.bundle.js') < html.indexOf('native-reminders.js'));
+  assert.ok(html.indexOf('native-reminders.js') < html.indexOf('app.js'));
+
+  assert.match(html, /id="ihyaView"/);
+  assert.match(html, /data-tab="ihya"/);
+  assert.match(html, /id="ihyaDayList"/);
+  assert.match(html, /id="ihyaNightRanks"/);
+  assert.match(html, /id="sessionTimerDisplay"/);
+  assert.doesNotMatch(html, /id="adhkarView"|id="muhasabahView"|data-tab="adhkar"|data-tab="muhasabah"/);
+  assert.doesNotMatch(html, /حصن المسلم|مكتبة الأذكار السابقة|محاسبة النفس/);
+  assert.doesNotMatch(html, /muhasabah-core\.js/);
+  assert.doesNotMatch(app, /\bDHIKR\b|HISN_URL|WirdMuhasabah|renderMuhasabah/);
   assert.ok(sw.includes('./ihya-awrad-core.js'));
   assert.ok(sw.includes('./ihya-awrad-ui.js'));
-  assert.ok(html.includes('muhasabahView'));
-  assert.ok(html.includes('data-tab="muhasabah"'));
-  for (const asset of ['./index.html','./styles.css','./state-core.js','./muhasabah-core.js','./awrad-core.js','./session-core.js','./reminder-core.js','./native-bridge.bundle.js','./native-reminders.js','./app.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png']) {
+
+  for (const asset of ['./index.html','./styles.css','./state-core.js','./ihya-awrad-core.js','./ihya-awrad-ui.js','./awrad-core.js','./session-core.js','./reminder-core.js','./native-bridge.bundle.js','./native-reminders.js','./app.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png']) {
     assert.ok(fs.existsSync(path.join(root, asset.replace(/^\.\//, ''))), `asset exists: ${asset}`);
     assert.ok(sw.includes(asset), `asset is precached: ${asset}`);
   }
@@ -374,26 +338,8 @@ test('PWA manifest references all app shell files and browser loads the core bef
   assert.ok(html.includes('الإصدار 1.5.0'));
 });
 
-test('self-review interface wires every persisted field and six maqamat to real controls', () => {
-  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  for (const id of [
-    'muhasabahView','wirdPeriodsList','wirdPeriodSummary','reviewIntention','reviewLimbsGrid',
-    'reviewNewNote','reviewVigilanceNotes','selfReviewHours','reviewHourSummary','reviewWhy',
-    'reviewHow','reviewForWhom','reviewCorrection','reviewNewCommitment','reviewCommitments',
-    'reviewReflection','muhasabahDailySummary','saveMusharatah','saveReviewLedgers',
-    'saveReviewCorrection','saveReviewReflection','addReviewNote','addReviewCommitment'
-  ]) assert.ok(html.includes(`id="${id}"`), `missing UI id ${id}`);
-  for (const action of ['muhasabah-period-toggle','muhasabah-hour-cycle','muhasabah-commitment-delete']) {
-    assert.ok(app.includes(action), `missing action handler ${action}`);
-  }
-  for (const term of ['المشارطة','المراقبة','المحاسبة','المعاقبة','المجاهدة','المعاتبة']) assert.ok(html.includes(term));
-  assert.match(html, /ليست? .*تقييمًا|ليس .*تقييمًا|لا .*درجة/);
-  assert.doesNotMatch(html, /درجة الإيمان|مقياس التقوى|أفضل مستخدم/);
-});
-
 test('all first-party JavaScript files pass the Node syntax checker', () => {
-  for (const file of ['state-core.js','muhasabah-core.js','awrad-core.js','session-core.js','reminder-core.js','native-bridge-entry.mjs','native-bridge.bundle.js','native-reminders.js','app.js','sw.js']) {
+  for (const file of ['state-core.js','ihya-awrad-core.js','ihya-awrad-ui.js','awrad-core.js','session-core.js','reminder-core.js','native-bridge-entry.mjs','native-bridge.bundle.js','native-reminders.js','app.js','sw.js']) {
     execFileSync(process.execPath, ['--check', path.join(root, file)], { stdio: 'pipe' });
   }
 });
