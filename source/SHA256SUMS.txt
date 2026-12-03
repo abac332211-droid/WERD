@@ -28,7 +28,6 @@ c3b6e0932de2f207fb897b5ae841886d841a5a356f667f33a162e9fbf45e29ea  ./package-lock
 3605b8e8e5ecf766f8565da848d4f95a05d83620e983d35f182e1316f44dd65b  ./reminder-core.js
 2e35df3b3e504a113559e64bfffc7b40e99921d616e417eff18e1edd5508e75c  ./resources/android/drawable/ic_stat_wird.xml
 025cab727953e75e4526c04a7f6b9a88226b0b18a5b70a801a5bffea49c9aabe  ./resources/android/raw/wird_chime.wav
-99db2c17e10859cda50fda2bc2cba5691a6e408ae713ecf2efd16acba9670fa7  ./scripts/verify-checksums.cjs
 541d2431e360d235b0d3334dce3eab805f00d447011e14f845131ac7e108f264  ./session-core.js
 2c0710ae29a61ee69041c5c884d50fcb293262f1b00c7530b0b30d33fbd95e4c  ./start_windows.bat
 5592c4eeee77ea6099cc7ef0bb4ba5a72a049467828235add04cdaa4f880dff7  ./state-core.js
@@ -36,3 +35,4 @@ c3b6e0932de2f207fb897b5ae841886d841a5a356f667f33a162e9fbf45e29ea  ./package-lock
 f0e35e7466f5ee6e5ab9f70c75410fce4fca4773bb6dc5858a906fdfd0412a7c  ./sw.js
 4291199e0a2a27059bb38fd9a6300dad33766396e8b7867394167f3c11c4212e  ./tests/ihya-awrad-ui.test.cjs
 11e696da8f44e2b4703f81ae15c426ebda782bd381a91c90f98e83c13c471733  ./tests/regression.test.cjs
+033eb1020c06389fcb92af65078577678fa3107f29e65d9f685560ef668d1982  ./scripts/verify-checksums.cjs

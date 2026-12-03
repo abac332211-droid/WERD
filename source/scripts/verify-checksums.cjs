@@ -1,8 +1,8 @@
 'use strict';
 
 // Verify SHA-256 entries and exact source-tree coverage.
-// In pull_request workflows, GitHub checks out a synthetic merge commit.
-// Always verify the PR head (HEAD^2), not that synthetic merge tree.
+// GitHub pull_request checkouts may be shallow synthetic merges; use the
+// exact head SHA from the event payload instead of relying on HEAD parents.
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -13,22 +13,42 @@ const REPOSITORY_ROOT = path.resolve(SOURCE_ROOT, '..');
 const MANIFEST_PATH = path.join(SOURCE_ROOT, 'SHA256SUMS.txt');
 const MANIFEST_NAME = 'SHA256SUMS.txt';
 const IS_PULL_REQUEST = process.env.GITHUB_EVENT_NAME === 'pull_request';
-const PR_HEAD_SHA = IS_PULL_REQUEST
-  ? execFileSync('git', ['-C', REPOSITORY_ROOT, 'rev-parse', '--verify', 'HEAD^2'], { encoding: 'utf8' }).trim()
-  : null;
 
-function gitText(args) {
-  return execFileSync('git', ['-C', REPOSITORY_ROOT, ...args], {
-    encoding: 'utf8',
+function git(args, options) {
+  return execFileSync('git', ['-C', REPOSITORY_ROOT, ...args], Object.assign({
     stdio: ['ignore', 'pipe', 'pipe']
-  });
+  }, options || {}));
 }
+
+function getPullRequestHeadSha() {
+  if (!IS_PULL_REQUEST) return null;
+  const eventPath = process.env.GITHUB_EVENT_PATH;
+  if (!eventPath || !fs.existsSync(eventPath)) {
+    throw new Error('GITHUB_EVENT_PATH is missing; cannot identify the exact PR head.');
+  }
+  const event = JSON.parse(fs.readFileSync(eventPath, 'utf8'));
+  const sha = event && event.pull_request && event.pull_request.head && event.pull_request.head.sha;
+  if (typeof sha !== 'string' || !/^[a-f0-9]{40}$/.test(sha)) {
+    throw new Error('The pull_request event does not contain a valid head SHA.');
+  }
+
+  try {
+    git(['cat-file', '-e', sha + '^{commit}']);
+  } catch (error) {
+    // A depth-1 merge checkout may omit the second parent object.
+    git(['fetch', '--no-tags', '--depth=1', 'origin', sha]);
+    git(['cat-file', '-e', sha + '^{commit}']);
+  }
+  return sha;
+}
+
+const PR_HEAD_SHA = getPullRequestHeadSha();
 
 function sourceFileInventory() {
   try {
     const output = PR_HEAD_SHA
-      ? gitText(['ls-tree', '-r', '--name-only', PR_HEAD_SHA, '--', 'source'])
-      : gitText(['ls-files', '--cached', '--others', '--exclude-standard', '--', 'source']);
+      ? git(['ls-tree', '-r', '--name-only', PR_HEAD_SHA, '--', 'source'], { encoding: 'utf8' })
+      : git(['ls-files', '--cached', '--others', '--exclude-standard', '--', 'source'], { encoding: 'utf8' });
     return Array.from(new Set(output.split(/\r?\n/).filter(Boolean)))
       .map((entry) => entry.replace(/^source\//, '').replace(/\\/g, '/'))
       .filter((entry) => entry && entry !== MANIFEST_NAME)
@@ -56,10 +76,9 @@ function safeFilePath(relativePath) {
 function readSourceBytes(relativePath) {
   safeFilePath(relativePath);
   if (PR_HEAD_SHA) {
-    return execFileSync('git', ['-C', REPOSITORY_ROOT, 'show', PR_HEAD_SHA + ':source/' + relativePath], {
+    return git(['show', PR_HEAD_SHA + ':source/' + relativePath], {
       encoding: null,
-      maxBuffer: 32 * 1024 * 1024,
-      stdio: ['ignore', 'pipe', 'pipe']
+      maxBuffer: 32 * 1024 * 1024
     });
   }
   return fs.readFileSync(safeFilePath(relativePath));
@@ -71,7 +90,7 @@ function digest(relativePath) {
 
 function writeManifest() {
   if (IS_PULL_REQUEST) {
-    throw new Error('Do not write a checksum manifest from a synthetic pull_request merge checkout.');
+    throw new Error('Do not write a checksum manifest from a pull_request checkout.');
   }
   const files = sourceFileInventory();
   if (!files) throw new Error('Git file inventory is unavailable.');
