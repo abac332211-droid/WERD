@@ -1,48 +1,50 @@
 # WERD — Implementation Status
 
-**Status:** INTEGRATION_1.5.0_CANDIDATE — CI PASS; DEVICE REVIEW PENDING  
-**Integration branch:** integration/ihya-1.5.0  
-**Current tested code head:** 6a456c1cd895c46f09f8e20eee38faebf1af167c  
-**Integration base:** PR #4 head ef87c426e84f2ef177abf026863473188cd2ee8f  
-**Source feature:** PR #3 feature/ihya-awrad-foundation (selective port; not a branch merge)  
-**Review PR:** https://github.com/abac332211-droid/WERD/pull/5 (draft)
+**Integration branch:** `integration/ihya-1.5.0`  
+**Review PR:** https://github.com/abac332211-droid/WERD/pull/5 (draft)  
+**Integration base:** 1.4.1 commit `ef87c426e84f2ef177abf026863473188cd2ee8f`  
+**Status:** نطاق المحتوى والواجهة أعيد ضبطه إلى الإحياء وحده؛ تحقق CI وبناء Android على الرأس الجديد قيد الإعادة.
 
-## Integrated scope
+## Scope of 1.5.0
 
-- Retains PR #4 v1.4.1 personal awrad, manual misbahah, session timer, state schema v4 and regression suite.
-- Adds standalone Ihya content and UI: seven daytime awrad, four night awrad, independent sleep wird, ten repeated phrases, contextual pre-Fajr routine, seven descriptive night-revival ranks.
-- Keeps the old 32-card collection under «مكتبة الأذكار السابقة», with attribution distinct from Ihya.
-- Uses a separate progress key: wird.ihya-awrad.progress.v1. This is a separate localStorage key, not encryption.
-- Adds candidate-state updates, exact write/read-back verification, rollback attempts, actual calendar-date validation, 512 KiB import cap and dedicated tests.
-- Adds Ihya files to HTML load order, Service Worker, Android asset copies and PWA packaging.
-- Updates app/package/cache version to 1.5.0 and source checksum manifest.
+- «إحياء علوم الدين» هو المرجع التعبدي الوحيد المعروض.
+- واجهة الإحياء تعرض 7 أوراد نهارية و4 ليلية وورد نوم مستقلًا.
+- الكلمات العشر للذكر المكرر وإرشاد التكرار المرن، مع عدادات شخصية لا تفرض هدفًا.
+- روتين ما قبل إقامة فريضة الصبح في سياقه المحدد.
+- مراتب إحياء الليل السبع بوصفها أوصافًا لا نقاطًا.
+- إحالات الصفحات المطبوعة وأرقام صفحات PDF في سجل المحتوى.
 
-## CI evidence for tested code head
+## Retained utilities from 1.4.1
 
-- Verify run 47048793232: successful; 67 tests passed, 0 failed; syntax check and browser bridge bundle passed.
-- Android run 47048793205: successful; 67 tests passed, 0 failed; Capacitor sync and Gradle assembleDebug succeeded.
-- Artifact ID 15690988735: werd-android-debug-apk, 3,546,283 bytes ZIP.
-- Extracted app-debug.apk: 3,931,865 bytes; SHA-256 c4c79ecb1611a3b6bd4425c61c431a5a931727bcfbc21753f27925f0059e938b.
-- APK archive inspection confirmed both Ihya JS modules and the updated index.html and sw.js are packaged.
-- Full evidence is recorded in docs/QA-REPORT.md.
+- Personal user-authored awrad, manual misbahah, history and archive.
+- Neutral session timer.
+- Quran reading progress tracker.
 
-## Not completed
+These are tools, not imported religious content. User-entered personal awrad are not attributed to the book.
 
-- Physical Android installation and real-device interaction.
-- Browser visual/accessibility smoke testing beyond source assertions.
-- Offline/cache upgrade and notification delivery after app process death/reboot.
-- Independent scholarly review and complete source-edition verification.
-- Production signing and release packaging.
-- Merge into main.
+## Removed from active app
 
-## Acceptance gates
+- Legacy external adhkar library and its screen.
+- Self-accountability screen, event handlers and `muhasabah-core.js`.
+- Runtime references to the previous content catalog.
 
-1. CI and Android Debug build passed for the tested code head.
-2. Inspect the generated APK artifact and confirm Ihya assets: completed.
-3. Test navigation, RTL, persistence, import/export, restart, offline cache upgrade and notifications on a physical device: pending.
-4. Independently review source transcription, context and references: pending.
-5. Keep PR #5 in draft until the remaining gates are completed.
+The old `favorites`, `dailyCounts`, and `muhasabah` state fields remain accepted only to read and migrate existing user backups without silently deleting data. Legacy tab IDs normalize to `today`; they do not map to active screens.
 
-## Evidence policy
+## Ihya progress safety
 
-A passing Node test suite is not a device test. A successful Gradle build is not a physical installation. A separate localStorage key is not encryption. A Debug APK is not a production-signed release.
+- Separate key: `wird.ihya-awrad.progress.v1`.
+- Candidate-state validation and write/read-back verification before memory commit.
+- Rollback to previous raw storage on failure.
+- If old data cannot be read, or rollback cannot be verified, further writes/imports are blocked to avoid overwriting untrusted data.
+- Import limit 512 KiB and actual Gregorian date validation.
+
+## Pending verification gates
+
+1. Re-run source CI and all regression tests on the current branch head.
+2. Rebuild Android Debug APK and confirm no legacy modules or screens are packaged.
+3. Inspect PWA offline cache and browser UI after update.
+4. Install APK on a physical Android device and test navigation, storage, import/export, restart and reminders.
+5. Complete scholarly transcription review and obtain cited pages missing from the excerpt where needed.
+6. Keep PR #5 in draft; do not merge into `main` until gates are closed.
+
+A passing test suite is not a device test. A successful Gradle build is not a physical installation. A separate localStorage key is not encryption.
