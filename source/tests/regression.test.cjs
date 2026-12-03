@@ -612,7 +612,8 @@ test('Ihya night revival is represented by seven descriptive ranks, not a score'
   assert.equal(ranks.length, 7);
   assert.deepEqual(ranks.map(item => item.rank), [1, 2, 3, 4, 5, 6, 7]);
   assert.match(ranks[4].title, /ألا يراعي التقدير/);
-  assert.match(ranks[6].summary, /طرفي الليل/);
+  assert.match(ranks[6].summary, /ما بين العشاءين/);
+  assert.match(ranks[6].summary, /قبل الصبح/);
   assert.ok(!ranks.some(item => Object.hasOwn(item, 'score')));
 });
 
