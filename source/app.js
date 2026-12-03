@@ -41,6 +41,7 @@ const DHIKR = [
 ];
 
 const STORAGE_KEY = 'wird.app.state.v1';
+const SESSION_TIMER_KEY = 'wird.session.timer.v1';
 const todayKey = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -70,6 +71,10 @@ let installPrompt = null;
 let toastTimer = null;
 let reminderCheck = null;
 let nativeReminderStatus = '';
+const SessionCore = window.WirdSessionCore;
+let sessionTimerNotice = '';
+let sessionTimerState = restoreSessionTimer();
+let sessionTimerInterval = null;
 let awradSelectedDate = todayKey();
 let awradFilter = 'all';
 let awradShowArchived = false;
@@ -114,7 +119,7 @@ function completedItems(category){
 }
 function render(){
   document.body.classList.toggle('dark',state.theme==='dark');
-  renderToday(); renderDhikr(); renderQuran(); renderPersonal(); renderMuhasabah(); renderSettings();
+  renderToday(); renderDhikr(); renderQuran(); renderPersonal(); renderMuhasabah(); renderSessionTimer(); renderSettings();
   document.getElementById('todayDate').textContent=dateLabel();
   switchTab(state.activeTab,false);
 }
@@ -669,6 +674,102 @@ function addReviewCommitment() {
   if (mutateTodayReview(day => { day.commitments.push({ id, title, done: false }); }, 'أُضيف العهد الشخصي.')) input.value = '';
 }
 
+function restoreSessionTimer() {
+  try {
+    const raw = storageBackend.getItem(SESSION_TIMER_KEY);
+    if (!raw) return SessionCore.createSession();
+    const checked = SessionCore.validateSession(JSON.parse(raw));
+    if (checked.valid) return checked.session;
+    sessionTimerNotice = 'تعذّرت استعادة حالة المؤقت المحفوظة؛ يمكنك بدء جلسة جديدة.';
+  } catch (_) { sessionTimerNotice = 'تعذّر الوصول إلى تخزين المؤقت على هذا الجهاز.'; }
+  return SessionCore.createSession();
+}
+function persistSessionTimer(next) {
+  const checked = SessionCore.validateSession(next);
+  if (!checked.valid) return false;
+  const raw = JSON.stringify(checked.session);
+  try { storageBackend.setItem(SESSION_TIMER_KEY, raw); return storageBackend.getItem(SESSION_TIMER_KEY) === raw; }
+  catch (_) { return false; }
+}
+function syncSessionTimerTicker() {
+  if (sessionTimerState.status === 'running') {
+    if (!sessionTimerInterval) sessionTimerInterval = setInterval(() => tickSessionTimer(true), 1000);
+  } else if (sessionTimerInterval) { clearInterval(sessionTimerInterval); sessionTimerInterval = null; }
+}
+function renderSessionTimer(snapshot) {
+  const view = snapshot || SessionCore.snapshot(sessionTimerState, Date.now()), current = view.state;
+  const runningOrPaused = current.status === 'running' || current.status === 'paused';
+  const display = document.getElementById('sessionTimerDisplay'), status = document.getElementById('sessionTimerStatus');
+  const start = document.getElementById('sessionTimerStart'), pause = document.getElementById('sessionTimerPause');
+  const finish = document.getElementById('sessionTimerFinish'), reset = document.getElementById('sessionTimerReset');
+  const duration = document.getElementById('sessionTimerDuration');
+  if (!display || !status || !start || !pause || !finish || !reset || !duration) return;
+  const showingCountdown = current.mode === 'countdown' && current.status !== 'finished';
+  display.textContent = SessionCore.formatTime(showingCountdown ? view.remainingMs : view.elapsedMs);
+  display.classList.toggle('is-finished', current.status === 'finished');
+  duration.value = String(current.targetSeconds / 60); duration.disabled = current.mode !== 'countdown' || runningOrPaused;
+  document.querySelectorAll('[data-session-timer-mode]').forEach(button => {
+    button.setAttribute('aria-pressed', button.dataset.sessionTimerMode === current.mode ? 'true' : 'false');
+    button.disabled = runningOrPaused;
+  });
+  start.disabled = current.status === 'running' || current.status === 'finished';
+  start.textContent = current.status === 'paused' ? 'استئناف' : 'ابدأ الجلسة';
+  pause.disabled = current.status !== 'running';
+  finish.disabled = current.status !== 'running' && current.status !== 'paused';
+  reset.disabled = current.status === 'idle';
+  if (sessionTimerNotice) status.textContent = sessionTimerNotice;
+  else if (current.status === 'running') status.textContent = current.mode === 'countdown' ? 'الجلسة جارية؛ يتناقص الوقت المحدد.' : 'الجلسة جارية؛ يُحسب الوقت منذ البدء.';
+  else if (current.status === 'paused') status.textContent = 'المؤقت متوقف مؤقتًا. يمكنك استئناف الجلسة.';
+  else if (current.status === 'finished') status.textContent = current.mode === 'countdown' && view.remainingMs === 0 ? 'انتهى الوقت المحدد للجلسة.' : 'أُنهِيت الجلسة. يمكنك إعادة الضبط لبدء جلسة أخرى.';
+  else status.textContent = 'اختر الوضع المناسب وابدأ متى تهيأت.';
+}
+function commitSessionTimer(next, notice) {
+  const checked = SessionCore.validateSession(next);
+  if (!checked.valid) { showToast('تعذّر تحديث المؤقت بسبب حالة غير صالحة.'); return false; }
+  if (!persistSessionTimer(checked.session)) {
+    sessionTimerNotice = 'تعذّر حفظ المؤقت على هذا الجهاز. تحقق من مساحة التخزين قبل متابعة الجلسة.';
+    renderSessionTimer(); return false;
+  }
+  sessionTimerState = checked.session; sessionTimerNotice = notice || '';
+  renderSessionTimer(); syncSessionTimerTicker(); return true;
+}
+function tickSessionTimer(announce) {
+  const view = SessionCore.snapshot(sessionTimerState, Date.now());
+  if (view.state.status !== sessionTimerState.status) {
+    const wasRunning = sessionTimerState.status === 'running';
+    sessionTimerState = view.state;
+    const saved = persistSessionTimer(sessionTimerState);
+    sessionTimerNotice = saved ? 'انتهى الوقت المحدد للجلسة.' : 'انتهى الوقت، لكن تعذّر حفظ حالة انتهاء المؤقت على الجهاز.';
+    if (announce && wasRunning && view.state.mode === 'countdown' && view.remainingMs === 0) showToast('انتهى الوقت المحدد للجلسة.');
+    syncSessionTimerTicker();
+  }
+  renderSessionTimer(view);
+}
+function startSessionTimer() {
+  const next = SessionCore.start(sessionTimerState, Date.now());
+  if (!next) return showToast('أعد ضبط الجلسة المنتهية قبل البدء من جديد.');
+  commitSessionTimer(next, '');
+}
+function pauseSessionTimer() {
+  const next = SessionCore.pause(sessionTimerState, Date.now());
+  if (next) commitSessionTimer(next, 'المؤقت متوقف مؤقتًا. يمكنك استئنافه.');
+}
+function finishSessionTimer() {
+  const next = SessionCore.finish(sessionTimerState, Date.now());
+  if (next && commitSessionTimer(next, 'أُنهِيت الجلسة. لا تُسجل مدتها تلقائيًا.')) showToast('تم إنهاء الجلسة.');
+}
+function resetSessionTimer() { commitSessionTimer(SessionCore.reset(sessionTimerState), ''); }
+function changeSessionTimerMode(mode) {
+  const next = SessionCore.setMode(sessionTimerState, mode);
+  if (!next) return showToast('أوقف الجلسة وأنهِها أو أعد ضبطها قبل تغيير الوضع.');
+  commitSessionTimer(next, '');
+}
+function changeSessionTimerDuration(value) {
+  const next = SessionCore.setTargetMinutes(sessionTimerState, Number(value));
+  if (!next) { renderSessionTimer(); return showToast('اختر مدة صحيحة وأوقف الجلسة قبل تعديلها.'); }
+  commitSessionTimer(next, '');
+}
+
 function renderSettings(){
   document.getElementById('reminderEnabled').checked=!!state.reminders.enabled;
   document.getElementById('morningTime').value=state.reminders.morning||'06:00';
@@ -833,7 +934,7 @@ function exportBackup(){
     const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);
     const a=document.createElement('a');a.href=url;a.download=`wird-backup-${todayKey()}.json`;document.body.appendChild(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
-    document.getElementById('backupStatus').textContent='أُنشئت نسخة احتياطية بصيغة الإصدار 2.';
+    document.getElementById('backupStatus').textContent='أُنشئت نسخة احتياطية بصيغة الإصدار 4.';
   }catch(error){document.getElementById('backupStatus').textContent='تعذر إنشاء نسخة: '+error.message;}
 }
 function importBackup(file){
@@ -980,6 +1081,12 @@ document.getElementById('quranCustomPages').addEventListener('keydown',e=>{if(e.
 document.getElementById('saveQuranPlan').addEventListener('click',savePlan);
 document.getElementById('resetQuranPlan').addEventListener('click',()=>{if(!confirm('ستبدأ خطة جديدة من 604 صفحات خلال 30 يومًا وسيُصفّر سجل الختمة الحالي. هل تتابع؟'))return;state.quran={pages:604,days:30,start:todayKey(),logs:{}};saveState();renderQuran();renderToday();showToast('تمت إعادة ضبط الخطة.');});
 document.getElementById('saveReminders').addEventListener('click',saveReminders);
+document.querySelectorAll('[data-session-timer-mode]').forEach(button => button.addEventListener('click', () => changeSessionTimerMode(button.dataset.sessionTimerMode)));
+document.getElementById('sessionTimerDuration').addEventListener('change', event => changeSessionTimerDuration(event.target.value));
+document.getElementById('sessionTimerStart').addEventListener('click', startSessionTimer);
+document.getElementById('sessionTimerPause').addEventListener('click', pauseSessionTimer);
+document.getElementById('sessionTimerFinish').addEventListener('click', finishSessionTimer);
+document.getElementById('sessionTimerReset').addEventListener('click', resetSessionTimer);
 document.getElementById('testReminder').addEventListener('click',sendTestReminder);
 document.getElementById('saveMusharatah').addEventListener('click',saveMusharatah);
 document.getElementById('saveReviewLedgers').addEventListener('click',saveReviewLedgers);
@@ -1014,6 +1121,8 @@ window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();ins
 document.getElementById('installButton').addEventListener('click',async()=>{if(!installPrompt){showToast('من قائمة المتصفح اختر «إضافة إلى الشاشة الرئيسية».');return;}installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;document.getElementById('installButton').hidden=true;});
 window.addEventListener('appinstalled',()=>showToast('تم تثبيت وِرد على جهازك.'));
 window.addEventListener('hashchange',()=>switchTab(location.hash.replace('#',''),false));
+window.addEventListener('focus', () => { maybeRemind(); tickSessionTimer(false); syncSessionTimerTicker(); });
+document.addEventListener('visibilitychange', () => { maybeRemind(); tickSessionTimer(false); syncSessionTimerTicker(); });
 window.addEventListener('focus',maybeRemind);
 document.addEventListener('visibilitychange',maybeRemind);
 
@@ -1026,4 +1135,5 @@ if(window.WirdNativeReminders&&window.WirdNativeReminders.isNative()){void resto
 else if(state.reminders.enabled && 'Notification' in window && Notification.permission==='granted') reminderCheck=setInterval(maybeRemind,15000);
 const initialTab=location.hash.replace('#','')||state.activeTab;
 render();switchTab(initialTab,false);
+tickSessionTimer(false);syncSessionTimerTicker();
 if(startupNotice) setTimeout(()=>showToast(startupNotice),350);
