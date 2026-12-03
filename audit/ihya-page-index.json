@@ -15,13 +15,15 @@
     "trapped": "",
     "encryption": null
   },
+  "extraction_method": "Tesseract 5 Arabic+English, 180dpi, PSM 6; OCR is unverified draft",
   "pages": [
     {
       "pdf_page": 1,
-      "characters": 0,
-      "words": 0,
+      "characters": 269,
+      "words": 97,
+      "ocr_mean_confidence": 53.1,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         930.0,
@@ -32,8 +34,9 @@
       "pdf_page": 2,
       "characters": 0,
       "words": 0,
+      "ocr_mean_confidence": null,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         1241.0,
@@ -42,10 +45,11 @@
     },
     {
       "pdf_page": 3,
-      "characters": 0,
-      "words": 0,
+      "characters": 1045,
+      "words": 241,
+      "ocr_mean_confidence": 65.0,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         930.0,
@@ -54,10 +58,11 @@
     },
     {
       "pdf_page": 4,
-      "characters": 0,
-      "words": 0,
+      "characters": 1136,
+      "words": 255,
+      "ocr_mean_confidence": 70.5,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         931.0,
@@ -66,10 +71,11 @@
     },
     {
       "pdf_page": 5,
-      "characters": 0,
-      "words": 0,
+      "characters": 976,
+      "words": 196,
+      "ocr_mean_confidence": 66.3,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         930.0,
@@ -78,10 +84,11 @@
     },
     {
       "pdf_page": 6,
-      "characters": 0,
-      "words": 0,
+      "characters": 1217,
+      "words": 285,
+      "ocr_mean_confidence": 61.8,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         930.0,
@@ -90,10 +97,11 @@
     },
     {
       "pdf_page": 7,
-      "characters": 0,
-      "words": 0,
+      "characters": 1080,
+      "words": 288,
+      "ocr_mean_confidence": 49.7,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         930.0,
@@ -102,10 +110,11 @@
     },
     {
       "pdf_page": 8,
-      "characters": 0,
-      "words": 0,
+      "characters": 1126,
+      "words": 282,
+      "ocr_mean_confidence": 60.4,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         930.0,
@@ -114,10 +123,11 @@
     },
     {
       "pdf_page": 9,
-      "characters": 0,
-      "words": 0,
+      "characters": 399,
+      "words": 93,
+      "ocr_mean_confidence": 53.1,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         930.0,
@@ -126,10 +136,11 @@
     },
     {
       "pdf_page": 10,
-      "characters": 0,
-      "words": 0,
+      "characters": 515,
+      "words": 128,
+      "ocr_mean_confidence": 65.9,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         930.0,
@@ -138,10 +149,11 @@
     },
     {
       "pdf_page": 11,
-      "characters": 0,
-      "words": 0,
+      "characters": 1361,
+      "words": 334,
+      "ocr_mean_confidence": 62.2,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         930.0,
@@ -150,10 +162,11 @@
     },
     {
       "pdf_page": 12,
-      "characters": 0,
-      "words": 0,
+      "characters": 1136,
+      "words": 261,
+      "ocr_mean_confidence": 65.6,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         930.0,
@@ -162,10 +175,11 @@
     },
     {
       "pdf_page": 13,
-      "characters": 0,
-      "words": 0,
+      "characters": 1072,
+      "words": 256,
+      "ocr_mean_confidence": 66.4,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         930.0,
@@ -174,10 +188,11 @@
     },
     {
       "pdf_page": 14,
-      "characters": 0,
-      "words": 0,
+      "characters": 1150,
+      "words": 292,
+      "ocr_mean_confidence": 62.4,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         931.0,
@@ -186,10 +201,11 @@
     },
     {
       "pdf_page": 15,
-      "characters": 0,
-      "words": 0,
+      "characters": 1218,
+      "words": 283,
+      "ocr_mean_confidence": 65.8,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         931.0,
@@ -198,10 +214,11 @@
     },
     {
       "pdf_page": 16,
-      "characters": 0,
-      "words": 0,
+      "characters": 1149,
+      "words": 274,
+      "ocr_mean_confidence": 67.1,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         930.0,
@@ -210,10 +227,11 @@
     },
     {
       "pdf_page": 17,
-      "characters": 0,
-      "words": 0,
+      "characters": 1055,
+      "words": 234,
+      "ocr_mean_confidence": 61.4,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         930.0,
@@ -222,10 +240,11 @@
     },
     {
       "pdf_page": 18,
-      "characters": 0,
-      "words": 0,
+      "characters": 1357,
+      "words": 346,
+      "ocr_mean_confidence": 70.0,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         930.0,
@@ -234,10 +253,11 @@
     },
     {
       "pdf_page": 19,
-      "characters": 0,
-      "words": 0,
+      "characters": 1264,
+      "words": 321,
+      "ocr_mean_confidence": 67.8,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         931.0,
@@ -246,10 +266,11 @@
     },
     {
       "pdf_page": 20,
-      "characters": 0,
-      "words": 0,
+      "characters": 1181,
+      "words": 286,
+      "ocr_mean_confidence": 67.7,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         930.0,
@@ -258,10 +279,11 @@
     },
     {
       "pdf_page": 21,
-      "characters": 0,
-      "words": 0,
+      "characters": 1675,
+      "words": 425,
+      "ocr_mean_confidence": 72.7,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         930.0,
@@ -270,10 +292,11 @@
     },
     {
       "pdf_page": 22,
-      "characters": 0,
-      "words": 0,
+      "characters": 1243,
+      "words": 312,
+      "ocr_mean_confidence": 70.8,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         930.0,
@@ -282,10 +305,11 @@
     },
     {
       "pdf_page": 23,
-      "characters": 0,
-      "words": 0,
+      "characters": 1193,
+      "words": 272,
+      "ocr_mean_confidence": 65.1,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         930.0,
@@ -294,10 +318,11 @@
     },
     {
       "pdf_page": 24,
-      "characters": 0,
-      "words": 0,
+      "characters": 1334,
+      "words": 332,
+      "ocr_mean_confidence": 70.1,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         930.0,
@@ -306,10 +331,11 @@
     },
     {
       "pdf_page": 25,
-      "characters": 0,
-      "words": 0,
+      "characters": 1195,
+      "words": 266,
+      "ocr_mean_confidence": 78.0,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         930.0,
@@ -318,10 +344,11 @@
     },
     {
       "pdf_page": 26,
-      "characters": 0,
-      "words": 0,
+      "characters": 1211,
+      "words": 290,
+      "ocr_mean_confidence": 68.4,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         930.0,
@@ -330,10 +357,11 @@
     },
     {
       "pdf_page": 27,
-      "characters": 0,
-      "words": 0,
+      "characters": 1211,
+      "words": 294,
+      "ocr_mean_confidence": 67.7,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -342,10 +370,11 @@
     },
     {
       "pdf_page": 28,
-      "characters": 0,
-      "words": 0,
+      "characters": 1045,
+      "words": 228,
+      "ocr_mean_confidence": 66.4,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -354,10 +383,11 @@
     },
     {
       "pdf_page": 29,
-      "characters": 0,
-      "words": 0,
+      "characters": 1139,
+      "words": 264,
+      "ocr_mean_confidence": 67.8,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -366,10 +396,11 @@
     },
     {
       "pdf_page": 30,
-      "characters": 0,
-      "words": 0,
+      "characters": 883,
+      "words": 184,
+      "ocr_mean_confidence": 66.5,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -378,10 +409,11 @@
     },
     {
       "pdf_page": 31,
-      "characters": 0,
-      "words": 0,
+      "characters": 1128,
+      "words": 246,
+      "ocr_mean_confidence": 69.7,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -390,10 +422,11 @@
     },
     {
       "pdf_page": 32,
-      "characters": 0,
-      "words": 0,
+      "characters": 1084,
+      "words": 240,
+      "ocr_mean_confidence": 69.1,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -402,10 +435,11 @@
     },
     {
       "pdf_page": 33,
-      "characters": 0,
-      "words": 0,
+      "characters": 951,
+      "words": 226,
+      "ocr_mean_confidence": 68.1,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -414,10 +448,11 @@
     },
     {
       "pdf_page": 34,
-      "characters": 0,
-      "words": 0,
+      "characters": 1341,
+      "words": 325,
+      "ocr_mean_confidence": 62.0,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -426,10 +461,11 @@
     },
     {
       "pdf_page": 35,
-      "characters": 0,
-      "words": 0,
+      "characters": 983,
+      "words": 223,
+      "ocr_mean_confidence": 66.8,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -438,10 +474,11 @@
     },
     {
       "pdf_page": 36,
-      "characters": 0,
-      "words": 0,
+      "characters": 1184,
+      "words": 279,
+      "ocr_mean_confidence": 62.2,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -450,10 +487,11 @@
     },
     {
       "pdf_page": 37,
-      "characters": 0,
-      "words": 0,
+      "characters": 1246,
+      "words": 320,
+      "ocr_mean_confidence": 69.7,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -462,10 +500,11 @@
     },
     {
       "pdf_page": 38,
-      "characters": 0,
-      "words": 0,
+      "characters": 1197,
+      "words": 278,
+      "ocr_mean_confidence": 65.6,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -474,10 +513,11 @@
     },
     {
       "pdf_page": 39,
-      "characters": 0,
-      "words": 0,
+      "characters": 1078,
+      "words": 268,
+      "ocr_mean_confidence": 63.5,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -486,10 +526,11 @@
     },
     {
       "pdf_page": 40,
-      "characters": 0,
-      "words": 0,
+      "characters": 993,
+      "words": 230,
+      "ocr_mean_confidence": 67.1,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -498,10 +539,11 @@
     },
     {
       "pdf_page": 41,
-      "characters": 0,
-      "words": 0,
+      "characters": 917,
+      "words": 200,
+      "ocr_mean_confidence": 61.2,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -510,10 +552,11 @@
     },
     {
       "pdf_page": 42,
-      "characters": 0,
-      "words": 0,
+      "characters": 1147,
+      "words": 291,
+      "ocr_mean_confidence": 66.3,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -522,10 +565,11 @@
     },
     {
       "pdf_page": 43,
-      "characters": 0,
-      "words": 0,
+      "characters": 403,
+      "words": 115,
+      "ocr_mean_confidence": 58.8,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -534,10 +578,11 @@
     },
     {
       "pdf_page": 44,
-      "characters": 0,
-      "words": 0,
+      "characters": 1192,
+      "words": 285,
+      "ocr_mean_confidence": 64.4,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         930.0,
@@ -546,10 +591,11 @@
     },
     {
       "pdf_page": 45,
-      "characters": 0,
-      "words": 0,
+      "characters": 684,
+      "words": 160,
+      "ocr_mean_confidence": 64.6,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         930.0,
@@ -558,10 +604,11 @@
     },
     {
       "pdf_page": 46,
-      "characters": 0,
-      "words": 0,
+      "characters": 1335,
+      "words": 327,
+      "ocr_mean_confidence": 69.1,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -570,10 +617,11 @@
     },
     {
       "pdf_page": 47,
-      "characters": 0,
-      "words": 0,
+      "characters": 1240,
+      "words": 311,
+      "ocr_mean_confidence": 66.6,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -582,10 +630,11 @@
     },
     {
       "pdf_page": 48,
-      "characters": 0,
-      "words": 0,
+      "characters": 1319,
+      "words": 319,
+      "ocr_mean_confidence": 69.0,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -594,10 +643,11 @@
     },
     {
       "pdf_page": 49,
-      "characters": 0,
-      "words": 0,
+      "characters": 1384,
+      "words": 315,
+      "ocr_mean_confidence": 67.6,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -606,10 +656,11 @@
     },
     {
       "pdf_page": 50,
-      "characters": 0,
-      "words": 0,
+      "characters": 1197,
+      "words": 296,
+      "ocr_mean_confidence": 66.4,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -618,10 +669,11 @@
     },
     {
       "pdf_page": 51,
-      "characters": 0,
-      "words": 0,
+      "characters": 1457,
+      "words": 363,
+      "ocr_mean_confidence": 70.3,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -630,10 +682,11 @@
     },
     {
       "pdf_page": 52,
-      "characters": 0,
-      "words": 0,
+      "characters": 1262,
+      "words": 305,
+      "ocr_mean_confidence": 65.1,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -642,10 +695,11 @@
     },
     {
       "pdf_page": 53,
-      "characters": 0,
-      "words": 0,
+      "characters": 1154,
+      "words": 279,
+      "ocr_mean_confidence": 63.5,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -654,10 +708,11 @@
     },
     {
       "pdf_page": 54,
-      "characters": 0,
-      "words": 0,
+      "characters": 1074,
+      "words": 255,
+      "ocr_mean_confidence": 65.2,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         931.0,
@@ -666,10 +721,11 @@
     },
     {
       "pdf_page": 55,
-      "characters": 0,
-      "words": 0,
+      "characters": 1226,
+      "words": 288,
+      "ocr_mean_confidence": 67.6,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -678,10 +734,11 @@
     },
     {
       "pdf_page": 56,
-      "characters": 0,
-      "words": 0,
+      "characters": 1074,
+      "words": 255,
+      "ocr_mean_confidence": 73.0,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -690,10 +747,11 @@
     },
     {
       "pdf_page": 57,
-      "characters": 0,
-      "words": 0,
+      "characters": 1039,
+      "words": 267,
+      "ocr_mean_confidence": 64.3,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -702,10 +760,11 @@
     },
     {
       "pdf_page": 58,
-      "characters": 0,
-      "words": 0,
+      "characters": 1168,
+      "words": 282,
+      "ocr_mean_confidence": 63.9,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -714,10 +773,11 @@
     },
     {
       "pdf_page": 59,
-      "characters": 0,
-      "words": 0,
+      "characters": 1190,
+      "words": 303,
+      "ocr_mean_confidence": 63.0,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -726,10 +786,11 @@
     },
     {
       "pdf_page": 60,
-      "characters": 0,
-      "words": 0,
+      "characters": 1039,
+      "words": 235,
+      "ocr_mean_confidence": 65.4,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -738,10 +799,11 @@
     },
     {
       "pdf_page": 61,
-      "characters": 0,
-      "words": 0,
+      "characters": 1364,
+      "words": 353,
+      "ocr_mean_confidence": 67.8,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -750,10 +812,11 @@
     },
     {
       "pdf_page": 62,
-      "characters": 0,
-      "words": 0,
+      "characters": 1141,
+      "words": 241,
+      "ocr_mean_confidence": 63.4,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -762,10 +825,11 @@
     },
     {
       "pdf_page": 63,
-      "characters": 0,
-      "words": 0,
+      "characters": 1059,
+      "words": 244,
+      "ocr_mean_confidence": 67.0,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -774,10 +838,11 @@
     },
     {
       "pdf_page": 64,
-      "characters": 0,
-      "words": 0,
+      "characters": 1026,
+      "words": 258,
+      "ocr_mean_confidence": 68.8,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -786,10 +851,11 @@
     },
     {
       "pdf_page": 65,
-      "characters": 0,
-      "words": 0,
+      "characters": 1168,
+      "words": 288,
+      "ocr_mean_confidence": 64.6,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -798,10 +864,11 @@
     },
     {
       "pdf_page": 66,
-      "characters": 0,
-      "words": 0,
+      "characters": 991,
+      "words": 239,
+      "ocr_mean_confidence": 62.6,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -810,10 +877,11 @@
     },
     {
       "pdf_page": 67,
-      "characters": 0,
-      "words": 0,
+      "characters": 1381,
+      "words": 361,
+      "ocr_mean_confidence": 71.1,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -822,10 +890,11 @@
     },
     {
       "pdf_page": 68,
-      "characters": 0,
-      "words": 0,
+      "characters": 550,
+      "words": 145,
+      "ocr_mean_confidence": 61.4,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -834,10 +903,11 @@
     },
     {
       "pdf_page": 69,
-      "characters": 0,
-      "words": 0,
+      "characters": 1103,
+      "words": 269,
+      "ocr_mean_confidence": 64.6,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -846,10 +916,11 @@
     },
     {
       "pdf_page": 70,
-      "characters": 0,
-      "words": 0,
+      "characters": 1055,
+      "words": 279,
+      "ocr_mean_confidence": 66.7,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -858,10 +929,11 @@
     },
     {
       "pdf_page": 71,
-      "characters": 0,
-      "words": 0,
+      "characters": 1066,
+      "words": 236,
+      "ocr_mean_confidence": 64.4,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -870,10 +942,11 @@
     },
     {
       "pdf_page": 72,
-      "characters": 0,
-      "words": 0,
+      "characters": 1098,
+      "words": 239,
+      "ocr_mean_confidence": 66.3,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -882,10 +955,11 @@
     },
     {
       "pdf_page": 73,
-      "characters": 0,
-      "words": 0,
+      "characters": 1123,
+      "words": 229,
+      "ocr_mean_confidence": 70.7,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -894,10 +968,11 @@
     },
     {
       "pdf_page": 74,
-      "characters": 0,
-      "words": 0,
+      "characters": 1086,
+      "words": 247,
+      "ocr_mean_confidence": 70.5,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -906,10 +981,11 @@
     },
     {
       "pdf_page": 75,
-      "characters": 0,
-      "words": 0,
+      "characters": 1225,
+      "words": 285,
+      "ocr_mean_confidence": 65.6,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -918,10 +994,11 @@
     },
     {
       "pdf_page": 76,
-      "characters": 0,
-      "words": 0,
+      "characters": 917,
+      "words": 198,
+      "ocr_mean_confidence": 65.7,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -930,10 +1007,11 @@
     },
     {
       "pdf_page": 77,
-      "characters": 0,
-      "words": 0,
+      "characters": 1104,
+      "words": 246,
+      "ocr_mean_confidence": 70.8,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -942,10 +1020,11 @@
     },
     {
       "pdf_page": 78,
-      "characters": 0,
-      "words": 0,
+      "characters": 1125,
+      "words": 270,
+      "ocr_mean_confidence": 72.7,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -954,10 +1033,11 @@
     },
     {
       "pdf_page": 79,
-      "characters": 0,
-      "words": 0,
+      "characters": 1393,
+      "words": 350,
+      "ocr_mean_confidence": 58.7,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -966,10 +1046,11 @@
     },
     {
       "pdf_page": 80,
-      "characters": 0,
-      "words": 0,
+      "characters": 1252,
+      "words": 287,
+      "ocr_mean_confidence": 68.2,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -978,10 +1059,11 @@
     },
     {
       "pdf_page": 81,
-      "characters": 0,
-      "words": 0,
+      "characters": 1051,
+      "words": 262,
+      "ocr_mean_confidence": 67.7,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -990,10 +1072,11 @@
     },
     {
       "pdf_page": 82,
-      "characters": 0,
-      "words": 0,
+      "characters": 412,
+      "words": 94,
+      "ocr_mean_confidence": 62.5,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1002,10 +1085,11 @@
     },
     {
       "pdf_page": 83,
-      "characters": 0,
-      "words": 0,
+      "characters": 1108,
+      "words": 281,
+      "ocr_mean_confidence": 67.8,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         931.0,
@@ -1014,10 +1098,11 @@
     },
     {
       "pdf_page": 84,
-      "characters": 0,
-      "words": 0,
+      "characters": 1268,
+      "words": 319,
+      "ocr_mean_confidence": 68.9,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1026,10 +1111,11 @@
     },
     {
       "pdf_page": 85,
-      "characters": 0,
-      "words": 0,
+      "characters": 1457,
+      "words": 360,
+      "ocr_mean_confidence": 65.1,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1038,10 +1124,11 @@
     },
     {
       "pdf_page": 86,
-      "characters": 0,
-      "words": 0,
+      "characters": 1143,
+      "words": 274,
+      "ocr_mean_confidence": 62.2,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         931.0,
@@ -1050,10 +1137,11 @@
     },
     {
       "pdf_page": 87,
-      "characters": 0,
-      "words": 0,
+      "characters": 1171,
+      "words": 276,
+      "ocr_mean_confidence": 62.9,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1062,10 +1150,11 @@
     },
     {
       "pdf_page": 88,
-      "characters": 0,
-      "words": 0,
+      "characters": 350,
+      "words": 87,
+      "ocr_mean_confidence": 59.0,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1074,10 +1163,11 @@
     },
     {
       "pdf_page": 89,
-      "characters": 0,
-      "words": 0,
+      "characters": 574,
+      "words": 152,
+      "ocr_mean_confidence": 54.4,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1086,10 +1176,11 @@
     },
     {
       "pdf_page": 90,
-      "characters": 0,
-      "words": 0,
+      "characters": 1526,
+      "words": 399,
+      "ocr_mean_confidence": 66.1,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         931.0,
@@ -1098,10 +1189,11 @@
     },
     {
       "pdf_page": 91,
-      "characters": 0,
-      "words": 0,
+      "characters": 1245,
+      "words": 331,
+      "ocr_mean_confidence": 61.7,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1110,10 +1202,11 @@
     },
     {
       "pdf_page": 92,
-      "characters": 0,
-      "words": 0,
+      "characters": 1245,
+      "words": 320,
+      "ocr_mean_confidence": 66.4,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1122,10 +1215,11 @@
     },
     {
       "pdf_page": 93,
-      "characters": 0,
-      "words": 0,
+      "characters": 1140,
+      "words": 282,
+      "ocr_mean_confidence": 67.6,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1134,10 +1228,11 @@
     },
     {
       "pdf_page": 94,
-      "characters": 0,
-      "words": 0,
+      "characters": 1154,
+      "words": 286,
+      "ocr_mean_confidence": 61.3,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1146,10 +1241,11 @@
     },
     {
       "pdf_page": 95,
-      "characters": 0,
-      "words": 0,
+      "characters": 1028,
+      "words": 256,
+      "ocr_mean_confidence": 63.7,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1158,10 +1254,11 @@
     },
     {
       "pdf_page": 96,
-      "characters": 0,
-      "words": 0,
+      "characters": 1309,
+      "words": 327,
+      "ocr_mean_confidence": 65.9,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1170,10 +1267,11 @@
     },
     {
       "pdf_page": 97,
-      "characters": 0,
-      "words": 0,
+      "characters": 1004,
+      "words": 244,
+      "ocr_mean_confidence": 65.3,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1182,10 +1280,11 @@
     },
     {
       "pdf_page": 98,
-      "characters": 0,
-      "words": 0,
+      "characters": 1294,
+      "words": 343,
+      "ocr_mean_confidence": 64.9,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1194,10 +1293,11 @@
     },
     {
       "pdf_page": 99,
-      "characters": 0,
-      "words": 0,
+      "characters": 1314,
+      "words": 340,
+      "ocr_mean_confidence": 61.8,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1206,10 +1306,11 @@
     },
     {
       "pdf_page": 100,
-      "characters": 0,
-      "words": 0,
+      "characters": 1428,
+      "words": 346,
+      "ocr_mean_confidence": 66.8,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1218,10 +1319,11 @@
     },
     {
       "pdf_page": 101,
-      "characters": 0,
-      "words": 0,
+      "characters": 416,
+      "words": 102,
+      "ocr_mean_confidence": 65.8,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         931.0,
@@ -1230,10 +1332,11 @@
     },
     {
       "pdf_page": 102,
-      "characters": 0,
-      "words": 0,
+      "characters": 1051,
+      "words": 245,
+      "ocr_mean_confidence": 69.2,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1242,10 +1345,11 @@
     },
     {
       "pdf_page": 103,
-      "characters": 0,
-      "words": 0,
+      "characters": 1153,
+      "words": 295,
+      "ocr_mean_confidence": 63.2,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1254,10 +1358,11 @@
     },
     {
       "pdf_page": 104,
-      "characters": 0,
-      "words": 0,
+      "characters": 1144,
+      "words": 259,
+      "ocr_mean_confidence": 60.5,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1266,10 +1371,11 @@
     },
     {
       "pdf_page": 105,
-      "characters": 0,
-      "words": 0,
+      "characters": 1180,
+      "words": 269,
+      "ocr_mean_confidence": 66.3,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1278,10 +1384,11 @@
     },
     {
       "pdf_page": 106,
-      "characters": 0,
-      "words": 0,
+      "characters": 1019,
+      "words": 254,
+      "ocr_mean_confidence": 61.6,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         931.0,
@@ -1290,10 +1397,11 @@
     },
     {
       "pdf_page": 107,
-      "characters": 0,
-      "words": 0,
+      "characters": 1182,
+      "words": 271,
+      "ocr_mean_confidence": 62.3,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1302,10 +1410,11 @@
     },
     {
       "pdf_page": 108,
-      "characters": 0,
-      "words": 0,
+      "characters": 941,
+      "words": 222,
+      "ocr_mean_confidence": 67.8,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1314,10 +1423,11 @@
     },
     {
       "pdf_page": 109,
-      "characters": 0,
-      "words": 0,
+      "characters": 877,
+      "words": 224,
+      "ocr_mean_confidence": 63.4,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1326,10 +1436,11 @@
     },
     {
       "pdf_page": 110,
-      "characters": 0,
-      "words": 0,
+      "characters": 1047,
+      "words": 247,
+      "ocr_mean_confidence": 63.2,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1338,10 +1449,11 @@
     },
     {
       "pdf_page": 111,
-      "characters": 0,
-      "words": 0,
+      "characters": 1402,
+      "words": 344,
+      "ocr_mean_confidence": 62.4,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         931.0,
@@ -1350,10 +1462,11 @@
     },
     {
       "pdf_page": 112,
-      "characters": 0,
-      "words": 0,
+      "characters": 1127,
+      "words": 259,
+      "ocr_mean_confidence": 71.2,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1362,10 +1475,11 @@
     },
     {
       "pdf_page": 113,
-      "characters": 0,
-      "words": 0,
+      "characters": 299,
+      "words": 77,
+      "ocr_mean_confidence": 54.4,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1374,10 +1488,11 @@
     },
     {
       "pdf_page": 114,
-      "characters": 0,
-      "words": 0,
+      "characters": 1281,
+      "words": 287,
+      "ocr_mean_confidence": 62.8,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1386,10 +1501,11 @@
     },
     {
       "pdf_page": 115,
-      "characters": 0,
-      "words": 0,
+      "characters": 890,
+      "words": 201,
+      "ocr_mean_confidence": 66.6,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1398,10 +1514,11 @@
     },
     {
       "pdf_page": 116,
-      "characters": 0,
-      "words": 0,
+      "characters": 1018,
+      "words": 239,
+      "ocr_mean_confidence": 66.1,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1410,10 +1527,11 @@
     },
     {
       "pdf_page": 117,
-      "characters": 0,
-      "words": 0,
+      "characters": 1141,
+      "words": 272,
+      "ocr_mean_confidence": 64.5,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         931.0,
@@ -1422,10 +1540,11 @@
     },
     {
       "pdf_page": 118,
-      "characters": 0,
-      "words": 0,
+      "characters": 1427,
+      "words": 375,
+      "ocr_mean_confidence": 59.0,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1434,10 +1553,11 @@
     },
     {
       "pdf_page": 119,
-      "characters": 0,
-      "words": 0,
+      "characters": 1269,
+      "words": 319,
+      "ocr_mean_confidence": 70.8,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         931.0,
@@ -1446,10 +1566,11 @@
     },
     {
       "pdf_page": 120,
-      "characters": 0,
-      "words": 0,
+      "characters": 381,
+      "words": 93,
+      "ocr_mean_confidence": 71.2,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1458,10 +1579,11 @@
     },
     {
       "pdf_page": 121,
-      "characters": 0,
-      "words": 0,
+      "characters": 563,
+      "words": 150,
+      "ocr_mean_confidence": 67.8,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1470,10 +1592,11 @@
     },
     {
       "pdf_page": 122,
-      "characters": 0,
-      "words": 0,
+      "characters": 1359,
+      "words": 328,
+      "ocr_mean_confidence": 73.2,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1482,10 +1605,11 @@
     },
     {
       "pdf_page": 123,
-      "characters": 0,
-      "words": 0,
+      "characters": 1285,
+      "words": 320,
+      "ocr_mean_confidence": 66.9,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         931.0,
@@ -1494,10 +1618,11 @@
     },
     {
       "pdf_page": 124,
-      "characters": 0,
-      "words": 0,
+      "characters": 874,
+      "words": 216,
+      "ocr_mean_confidence": 64.0,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
@@ -1506,10 +1631,11 @@
     },
     {
       "pdf_page": 125,
-      "characters": 0,
-      "words": 0,
+      "characters": 327,
+      "words": 76,
+      "ocr_mean_confidence": 57.5,
       "rotation": 0,
-      "rect": [
+      "page_rect": [
         0.0,
         0.0,
         929.0,
