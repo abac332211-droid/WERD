@@ -353,13 +353,17 @@ test('PWA manifest references all app shell files and browser loads the core bef
   assert.ok(html.indexOf('native-bridge.bundle.js') < html.indexOf('native-reminders.js'));
   assert.ok(html.indexOf('native-reminders.js') < html.indexOf('app.js'));
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '1.4.1');
+  assert.equal(pkg.version, '1.5.0');
   assert.ok(sw.includes(`wird-shell-v${pkg.version}`));
   assert.equal(manifest.lang, 'ar');
   assert.equal(manifest.dir, 'rtl');
   assert.ok(html.indexOf('muhasabah-core.js') < html.indexOf('app.js'));
   assert.ok(html.indexOf('awrad-core.js') < html.indexOf('app.js'));
   assert.ok(html.indexOf('session-core.js') < html.indexOf('app.js'));
+  assert.ok(html.indexOf('ihya-awrad-core.js') < html.indexOf('ihya-awrad-ui.js'));
+  assert.ok(html.indexOf('ihya-awrad-ui.js') < html.indexOf('app.js'));
+  assert.ok(sw.includes('./ihya-awrad-core.js'));
+  assert.ok(sw.includes('./ihya-awrad-ui.js'));
   assert.ok(html.includes('muhasabahView'));
   assert.ok(html.includes('data-tab="muhasabah"'));
   for (const asset of ['./index.html','./styles.css','./state-core.js','./muhasabah-core.js','./awrad-core.js','./session-core.js','./reminder-core.js','./native-bridge.bundle.js','./native-reminders.js','./app.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png']) {
@@ -756,13 +760,13 @@ test('session timer script is loaded before app and included in offline shell', 
   assert.match(sw, /\.\/session-core\.js/);
 });
 
-test('integrated 1.4.1 release metadata and runtime assets stay aligned', () => {
+test('integrated 1.5.0 release metadata and runtime assets stay aligned', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const lock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'));
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.equal(pkg.version, '1.4.1');
+  assert.equal(pkg.version, '1.5.0');
   assert.equal(lock.version, pkg.version);
   assert.equal(lock.packages[''].version, pkg.version);
   assert.ok(html.indexOf('awrad-core.js') < html.indexOf('app.js'));
@@ -779,6 +783,8 @@ test('integrated 1.4.1 release metadata and runtime assets stay aligned', () => 
     const workflow = fs.readFileSync(path.join(root, '..', workflowPath), 'utf8');
     assert.match(workflow, /awrad-core\.js/);
     assert.match(workflow, /session-core\.js/);
+    assert.match(workflow, /ihya-awrad-core\.js/);
+    assert.match(workflow, /ihya-awrad-ui\.js/);
   }
 });
 
