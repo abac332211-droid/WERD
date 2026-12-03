@@ -124,7 +124,7 @@ function render(){
   switchTab(state.activeTab,false);
 }
 function switchTab(tab, persist=true){
-  const valid=['today','adhkar','quran','awrad','muhasabah','settings'];
+  const valid=['today','adhkar','quran','awrad','ihya','muhasabah','settings'];
   if(!valid.includes(tab)) tab='today';
   state.activeTab=tab;
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===`${tab}View`));
@@ -137,6 +137,7 @@ function switchTab(tab, persist=true){
   saveState();
   if(persist){ history.replaceState(null,'',`#${tab}`); window.scrollTo({top:0,behavior:'smooth'}); }
   if(tab==='adhkar') renderDhikr();
+  if(tab==='ihya' && window.WirdIhyaAwrad) window.WirdIhyaAwrad.render();
   if(tab==='muhasabah') renderMuhasabah();
 }
 function renderToday(){
@@ -147,6 +148,7 @@ function renderToday(){
   document.getElementById('todayQuranProgress').textContent=`${read} / ${goal}`;
   const personalSummary = WirdAwrad.summarizeDay(state.personal, state.personalCounts[todayKey()], state.personalDone[todayKey()]);
   document.getElementById('personalCount').textContent = `${personalSummary.done} / ${personalSummary.total}`;
+  if (window.WirdIhyaAwrad) window.WirdIhyaAwrad.updateDashboard();
   const counts=getDailyCounts(); const next=items.find(x=>(counts[dhikrCountKey(mode,x.id)]||0)<itemCount(x,mode)) || null;
   const card=document.getElementById('suggestedDhikr');
   if(next){
