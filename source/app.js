@@ -793,8 +793,6 @@ document.addEventListener('click',event=>{
   if(!action)return;
   const id=action.dataset.id;
   switch(action.dataset.action){
-    case 'favorite':
-      state.favorites=state.favorites.includes(id)?state.favorites.filter(x=>x!==id):[...state.favorites,id];saveState();renderDhikr();showToast(state.favorites.includes(id)?'أضيف إلى المفضلة.':'أزيل من المفضلة.');break;
     case 'quran-plus':addPages(1);break;
     case 'quran-minus':addPages(-1);break;
     case 'wird-delta':
