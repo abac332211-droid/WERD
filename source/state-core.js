@@ -1,4 +1,4 @@
-/* Wird state core v3
+/* Wird state core v4
  * Local-first storage with schema validation, migration, recovery snapshots,
  * read-back verification and transactional backup import.
  * Exposes window.WirdCore in browsers and module.exports in Node tests.
@@ -22,6 +22,7 @@
   // Older tab IDs are accepted only as migration inputs; the active 1.5.0 UI has no legacy adhkar or self-accountability screens.
   const LEGACY_TAB_IDS = new Set(['adhkar', 'muhasabah']);
   const ALLOWED_TABS = new Set(['today', 'quran', 'awrad', 'ihya', 'settings']);
+  // Retained only to validate and preserve legacy 1.3.x data during backup/import migration; no active 1.5.0 feature uses these records.
   const MUHASABAH_HOUR_STATES = new Set(['worship', 'repair', 'permissible']);
   const MUHASABAH_LIMBS = new Set(['العين', 'الأذن', 'اللسان', 'البطن', 'الفرج', 'اليد', 'الرجل', 'القلب']);
   const MUHASABAH_PERIOD_IDS = new Set([
