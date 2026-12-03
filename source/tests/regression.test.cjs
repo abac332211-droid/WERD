@@ -755,3 +755,29 @@ test('session timer script is loaded before app and included in offline shell', 
   assert.ok(html.indexOf('session-core.js') < html.indexOf('app.js'));
   assert.match(sw, /\.\/session-core\.js/);
 });
+
+test('integrated 1.4.0 release metadata and runtime assets stay aligned', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const lock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'));
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  assert.equal(pkg.version, '1.4.0');
+  assert.equal(lock.version, pkg.version);
+  assert.equal(lock.packages[''].version, pkg.version);
+  assert.ok(html.indexOf('awrad-core.js') < html.indexOf('app.js'));
+  assert.ok(html.indexOf('session-core.js') < html.indexOf('app.js'));
+  assert.ok(sw.includes('./awrad-core.js'));
+  assert.ok(sw.includes('./session-core.js'));
+  assert.ok(app.includes("const SESSION_TIMER_KEY = 'wird.session.timer.v1'"));
+  assert.match(app, /بصيغة الإصدار 4/);
+  for (const workflowPath of [
+    '.github/workflows/build-android.yml',
+    '.github/workflows/verify.yml',
+    '.github/workflows/build-android.yml'
+  ]) {
+    const workflow = fs.readFileSync(path.join(root, '..', workflowPath), 'utf8');
+    assert.match(workflow, /awrad-core\.js/);
+    assert.match(workflow, /session-core\.js/);
+  }
+});
