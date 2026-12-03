@@ -359,8 +359,9 @@ test('native schedule builds exactly two daily reminders with stable IDs and loc
   assert.deepEqual(items.map(item => item.id), [ReminderCore.MORNING_ID, ReminderCore.EVENING_ID]);
   assert.deepEqual(items[0].schedule, { on: { hour: 5, minute: 30 }, allowWhileIdle: true });
   assert.deepEqual(items[1].schedule, { on: { hour: 18, minute: 45 }, allowWhileIdle: true });
-  assert.equal(items[0].extra.category, 'morning');
-  assert.equal(items[1].extra.category, 'evening');
+  assert.equal(items[0].extra.tab, 'ihya');
+  assert.equal(items[1].extra.tab, 'ihya');
+  assert.ok(items.every(item => !('category' in item.extra)));
   assert.ok(items.every(item => item.schedule.allowWhileIdle === true));
   assert.ok(items.every(item => !('at' in item.schedule)));
 });
@@ -502,6 +503,16 @@ test('active navigation keeps aria-current synchronized with the selected tab', 
   assert.match(switchTab[1], /b\.setAttribute\('aria-current','page'\)/);
   assert.match(switchTab[1], /b\.removeAttribute\('aria-current'\)/);
   assert.match(switchTab[1], /b\.dataset\.tab===tab/);
+});
+
+test('native reminder action is routed only to the Ihya tab', async () => {
+  const adapter = fs.readFileSync(path.join(root, 'native-reminders.js'), 'utf8');
+  assert.match(adapter, /tab: extra\.tab === 'ihya' \? 'ihya' : 'settings'/);
+  assert.doesNotMatch(adapter, /tab: extra\.tab === 'adhkar'/);
+  const reminders = fs.readFileSync(path.join(root, 'reminder-core.js'), 'utf8');
+  assert.match(reminders, /extra: \{ app: 'wird', reminder: 'morning', tab: 'ihya' \}/);
+  assert.match(reminders, /extra: \{ app: 'wird', reminder: 'evening', tab: 'ihya' \}/);
+  assert.doesNotMatch(reminders, /tab: 'adhkar'/);
 });
 
 test('native notification action listener attaches once across repeated schedule restores', async () => {
