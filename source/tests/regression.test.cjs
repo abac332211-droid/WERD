@@ -512,11 +512,11 @@ test('HTML document IDs are unique and all referenced first-party assets exist',
 
 test('active navigation keeps aria-current synchronized with the selected tab', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  const switchTab = app.match(/function switchTab\\(tab,\\s*persist=true\\)\s*\{([\s\S]*?)\n\}/);
+  const switchTab = app.match(/function switchTab\(tab,\s*persist=true\)\s*\{([\s\S]*?)\n\}/);
   assert.ok(switchTab, 'switchTab function exists');
-  assert.match(switchTab[1], /button\\.setAttribute\\('aria-current','page'\\)/);
-  assert.match(switchTab[1], /button\\.removeAttribute\\('aria-current'\\)/);
-  assert.match(switchTab[1], /button\\.dataset\\.tab===tab/);
+  assert.match(switchTab[1], /button\.setAttribute\('aria-current','page'\)/);
+  assert.match(switchTab[1], /button\.removeAttribute\('aria-current'\)/);
+  assert.match(switchTab[1], /button\.dataset\.tab===tab/);
 });
 
 test('native reminder action is routed only to the Ihya tab', async () => {
