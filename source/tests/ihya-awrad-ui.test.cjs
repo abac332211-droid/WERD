@@ -164,7 +164,7 @@ test('unreadable stored progress is not overwritten by later actions or imports'
   const corruptRaw = '{"broken":';
   const app = createHarness(null, { initialRaw: corruptRaw });
   assert.equal(app.storage.peek(STORAGE_KEY), corruptRaw);
-  assert.match(app.status.textContent, /أُوقف الحفظ والاستيراد/);
+  assert.match(app.status.textContent, /الحفظ المحلي غير متاح حاليًا|تعذر قراءة تقدم الإحياء/);
 
   app.click('toggle-wird', 'day-1');
   assert.equal(app.storage.peek(STORAGE_KEY), corruptRaw);
