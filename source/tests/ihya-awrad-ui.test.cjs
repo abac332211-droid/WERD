@@ -197,7 +197,7 @@ test('unreadable stored progress is not overwritten by later actions or imports'
   const corruptRaw = '{"broken":';
   const app = createHarness(null, { initialRaw: corruptRaw });
   assert.equal(app.storage.peek(STORAGE_KEY), corruptRaw);
-  assert.match(app.status.textContent, /الحفظ المحلي غير متاح حاليًا|تعذر قراءة تقدم الإحياء/);
+  assert.match(app.status.textContent, /الحفظ المحلي غير متاح حاليًا|تعذرت قراءة تقدم الإحياء/);
 
   app.click('toggle-wird', 'day-1');
   assert.equal(app.storage.peek(STORAGE_KEY), corruptRaw);
@@ -307,7 +307,7 @@ test('export creates a file when the in-memory progress came from a valid read',
   app.exportProgress();
 
   assert.equal(app.downloads.length, 1);
-  assert.match(app.downloads[0], /^wird-ihya-progress-\\d{4}-\\d{2}-\\d{2}\\.json$/);
+  assert.match(app.downloads[0], /^wird-ihya-progress-\d{4}-\d{2}-\d{2}\.json$/);
   assert.match(app.status.textContent, /جهّز التطبيق ملف تقدم أوراد الإحياء للتصدير/);
 });
 
@@ -327,7 +327,7 @@ test('import preserves more than 730 daily records instead of silently truncatin
   const saved = JSON.parse(app.storage.peek(STORAGE_KEY));
   assert.equal(Object.keys(saved.days).length, 731);
   assert.ok(Object.prototype.hasOwnProperty.call(saved.days, '2023-01-01'));
-  assert.ok(Object.prototype.hasOwnProperty.call(saved.days, '2025-01-01'));
+  assert.ok(Object.prototype.hasOwnProperty.call(saved.days, '2024-12-31'));
   assert.match(app.status.textContent, /تم استيراد.*التحقق من حفظه محليًا/);
 });
 
