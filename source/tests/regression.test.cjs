@@ -63,6 +63,15 @@ test('state normalizer accepts the supported schema and preserves progress', () 
   assert.equal(result.state.schemaVersion, 3);
 });
 
+test('Ihya tab is accepted without changing the existing Muhasabah record', () => {
+  const review = { days: { [today]: { intention: 'حفظ اللسان', limbs: ['اللسان'], vigilanceNotes: [], hours: [], ledgers: {}, correctionPlan: '', reflection: '', completedPeriods: [], commitments: [] } } };
+  const result = WirdCore.validateState(sampleState({ activeTab: 'ihya', muhasabah: review }));
+  assert.equal(result.valid, true);
+  assert.equal(result.state.activeTab, 'ihya');
+  assert.equal(result.state.muhasabah.days[today].intention, 'حفظ اللسان');
+});
+
+
 test('v2 state migrates to v3 and keeps all previously stored Wird data', () => {
   const legacy = sampleState({ schemaVersion: 2 });
   delete legacy.muhasabah;
@@ -349,14 +358,34 @@ test('PWA manifest references all app shell files and browser loads the core bef
   assert.equal(manifest.lang, 'ar');
   assert.equal(manifest.dir, 'rtl');
   assert.ok(html.indexOf('muhasabah-core.js') < html.indexOf('app.js'));
-  assert.ok(html.includes('muhasabahView'));
-  assert.ok(html.includes('data-tab="muhasabah"'));
-  for (const asset of ['./index.html','./styles.css','./state-core.js','./muhasabah-core.js','./reminder-core.js','./native-bridge.bundle.js','./native-reminders.js','./app.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png']) {
+  assert.ok(html.indexOf('ihya-awrad-core.js') < html.indexOf('ihya-awrad-ui.js'));
+  assert.ok(html.indexOf('ihya-awrad-ui.js') < html.indexOf('app.js'));
+  assert.ok(html.includes('ihyaView'));
+  assert.ok(html.includes('data-tab="ihya"'));
+  assert.ok(html.includes('ihyaExportProgress'));
+  for (const asset of ['./index.html','./styles.css','./state-core.js','./ihya-awrad-core.js','./ihya-awrad-ui.js','./muhasabah-core.js','./reminder-core.js','./native-bridge.bundle.js','./native-reminders.js','./app.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png']) {
     assert.ok(fs.existsSync(path.join(root, asset.replace(/^\.\//, ''))), `asset exists: ${asset}`);
     assert.ok(sw.includes(asset), `asset is precached: ${asset}`);
   }
   assert.match(html, /Content-Security-Policy/);
   assert.match(html, /الإصدار 1\.3\.0/);
+});
+
+test('Ihya awrad interface remains isolated and exposes source-linked controls', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const ui = fs.readFileSync(path.join(root, 'ihya-awrad-ui.js'), 'utf8');
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  const workflow = fs.readFileSync(path.join(root, '.github/workflows/build-apk.yml'), 'utf8');
+  for (const id of ['ihyaView','ihyaDayList','ihyaNightList','ihyaSleepCard','ihyaRepeatedWords','ihyaFajrRoutine','ihyaNightRanks','ihyaStorageStatus','ihyaImportProgressFile']) {
+    assert.ok(html.includes(`id="${id}"`), `missing Ihya control ${id}`);
+  }
+  assert.match(ui, /wird\.ihya-awrad\.progress\.v1/);
+  assert.match(ui, /data-ihya-action/);
+  assert.match(ui, /localStorage\.setItem\(STORAGE_KEY/);
+  assert.doesNotMatch(ui, /wird\.app\.state\.v1|WirdCore\.createStore/);
+  assert.match(sw, /\.\/ihya-awrad-core\.js/);
+  assert.match(sw, /\.\/ihya-awrad-ui\.js/);
+  assert.match(workflow, /ihya-awrad-core\.js ihya-awrad-ui\.js/);
 });
 
 test('self-review interface wires every persisted field and six maqamat to real controls', () => {
@@ -378,7 +407,7 @@ test('self-review interface wires every persisted field and six maqamat to real 
 });
 
 test('all first-party JavaScript files pass the Node syntax checker', () => {
-  for (const file of ['state-core.js','muhasabah-core.js','reminder-core.js','native-bridge-entry.mjs','native-bridge.bundle.js','native-reminders.js','app.js','sw.js']) {
+  for (const file of ['state-core.js','ihya-awrad-core.js','ihya-awrad-ui.js','muhasabah-core.js','reminder-core.js','native-bridge-entry.mjs','native-bridge.bundle.js','native-reminders.js','app.js','sw.js']) {
     execFileSync(process.execPath, ['--check', path.join(root, file)], { stdio: 'pipe' });
   }
 });
