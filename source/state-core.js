@@ -19,7 +19,9 @@
     importMarker: 'wird.app.importInProgress.v1',
     corrupt: 'wird.app.state.corrupt.v1'
   });
-  const ALLOWED_TABS = new Set(['today', 'adhkar', 'quran', 'awrad', 'ihya', 'muhasabah', 'settings']);
+  // Older tab IDs are accepted only as migration inputs; the active 1.5.0 UI has no legacy adhkar or self-accountability screens.
+  const LEGACY_TAB_IDS = new Set(['adhkar', 'muhasabah']);
+  const ALLOWED_TABS = new Set(['today', 'quran', 'awrad', 'ihya', 'settings']);
   const MUHASABAH_HOUR_STATES = new Set(['worship', 'repair', 'permissible']);
   const MUHASABAH_LIMBS = new Set(['العين', 'الأذن', 'اللسان', 'البطن', 'الفرج', 'اليد', 'الرجل', 'القلب']);
   const MUHASABAH_PERIOD_IDS = new Set([
@@ -270,7 +272,8 @@
       lastSent[kind] = date;
     }
 
-    const activeTab = input.activeTab === undefined ? (d.activeTab || 'today') : input.activeTab;
+    let activeTab = input.activeTab === undefined ? (d.activeTab || 'today') : input.activeTab;
+    if (LEGACY_TAB_IDS.has(activeTab)) activeTab = 'today';
     if (!ALLOWED_TABS.has(activeTab)) throw new WirdValidationError('Invalid active tab', 'activeTab');
     const muhasabah = normalizeMuhasabah(input.muhasabah, d.muhasabah || {});
 
