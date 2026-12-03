@@ -9,6 +9,7 @@ const vm = require('node:vm');
 const WirdCore = require('../state-core.js');
 const ReminderCore = require('../reminder-core.js');
 const MuhasabahCore = require('../muhasabah-core.js');
+const IhyaAwradCore = require('../ihya-awrad-core.js');
 
 const root = path.resolve(__dirname, '..');
 const today = '2026-12-02';
@@ -61,6 +62,15 @@ test('state normalizer accepts the supported schema and preserves progress', () 
   assert.equal(result.state.personalCounts[today]['p-1'], 5);
   assert.equal(result.state.schemaVersion, 3);
 });
+
+test('Ihya tab is accepted without changing the existing Muhasabah record', () => {
+  const review = { days: { [today]: { intention: 'حفظ اللسان', limbs: ['اللسان'], vigilanceNotes: [], hours: [], ledgers: {}, correctionPlan: '', reflection: '', completedPeriods: [], commitments: [] } } };
+  const result = WirdCore.validateState(sampleState({ activeTab: 'ihya', muhasabah: review }));
+  assert.equal(result.valid, true);
+  assert.equal(result.state.activeTab, 'ihya');
+  assert.equal(result.state.muhasabah.days[today].intention, 'حفظ اللسان');
+});
+
 
 test('v2 state migrates to v3 and keeps all previously stored Wird data', () => {
   const legacy = sampleState({ schemaVersion: 2 });
@@ -348,14 +358,39 @@ test('PWA manifest references all app shell files and browser loads the core bef
   assert.equal(manifest.lang, 'ar');
   assert.equal(manifest.dir, 'rtl');
   assert.ok(html.indexOf('muhasabah-core.js') < html.indexOf('app.js'));
-  assert.ok(html.includes('muhasabahView'));
-  assert.ok(html.includes('data-tab="muhasabah"'));
-  for (const asset of ['./index.html','./styles.css','./state-core.js','./muhasabah-core.js','./reminder-core.js','./native-bridge.bundle.js','./native-reminders.js','./app.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png']) {
+  assert.ok(html.indexOf('ihya-awrad-core.js') < html.indexOf('ihya-awrad-ui.js'));
+  assert.ok(html.indexOf('ihya-awrad-ui.js') < html.indexOf('app.js'));
+  assert.ok(html.includes('ihyaView'));
+  assert.ok(html.includes('data-tab="ihya"'));
+  assert.ok(html.includes('ihyaExportProgress'));
+  for (const asset of ['./index.html','./styles.css','./state-core.js','./ihya-awrad-core.js','./ihya-awrad-ui.js','./muhasabah-core.js','./reminder-core.js','./native-bridge.bundle.js','./native-reminders.js','./app.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png']) {
     assert.ok(fs.existsSync(path.join(root, asset.replace(/^\.\//, ''))), `asset exists: ${asset}`);
     assert.ok(sw.includes(asset), `asset is precached: ${asset}`);
   }
   assert.match(html, /Content-Security-Policy/);
   assert.match(html, /الإصدار 1\.3\.0/);
+});
+
+test('Ihya awrad interface remains isolated and exposes source-linked controls', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const ui = fs.readFileSync(path.join(root, 'ihya-awrad-ui.js'), 'utf8');
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  const workflow = fs.readFileSync(path.join(root, '.github/workflows/build-apk.yml'), 'utf8');
+  const rootAndroidWorkflow = fs.readFileSync(path.resolve(root, '../.github/workflows/build-android.yml'), 'utf8');
+  for (const id of ['ihyaView','ihyaDayList','ihyaNightList','ihyaSleepCard','ihyaRepeatedWords','ihyaFajrRoutine','ihyaNightRanks','ihyaStorageStatus','ihyaImportProgressFile']) {
+    assert.ok(html.includes(`id="${id}"`), `missing Ihya control ${id}`);
+  }
+  assert.match(ui, /wird\.ihya-awrad\.progress\.v1/);
+  assert.match(ui, /data-ihya-action/);
+  assert.match(ui, /localStorage\.setItem\(STORAGE_KEY/);
+  assert.doesNotMatch(ui, /wird\.app\.state\.v1|WirdCore\.createStore/);
+  assert.match(sw, /\.\/ihya-awrad-core\.js/);
+  assert.match(sw, /\.\/ihya-awrad-ui\.js/);
+  assert.match(workflow, /ihya-awrad-core\.js ihya-awrad-ui\.js/);
+  assert.match(rootAndroidWorkflow, /ihya-awrad-core\.js ihya-awrad-ui\.js/);
+  assert.match(html, /مكتبة الأذكار السابقة/);
+  assert.match(html, /ليست جزءًا من أوراد الإحياء/);
+  assert.match(html, /لا يُستخدم هذا الكتاب مصدرًا لمحتوى قسم «أوراد الإحياء»/);
 });
 
 test('self-review interface wires every persisted field and six maqamat to real controls', () => {
@@ -377,7 +412,7 @@ test('self-review interface wires every persisted field and six maqamat to real 
 });
 
 test('all first-party JavaScript files pass the Node syntax checker', () => {
-  for (const file of ['state-core.js','muhasabah-core.js','reminder-core.js','native-bridge-entry.mjs','native-bridge.bundle.js','native-reminders.js','app.js','sw.js']) {
+  for (const file of ['state-core.js','ihya-awrad-core.js','ihya-awrad-ui.js','muhasabah-core.js','reminder-core.js','native-bridge-entry.mjs','native-bridge.bundle.js','native-reminders.js','app.js','sw.js']) {
     execFileSync(process.execPath, ['--check', path.join(root, file)], { stdio: 'pipe' });
   }
 });
@@ -564,4 +599,89 @@ test('native notification action listener attaches once across repeated schedule
   const second = await window.WirdNativeReminders.attachActionHandler();
   assert.equal(second, true);
   assert.equal(registrations, 1);
+});
+
+
+test('Ihya catalog defines seven daytime awrad in the source order', () => {
+  const catalog = IhyaAwradCore.validateCatalog();
+  assert.equal(catalog.valid, true);
+  const wards = IhyaAwradCore.getDayWirds();
+  assert.equal(wards.length, 7);
+  assert.deepEqual(wards.map(item => item.order), [1, 2, 3, 4, 5, 6, 7]);
+  assert.equal(wards[0].startEvent, 'طلوع الصبح');
+  assert.equal(wards[0].endEvent, 'طلوع الشمس');
+  assert.equal(wards[6].endEvent, 'غروب الشمس');
+});
+
+test('Ihya catalog keeps four ordinary night awrad and sleep as a special separate routine', () => {
+  const wards = IhyaAwradCore.getNightWirds();
+  const sleep = IhyaAwradCore.getSleepWird();
+  assert.equal(wards.length, 4);
+  assert.equal(sleep.id, 'sleep-wird');
+  assert.equal(sleep.detailedBookLabel, 'الورد الثالث: النوم');
+  assert.equal(wards[2].detailedBookLabel, 'الورد الرابع');
+  assert.equal(wards[3].detailedBookLabel, 'الورد الخامس');
+  assert.deepEqual(IhyaAwradCore.getSourceCitation(sleep), 
+    'إحياء علوم الدين، كتاب ترتيب الأوراد في الأوقات وتفصيل إحياء الليل، ص504–513 (PDF 50–59)؛ المقدمة في ص464 تسميه الورد الخامس المستقل؛ والتفصيل الزمني يسميه الورد الثالث.');
+});
+
+test('Ihya source references map printed pages to the uploaded PDF page numbers', () => {
+  const groups = [
+    IhyaAwradCore.getDayWirds(),
+    IhyaAwradCore.getNightWirds(),
+    [IhyaAwradCore.getSleepWird()],
+    IhyaAwradCore.getNightRevivalRanks(),
+    IhyaAwradCore.getRepeatedWords(),
+    IhyaAwradCore.getFirstWirdSpecificRoutine()
+  ];
+  for (const item of groups.flat()) {
+    for (let i = 0; i < item.citation.printedPages.length; i++) {
+      assert.equal(item.citation.pdfPages[i], item.citation.printedPages[i] - 454, item.id);
+    }
+  }
+});
+
+test('Ihya night revival is represented by seven descriptive ranks, not a score', () => {
+  const ranks = IhyaAwradCore.getNightRevivalRanks();
+  assert.equal(ranks.length, 7);
+  assert.deepEqual(ranks.map(item => item.rank), [1, 2, 3, 4, 5, 6, 7]);
+  assert.match(ranks[4].title, /ألا يراعي التقدير/);
+  assert.match(ranks[6].summary, /ما بين العشاءين/);
+  assert.match(ranks[6].summary, /قبل الصبح/);
+  assert.ok(!ranks.some(item => Object.hasOwn(item, 'score')));
+});
+
+test('Ihya first-wird repeated words are the ten phrases transcribed from printed pages 471–473', () => {
+  const words = IhyaAwradCore.getRepeatedWords();
+  assert.equal(words.length, 10);
+  assert.equal(words[0].text, 'لا إله إلا الله وحده لا شريك له، له الملك وله الحمد، يحيي ويميت، وهو حي لا يموت، بيده الخير، وهو على كل شيء قدير');
+  assert.equal(words[2].text, 'سبوح قدوس رب الملائكة والروح');
+  assert.equal(words[7].text, 'باسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم');
+  assert.equal(words[9].text, 'أعوذ بالله السميع العليم من الشيطان الرجيم، اللهم إني أعوذ بك من همزات الشياطين وأعوذ بك رب أن يحضرون');
+  assert.ok(words.every(item => item.citation.printedPages[0] === 471 && item.citation.printedPages[1] === 473));
+});
+
+test('Ihya repetition guidance remains a flexible range and not a universal obligation', () => {
+  const guidance = IhyaAwradCore.getRepetitionGuidance();
+  assert.deepEqual(guidance.minimum, [3, 7]);
+  assert.equal(guidance.middle, 10);
+  assert.deepEqual(guidance.upper, [70, 100]);
+  assert.equal(guidance.tenWordsEachTenTimesTotal, 100);
+  assert.equal(guidance.kind, 'flexible-guidance-not-obligation');
+});
+
+test('Ihya specific Fajr routine keeps 70 and 100 repetitions in their stated context', () => {
+  const routine = IhyaAwradCore.getFirstWirdSpecificRoutine();
+  assert.equal(routine.length, 2);
+  assert.equal(routine[0].count, 70);
+  assert.equal(routine[1].count, 100);
+  assert.ok(routine.every(item => item.context.includes('بعد ركعتي سنة الفجر')));
+});
+
+test('Ihya catalog cites the uploaded excerpt and contains no Hisn-al-Muslim source attribution', () => {
+  const core = fs.readFileSync(path.join(root, 'ihya-awrad-core.js'), 'utf8');
+  assert.match(core, /إحياء علوم الدين/);
+  assert.match(core, /إحياء علوم الدين_2-455-579\.pdf/);
+  assert.doesNotMatch(core, /حصن المسلم/);
+  assert.equal(IhyaAwradCore.getSourceCitation(IhyaAwradCore.getDayWirds()[0]).includes('ص465–474'), true);
 });

@@ -41,7 +41,7 @@
         <div class="date-line" id="todayDate"></div>
         <div class="dashboard-grid">
           <button class="dash-card" data-tab="adhkar">
-            <span class="dash-icon">✧</span><span class="dash-title">الأذكار المأثورة</span>
+            <span class="dash-icon">✧</span><span class="dash-title">مكتبة الأذكار السابقة</span>
             <strong id="todayDhikrProgress">0 / 0</strong><small>ورد اليوم</small>
           </button>
           <button class="dash-card" data-tab="quran">
@@ -52,13 +52,17 @@
             <span class="dash-icon">◎</span><span class="dash-title">أورادي الخاصة</span>
             <strong id="personalCount">0</strong><small>ورد أضفته بنفسك</small>
           </button>
+          <button class="dash-card" data-tab="ihya">
+            <span class="dash-icon" aria-hidden="true">۞</span><span class="dash-title">أوراد الإحياء</span>
+            <strong id="todayIhyaProgress">0 / 12</strong><small>من كتاب إحياء علوم الدين</small>
+          </button>
           <button class="dash-card" data-tab="muhasabah">
             <span class="dash-icon" aria-hidden="true">◈</span><span class="dash-title">محاسبة النفس</span>
             <strong id="todayWirdPeriods">0 / 12</strong><small>مسارات اليوم</small>
           </button>
         </div>
         <section class="section-block">
-          <div class="section-heading"><div><span class="eyebrow">ابدأ الآن</span><h2>ورد مقترح لهذا الوقت</h2></div><button class="text-btn" data-tab="adhkar">جميع الأذكار ←</button></div>
+          <div class="section-heading"><div><span class="eyebrow">ابدأ الآن</span><h2>بطاقة من المكتبة السابقة</h2></div><button class="text-btn" data-tab="adhkar">فتح المكتبة السابقة ←</button></div>
           <div id="suggestedDhikr" class="suggested-card"></div>
         </section>
         <section class="quote-strip">
@@ -69,7 +73,8 @@
       </section>
 
       <section id="adhkarView" class="view" aria-labelledby="adhkarHeading">
-        <div class="page-heading"><span class="eyebrow">من القرآن والسنة</span><h1 id="adhkarHeading">الأذكار المأثورة</h1><p>نصوص مختارة، مع العدد والمرجع لكل ذكر.</p></div>
+        <div class="page-heading"><span class="eyebrow">محتوى محفوظ من الإصدار السابق</span><h1 id="adhkarHeading">مكتبة الأذكار السابقة</h1><p>هذه البطاقات الـ32 باقية لحفظ التقدم والمفضلة، ومراجعها الحالية تعود إلى «حصن المسلم»؛ وهي ليست جزءًا من أوراد الإحياء ولا مصدرًا لمحتواه.</p></div>
+        <div class="integrity-note"><strong>تنبيه للمصدر:</strong> لا يُنقل نص أو عدد أو وقت من هذه المكتبة إلى قسم «أوراد الإحياء». المرجع المعتمد لذلك القسم هو «إحياء علوم الدين» وحده، وما لم يثبت في المقتطف يبقى قيد المراجعة.</div>
         <div class="segmented" role="tablist" aria-label="أقسام الأذكار">
           <button class="segment active" data-category="morning" role="tab" aria-selected="true">الصباح</button>
           <button class="segment" data-category="evening" role="tab" aria-selected="false">المساء</button>
@@ -214,6 +219,67 @@
         </div>
       </section>
 
+      <section id="ihyaView" class="view" aria-labelledby="ihyaHeading">
+        <div class="page-heading">
+          <span class="eyebrow">كتاب ترتيب الأوراد في الأوقات</span>
+          <h1 id="ihyaHeading">أوراد الإحياء</h1>
+          <p>عرضٌ مستقلّ لترتيب الأوراد كما ورد في المقتطف المتاح من «إحياء علوم الدين»، مع موضع كل قسم في الصفحات.</p>
+        </div>
+
+        <div class="quran-feature wird-book-intro ihya-intro">
+          <div class="quran-feature-top"><span>المصدر المعتمد للمحتوى</span><span class="pill">إحياء علوم الدين · ص455–579</span></div>
+          <h2>سبعة أوراد للنهار، وأربعة لليل، وورد خاص بالنوم</h2>
+          <p>هذا ترتيب للأوقات لا جدول بالدقائق. تتغير العلامات الزمنية بحسب طلوع الشمس والزوال والغروب وطول الليل. علّم ما أنجزته لتتبع قراءتك فحسب؛ فالعلامة ليست حكمًا على العبادة ولا درجة للتدين.</p>
+          <div class="wird-period-totals"><span>النهار <strong id="ihyaDayProgress">0 / 7</strong></span><span>الليل <strong id="ihyaNightProgress">0 / 4</strong></span><span>النوم مستقل <strong id="ihyaTotalProgress">0 / 12</strong></span></div>
+        </div>
+
+        <div class="panel">
+          <div class="section-heading compact"><div><span class="eyebrow">أولًا</span><h2>أوراد النهار</h2><p>بحسب ترتيب المؤلف من طلوع الصبح إلى غروب الشمس.</p></div></div>
+          <div id="ihyaDayList" class="ihya-wird-list"></div>
+        </div>
+
+        <div class="panel">
+          <div class="section-heading compact"><div><span class="eyebrow">ثانيًا</span><h2>أوراد الليل</h2><p>أربعة أوراد في ترتيب المقدمة، مع تمييز ورد النوم المستقل.</p></div></div>
+          <div id="ihyaNightList" class="ihya-wird-list"></div>
+        </div>
+
+        <div class="panel">
+          <div class="section-heading compact"><div><span class="eyebrow">ورد مستقل</span><h2>ورد النوم</h2><p>موضعه في التفصيل يُسمّى «الورد الثالث: النوم»، مع أن المقدمة تعدّه الخامس المستقل.</p></div></div>
+          <div id="ihyaSleepCard"></div>
+        </div>
+
+        <div class="panel">
+          <div class="section-heading compact"><div><span class="eyebrow">من ص471–474</span><h2>الكلمات العشر للذكر المكرر</h2><p>العبارات كما ضبطت بمراجعة صورة الصفحات، مع عدّاد شخصي غير مربوط بعدد إلزامي.</p></div></div>
+          <p class="ihya-guidance" id="ihyaRepetitionGuidance"></p>
+          <div id="ihyaRepeatedWords" class="ihya-words-list"></div>
+        </div>
+
+        <div class="panel">
+          <div class="section-heading compact"><div><span class="eyebrow">سياق خاص في الورد الأول</span><h2>ما قبل إقامة فريضة الصبح</h2><p>لا يُعمّم هذا السياق على أذكار الصباح كلها أو على بقية الصلوات.</p></div></div>
+          <div id="ihyaFajrRoutine" class="ihya-fajr-list"></div>
+        </div>
+
+        <div class="panel">
+          <div class="section-heading compact"><div><span class="eyebrow">من ص568–573</span><h2>مراتب إحياء الليل السبع</h2><p>مراتب وصفية ذكرها المؤلف، وليست نقاطًا أو ترتيبًا لتقييم المستخدم.</p></div></div>
+          <div id="ihyaNightRanks" class="ihya-ranks-list"></div>
+        </div>
+
+        <div class="panel ihya-method-panel">
+          <h2>ضوابط نسبة المحتوى</h2>
+          <ul>
+            <li>المعروض هنا هو ما أمكن ربطه بمقتطف الصفحات المرفوع، مع رقم الصفحة المطبوعة ورقم صفحة PDF.</li>
+            <li>الأعداد المرنة لا تتحول إلى تكليف موحد؛ والعدد المحدد في موضع خاص لا يُنقل إلى موضع آخر.</li>
+            <li>عندما يحيل المؤلف إلى «كتاب الدعوات» أو «كتاب الطهارة»، لا يُستكمل النص من كتاب آخر؛ نحتاج صفحات ذلك الموضع من «الإحياء» نفسه.</li>
+          </ul>
+          <div class="ihya-data-tools">
+            <button class="btn btn-secondary" type="button" id="ihyaExportProgress">تصدير تقدم هذا القسم</button>
+            <label class="btn btn-ghost file-label">استيراد تقدم سابق<input id="ihyaImportProgressFile" type="file" accept="application/json,.json" hidden></label>
+            <button class="btn btn-ghost" type="button" data-ihya-action="reset-day">تصفير إنجاز اليوم</button>
+          </div>
+          <p id="ihyaStorageStatus" class="helper-text" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+
       <section id="settingsView" class="view" aria-labelledby="settingsHeading">
         <div class="page-heading"><span class="eyebrow">تحكم وخصوصية</span><h1 id="settingsHeading">الإعدادات</h1><p>بياناتك محفوظة محليًا في هذا الجهاز.</p></div>
         <div class="panel settings-panel">
@@ -233,7 +299,8 @@
         <div class="panel settings-panel">
           <h2>المراجع ومنهج المحتوى</h2>
           <ul class="reference-list">
-            <li><a href="https://risala.prh.gov.sa/ar/content/51" target="_blank" rel="noopener">حصن المسلم من أذكار الكتاب والسنة</a><small>تأليف الشيخ سعيد بن علي بن وهف القحطاني — النصوص المختارة في النسخة الأولية مرتبطة بهذا المصدر.</small></li>
+            <li><a href="https://risala.prh.gov.sa/ar/content/51" target="_blank" rel="noopener">حصن المسلم من أذكار الكتاب والسنة</a><small>إحالة البطاقات المحفوظة في المكتبة السابقة فقط؛ لا يُستخدم هذا الكتاب مصدرًا لمحتوى قسم «أوراد الإحياء».</small></li>
+            <li><span>إحياء علوم الدين — كتاب ترتيب الأوراد في الأوقات وتفصيل إحياء الليل</span><small>مقتطف الصفحات المطبوعة 455–579 المرفوع للمراجعة؛ بيانات الطبعة والناشر والمحقق غير مثبتة في بيانات الملف.</small></li>
             <li><a href="https://qurancomplex.gov.sa/" target="_blank" rel="noopener">مجمع الملك فهد لطباعة المصحف الشريف</a><small>مرجع المصحف الرسمي وروابط تطبيقات مصحف المدينة.</small></li>
           </ul>
           <div class="integrity-note"><strong>مبدأ الدقة:</strong> نفرّق بين النص المأثور والورد الشخصي، ونُظهر المصدر والعدد حين يكون مذكورًا. راجع المرجع عند اختلاف الروايات أو الضبط.</div>
@@ -244,15 +311,18 @@
 
     <nav class="bottom-nav" aria-label="التنقل الرئيسي">
       <button class="nav-item active" data-tab="today" aria-current="page"><span aria-hidden="true">⌂</span><small>اليوم</small></button>
-      <button class="nav-item" data-tab="adhkar"><span aria-hidden="true">✧</span><small>الأذكار</small></button>
+      <button class="nav-item" data-tab="adhkar"><span aria-hidden="true">✧</span><small>السابقة</small></button>
       <button class="nav-item" data-tab="quran"><span aria-hidden="true">۞</span><small>القرآن</small></button>
       <button class="nav-item" data-tab="awrad"><span aria-hidden="true">◎</span><small>أورادي</small></button>
+      <button class="nav-item" data-tab="ihya"><span aria-hidden="true">۞</span><small>الإحياء</small></button>
       <button class="nav-item" data-tab="muhasabah"><span aria-hidden="true">◈</span><small>المحاسبة</small></button>
       <button class="nav-item" data-tab="settings"><span aria-hidden="true">⚙</span><small>الإعدادات</small></button>
     </nav>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="state-core.js" defer></script>
+  <script src="ihya-awrad-core.js" defer></script>
+  <script src="ihya-awrad-ui.js" defer></script>
   <script src="muhasabah-core.js" defer></script>
   <script src="reminder-core.js" defer></script>
   <script src="native-bridge.bundle.js" defer></script>
