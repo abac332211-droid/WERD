@@ -391,34 +391,6 @@
           <p id="ihyaStorageStatus" class="helper-text" role="status" aria-live="polite"></p>
         </div>
       </section>
-
-      <section id="settingsView" class="view" aria-labelledby="settingsHeading">
-        <div class="page-heading"><span class="eyebrow">تحكم وخصوصية</span><h1 id="settingsHeading">الإعدادات</h1><p>بياناتك محفوظة محليًا في هذا الجهاز.</p></div>
-        <div class="panel settings-panel">
-          <h2>التذكير بالأوراد</h2>
-          <p class="helper-text">في نسخة Android المبنية عبر Capacitor تُجدول التذكيرات محليًا بواسطة نظام الجهاز، فتستطيع الظهور مع إغلاق واجهة التطبيق بعد منح الإذن. في نسخة المتصفح يقتصر التذكير على وقت بقاء الصفحة نشطة. قد يؤخر النظام الإشعار بسبب توفير الطاقة أو قيود الجهاز.</p>
-          <label class="toggle-row"><span><strong>تفعيل التذكير اليومي</strong><small>موعد مستقل لأذكار الصباح وموعد لأذكار المساء.</small></span><input type="checkbox" id="reminderEnabled"></label>
-          <div class="form-grid"><label class="field">تذكير الصباح<input type="time" id="morningTime" value="06:00"></label><label class="field">تذكير المساء<input type="time" id="eveningTime" value="17:00"></label></div>
-          <button class="btn btn-secondary full" id="saveReminders">حفظ وجدولة التذكيرات</button>
-          <button class="btn btn-ghost full" id="testReminder" type="button">اختبار الإشعار</button>
-          <div id="reminderStatus" class="helper-text" role="status" aria-live="polite"></div>
-        </div>
-        <div class="panel settings-panel">
-          <h2>النسخ الاحتياطي</h2><p class="helper-text">صدّر أورادك وتقدمك في ملف، أو استعد نسخة سابقة على هذا الجهاز.</p>
-          <div class="button-row"><button class="btn btn-secondary" id="exportData">↓ تصدير نسخة</button><label class="btn btn-ghost file-label">↑ استيراد نسخة<input type="file" id="importData" accept="application/json,.json"></label></div>
-          <p id="backupStatus" class="helper-text" role="status"></p>
-        </div>
-        <div class="panel settings-panel">
-          <h2>المراجع ومنهج المحتوى</h2>
-          <ul class="reference-list">
-            <li><a href="https://risala.prh.gov.sa/ar/content/51" target="_blank" rel="noopener">حصن المسلم من أذكار الكتاب والسنة</a><small>إحالة البطاقات المحفوظة في المكتبة السابقة فقط؛ لا يُستخدم هذا الكتاب مصدرًا لمحتوى قسم «أوراد الإحياء».</small></li>
-            <li><span>إحياء علوم الدين — كتاب ترتيب الأوراد في الأوقات وتفصيل إحياء الليل</span><small>مقتطف الصفحات المطبوعة 455–579 المرفوع للمراجعة؛ بيانات الطبعة والناشر والمحقق غير مثبتة في بيانات الملف.</small></li>
-            <li><a href="https://qurancomplex.gov.sa/" target="_blank" rel="noopener">مجمع الملك فهد لطباعة المصحف الشريف</a><small>مرجع المصحف الرسمي وروابط تطبيقات مصحف المدينة.</small></li>
-          </ul>
-          <div class="integrity-note"><strong>مبدأ الدقة:</strong> نفرّق بين النص المأثور والورد الشخصي، ونُظهر المصدر والعدد حين يكون مذكورًا. راجع المرجع عند اختلاف الروايات أو الضبط.</div>
-        </div>
-        <div class="about-line">وِرد · الإصدار 1.3.0 · تطبيق مستقل لا يتبع جهة رسمية.</div>
-      </section>
     </main>
 
     <nav class="bottom-nav" aria-label="التنقل الرئيسي">
