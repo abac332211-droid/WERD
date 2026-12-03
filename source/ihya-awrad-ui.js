@@ -11,6 +11,7 @@
   const MAX_IMPORT_BYTES = 512 * 1024;
   let memoryState = { version: VERSION, days: Object.create(null) };
   let storageAvailable = true;
+  let persistenceBlocked = false;
 
   function dateKey(date) {
     const d = date || new Date();
@@ -117,13 +118,19 @@
       memoryState = normalizeState(JSON.parse(raw));
     } catch (error) {
       storageAvailable = false;
-      // Never overwrite unreadable data automatically.
+      persistenceBlocked = true;
+      // Never overwrite unreadable data automatically, even after a user action.
       memoryState = { version: VERSION, days: Object.create(null) };
-      setStatus('تعذر قراءة التخزين المحلي؛ لن تُستبدل البيانات القديمة تلقائيًا.');
+      setStatus('تعذر قراءة تقدم الإحياء المحفوظ؛ أُوقف الحفظ والاستيراد حتى لا تُستبدل البيانات غير المقروءة.');
     }
   }
 
   function persistCandidate(candidate) {
+    if (persistenceBlocked) {
+      storageAvailable = false;
+      setStatus('الحفظ والاستيراد متوقفان حفاظًا على بيانات سابقة تعذرت قراءتها أو استعادتها.');
+      return null;
+    }
     const serialized = JSON.stringify(candidate);
     let storage;
     let previousRaw;
@@ -156,9 +163,10 @@
       }
 
       storageAvailable = false;
+      if (!rollbackVerified) persistenceBlocked = true;
       setStatus(rollbackVerified
         ? 'تعذر تثبيت التغيير والتحقق منه؛ أُبقي التقدم السابق كما هو.'
-        : 'تعذر تثبيت التغيير، ولم يمكن تأكيد استعادة النسخة السابقة. صدّر ما يظهر لديك قبل إغلاق الصفحة.');
+        : 'تعذر تثبيت التغيير ولم يمكن تأكيد استعادة النسخة السابقة؛ أُوقف الحفظ والاستيراد حفاظًا على البيانات.');
       return null;
     }
   }
