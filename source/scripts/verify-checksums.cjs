@@ -1,7 +1,8 @@
 'use strict';
 
-// Verify SHA-256 entries and coverage for every source file tracked by Git.
-// SHA256SUMS.txt is intentionally excluded from its own manifest.
+// Verify SHA-256 entries and exact source-tree coverage.
+// In pull_request workflows, GitHub checks out a synthetic merge commit.
+// Always verify the PR head (HEAD^2), not that synthetic merge tree.
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -11,14 +12,23 @@ const SOURCE_ROOT = path.resolve(__dirname, '..');
 const REPOSITORY_ROOT = path.resolve(SOURCE_ROOT, '..');
 const MANIFEST_PATH = path.join(SOURCE_ROOT, 'SHA256SUMS.txt');
 const MANIFEST_NAME = 'SHA256SUMS.txt';
+const IS_PULL_REQUEST = process.env.GITHUB_EVENT_NAME === 'pull_request';
+const PR_HEAD_SHA = IS_PULL_REQUEST
+  ? execFileSync('git', ['-C', REPOSITORY_ROOT, 'rev-parse', '--verify', 'HEAD^2'], { encoding: 'utf8' }).trim()
+  : null;
+
+function gitText(args) {
+  return execFileSync('git', ['-C', REPOSITORY_ROOT, ...args], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+}
 
 function sourceFileInventory() {
   try {
-    const output = execFileSync(
-      'git',
-      ['-C', REPOSITORY_ROOT, 'ls-files', '--cached', '--others', '--exclude-standard', '--', 'source'],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
-    );
+    const output = PR_HEAD_SHA
+      ? gitText(['ls-tree', '-r', '--name-only', PR_HEAD_SHA, '--', 'source'])
+      : gitText(['ls-files', '--cached', '--others', '--exclude-standard', '--', 'source']);
     return Array.from(new Set(output.split(/\r?\n/).filter(Boolean)))
       .map((entry) => entry.replace(/^source\//, '').replace(/\\/g, '/'))
       .filter((entry) => entry && entry !== MANIFEST_NAME)
@@ -43,11 +53,26 @@ function safeFilePath(relativePath) {
   return absolute;
 }
 
+function readSourceBytes(relativePath) {
+  safeFilePath(relativePath);
+  if (PR_HEAD_SHA) {
+    return execFileSync('git', ['-C', REPOSITORY_ROOT, 'show', PR_HEAD_SHA + ':source/' + relativePath], {
+      encoding: null,
+      maxBuffer: 32 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
+  }
+  return fs.readFileSync(safeFilePath(relativePath));
+}
+
 function digest(relativePath) {
-  return crypto.createHash('sha256').update(fs.readFileSync(safeFilePath(relativePath))).digest('hex');
+  return crypto.createHash('sha256').update(readSourceBytes(relativePath)).digest('hex');
 }
 
 function writeManifest() {
+  if (IS_PULL_REQUEST) {
+    throw new Error('Do not write a checksum manifest from a synthetic pull_request merge checkout.');
+  }
   const files = sourceFileInventory();
   if (!files) throw new Error('Git file inventory is unavailable.');
   const lines = files.map((relativePath) => digest(relativePath) + '  ./' + relativePath);
@@ -91,8 +116,11 @@ function verifyManifest() {
     }
   }
 
-  if (failures.length) throw new Error('Source checksum verification failed:\n- ' + failures.join('\n- '));
-  process.stdout.write('Verified ' + entries.size + ' SHA-256 entries.\n');
+  if (failures.length) {
+    throw new Error('Source checksum verification failed:\n- ' + failures.join('\n- '));
+  }
+  process.stdout.write('Verified ' + entries.size + ' SHA-256 entries' +
+    (PR_HEAD_SHA ? ' against PR head ' + PR_HEAD_SHA : '') + '.\n');
 }
 
 try {
