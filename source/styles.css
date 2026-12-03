@@ -102,3 +102,71 @@ body.dark .mini-btn.favorite.active{background:#3a311d;border-color:#6b5830;colo
 body.dark .empty-state{background:#17241e;border-color:var(--line)}
 body.dark .counter-value.done{color:#8ad3a6}
 @media(max-width:420px){.review-hours-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+
+/* Personal awrad checklist and manual misbahah — v1.4.0 */
+.awrad-summary-panel{margin-top:0;margin-bottom:14px}
+.awrad-progress-track{height:8px;border-radius:20px;background:var(--surface-2);overflow:hidden;margin:10px 0 12px}
+.awrad-progress-track span{display:block;height:100%;width:0;background:var(--green-2);border-radius:20px;transition:width .2s ease}
+.awrad-controls-row{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:10px}
+.awrad-date-pick{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted);min-width:135px}
+.awrad-date-pick input{border:1px solid var(--line);border-radius:11px;padding:7px 10px;background:var(--surface);color:var(--ink);min-height:38px}
+.awrad-filters{margin-bottom:0;flex:1;min-width:210px}
+.awrad-filters .segment{padding-inline:9px}
+.awrad-form-body{padding:0 19px 18px}
+.bead-presets{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;font-size:11px;color:var(--muted)}
+.chip-btn{border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:20px;padding:5px 10px;font-size:11px;touch-action:manipulation}
+.chip-btn.active{background:var(--soft-green);color:var(--green);border-color:var(--green-2);font-weight:700}
+.archive-toggle{margin-top:12px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--muted);font-size:11px}
+.archive-toggle:disabled{opacity:.55;cursor:not-allowed}
+.awrad-card.is-done{border-color:#7ba78a;background:linear-gradient(to bottom,var(--soft-green),var(--surface) 45%)}
+.awrad-card{min-width:0}
+.personal-header{display:flex;align-items:flex-start;gap:11px}
+.wird-check-btn{flex:0 0 38px;width:38px;height:38px;border-radius:12px;border:2px solid var(--line);background:var(--surface);color:var(--muted);font-size:19px;font-weight:700;display:grid;place-items:center;touch-action:manipulation;user-select:none}
+.wird-check-btn.checked{background:var(--green-2);border-color:var(--green-2);color:#fff}
+.wird-check-btn:disabled{opacity:1;cursor:default}
+.personal-main{flex:1;min-width:0}
+.personal-meta-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:7px;font-size:11px;color:var(--muted)}
+.wird-done-tag{color:#205b39;background:#dcefe3;border-radius:20px;padding:2px 9px;font-weight:700}
+.awrad-description{font-size:16px!important;line-height:1.8!important;margin:7px 0 0!important;overflow-wrap:anywhere}
+.wird-meter{margin-top:12px}
+.wird-meter-labels{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;margin-bottom:5px;color:var(--muted)}
+.wird-meter-labels strong{font-size:16px;color:var(--green);font-variant-numeric:tabular-nums}
+.wird-meter-track{height:7px;border-radius:20px;background:var(--surface-2);overflow:hidden}
+.wird-meter-track span{display:block;height:100%;background:var(--green-2);border-radius:20px;transition:width .2s}
+.misbahah-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:10px;margin-top:14px}
+.batch-btn{grid-column:1/-1;width:100%;border:0;border-radius:17px;padding:14px 18px;background:var(--green-2);color:#fff;font-weight:800;font-size:19px;min-height:78px;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
+.batch-btn:active,.step-btn:active{transform:scale(.985)}
+.batch-btn:disabled{opacity:.5;cursor:not-allowed}
+.step-btn{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--surface-2);color:var(--ink);font-size:14px;font-weight:700;min-height:60px;min-width:0;touch-action:manipulation;user-select:none;-webkit-tap-highlight-color:transparent}
+.step-btn:disabled{opacity:.5;cursor:not-allowed}
+.misbahah-actions .reset-btn{min-height:56px;grid-column:1/-1;touch-action:manipulation}
+.misbahah-actions .batch-btn:focus-visible,.misbahah-actions .step-btn:focus-visible,.misbahah-actions .reset-btn:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.awrad-manage-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.wird-history-strip{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);font-size:10px;color:var(--muted)}
+.history-dots{display:flex;gap:5px;direction:ltr}
+.history-dot{width:11px;height:11px;flex:0 0 11px;border-radius:4px;background:var(--surface-2);border:1px solid var(--line)}
+.history-dot.done{background:var(--green-2);border-color:var(--green-2)}
+.history-dot.partial{background:var(--gold);border-color:var(--gold)}
+.awrad-card .delete-btn{padding:7px 5px}
+body.dark .wird-check-btn.checked,body.dark .batch-btn,body.dark .awrad-progress-track span,body.dark .history-dot.done{background:#266451;border-color:#266451;color:#fff}
+body.dark .wird-done-tag{background:#1e4832;color:#c5e7cf}
+body.dark .awrad-date-pick input{background:#15221c;color:var(--ink)}
+body.dark .awrad-card.is-done{background:linear-gradient(to bottom,#1e4832,var(--surface) 55%)}
+@media(max-width:420px){.awrad-controls-row{align-items:stretch}.awrad-date-pick{width:100%}.awrad-filters{min-width:0;width:100%}.awrad-manage-actions{width:100%;justify-content:flex-start}}
+
+/* Focus-session timer — time measurement only; no religious scoring or session ranking. */
+.wird-session-panel{margin-top:14px}
+.wird-session-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:5px;margin:12px 0;background:var(--surface-2);border-radius:14px}
+.wird-session-mode-btn{padding:10px 12px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-size:12px;font-weight:700}
+.wird-session-mode-btn[aria-pressed=true]{background:var(--surface);color:var(--green);box-shadow:0 2px 7px #1b3c2c12}
+.wird-session-mode-btn:disabled{opacity:.65;cursor:not-allowed}
+.wird-session-display{margin:10px 0;padding:19px 12px;text-align:center;border:1px solid var(--line);border-radius:18px;background:var(--soft-green);color:var(--green);font-size:clamp(38px,9vw,54px);font-weight:700;line-height:1.25;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.wird-session-display.is-finished{color:var(--muted)}
+.wird-session-status{text-align:center;min-height:24px}
+.wird-session-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.wird-session-controls .btn{margin-top:0}
+.wird-session-controls .btn:disabled{opacity:.5;cursor:not-allowed}
+body.dark .wird-session-mode-btn[aria-pressed=true]{background:#244b3c;color:#e0eee5}
+body.dark .wird-session-display{background:#1e4832;border-color:#356849;color:#c5e7cf}
+@media(max-width:420px){.wird-session-controls{grid-template-columns:1fr 1fr}.wird-session-display{padding:16px 8px}}

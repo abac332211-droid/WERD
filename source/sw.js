@@ -2,7 +2,7 @@
  * Cache ownership is namespaced so this PWA never deletes caches belonging
  * to other applications hosted on the same origin.
  */
-const CACHE_NAME = 'wird-shell-v1.3.0';
+const CACHE_NAME = 'wird-shell-v1.4.1';
 const CACHE_PREFIX = 'wird-shell-';
 const APP_SHELL = [
   './',
@@ -10,6 +10,8 @@ const APP_SHELL = [
   './styles.css',
   './state-core.js',
   './muhasabah-core.js',
+  './awrad-core.js',
+  './session-core.js',
   './reminder-core.js',
   './native-bridge.bundle.js',
   './native-reminders.js',

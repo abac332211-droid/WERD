@@ -10,8 +10,8 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const SCHEMA_VERSION = 3;
-  const BACKUP_FORMAT_VERSION = 3;
+  const SCHEMA_VERSION = 4;
+  const BACKUP_FORMAT_VERSION = 4;
   const DEFAULT_KEYS = Object.freeze({
     main: 'wird.app.state.v1',
     backup: 'wird.app.state.recovery.v1',
@@ -95,6 +95,24 @@
         day[key] = finiteInt(count, 0, maxCount, `${field}.${date}.${key}`);
       }
       out[date] = day;
+    }
+    return out;
+  }
+
+  function normalizeBooleanMaps(value, field, maxDates, maxEntries) {
+    const out = Object.create(null);
+    const source = value === undefined ? {} : value;
+    for (const [date, values] of ownEntries(source, field, maxDates)) {
+      if (!isDateKey(date)) throw new WirdValidationError('Invalid date key', `${field}.${date}`);
+      const day = Object.create(null);
+      for (const [key, checked] of ownEntries(values, `${field}.${date}`, maxEntries)) {
+        boundedString(key, 100, `${field}.${date}.${key}`, false);
+        if (typeof checked !== 'boolean') {
+          throw new WirdValidationError('Expected a boolean completion marker', `${field}.${date}.${key}`);
+        }
+        if (checked) day[key] = true;
+      }
+      if (Object.keys(day).length) out[date] = day;
     }
     return out;
   }
@@ -203,16 +221,24 @@
       const item = personalInput[i];
       assertSafeObject(item, `personal[${i}]`);
       const id = boundedString(item.id, 100, `personal[${i}].id`, false);
+      if (UNSAFE_KEYS.has(id)) throw new WirdValidationError('Unsafe personal id', `personal[${i}].id`);
       if (ids.has(id)) throw new WirdValidationError('Duplicate personal id', `personal[${i}].id`);
       ids.add(id);
       const kind = item.kind === undefined ? 'personal' : item.kind;
       if (!ALLOWED_KINDS.has(kind)) throw new WirdValidationError('Invalid personal kind', `personal[${i}].kind`);
+      const mode = item.mode === undefined ? 'count' : item.mode;
+      if (mode !== 'count' && mode !== 'check') throw new WirdValidationError('Invalid personal tracking mode', `personal[${i}].mode`);
+      const target = finiteInt(item.target, 1, mode === 'check' ? 1 : 100000, `personal[${i}].target`);
+      const step = mode === 'check'
+        ? (item.step === undefined ? 1 : finiteInt(item.step, 1, 1, `personal[${i}].step`))
+        : finiteInt(item.step === undefined ? 1 : item.step, 1, Math.min(10000, target), `personal[${i}].step`);
+      const archived = item.archived === undefined ? false : item.archived;
+      if (typeof archived !== 'boolean') throw new WirdValidationError('Invalid personal archive state', `personal[${i}].archived`);
       personal.push({
         id,
         title: boundedString(item.title, 60, `personal[${i}].title`, false),
-        text: boundedString(item.text, 600, `personal[${i}].text`, false),
-        target: finiteInt(item.target, 1, 100000, `personal[${i}].target`),
-        kind
+        text: boundedString(item.text === undefined ? '' : item.text, 600, `personal[${i}].text`, true),
+        target, kind, mode, step, archived
       });
     }
 
@@ -255,6 +281,7 @@
       dailyCounts: normalizeCountMaps(input.dailyCounts === undefined ? (d.dailyCounts || {}) : input.dailyCounts, 'dailyCounts', 3660, 100000),
       personal,
       personalCounts: normalizeCountMaps(input.personalCounts === undefined ? (d.personalCounts || {}) : input.personalCounts, 'personalCounts', 3660, 100000),
+      personalDone: normalizeBooleanMaps(input.personalDone === undefined ? (d.personalDone || {}) : input.personalDone, 'personalDone', 3660, 200),
       quran: { pages, days, start, logs },
       reminders: { enabled: reminderEnabled, morning, evening, lastSent },
       muhasabah,
