@@ -1,0 +1,53 @@
+name: Render key Ihya pages for visual verification
+
+on:
+  push:
+    branches:
+      - audit/ihya-source-extraction
+    paths:
+      - .github/workflows/ihya-key-pages.yml
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Render the pages containing the awrad division and night revival ranks
+        run: |
+          python -m pip install --upgrade pymupdf
+          mkdir -p audit/key-pages
+          python - <<'PY'
+          import fitz, json
+          from pathlib import Path
+          source = Path("إحياء علوم الدين_2-455-579.pdf")
+          doc = fitz.open(source)
+          pages = list(range(10, 20)) + list(range(114, 120))
+          rows = []
+          for number in pages:
+              page = doc[number-1]
+              output = Path(f"audit/key-pages/pdf-page-{number:03}.png")
+              pix = page.get_pixmap(dpi=240, colorspace=fitz.csGRAY, alpha=False)
+              pix.save(output)
+              rows.append({
+                  "pdf_page": number,
+                  "likely_printed_page": number + 454,
+                  "filename": output.name,
+                  "width_px": pix.width,
+                  "height_px": pix.height
+              })
+          Path("audit/key-pages/index.json").write_text(
+              json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8"
+          )
+          print(json.dumps(rows, ensure_ascii=False))
+          PY
+      - name: Upload high-resolution source page images
+        uses: actions/upload-artifact@v4
+        with:
+          name: ihya-key-pages-high-resolution
+          path: audit/key-pages/
+          if-no-files-found: error
+          retention-days: 30
