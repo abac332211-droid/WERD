@@ -1,49 +1,45 @@
 # WERD — Implementation Status
 
-**Status:** INTEGRATED_1.4.1_CANDIDATE  
+**Status:** INTEGRATION_1.5.0_CANDIDATE — CI PENDING  
 **Main baseline:** WERD 1.3.0  
-**Base main commit:** `a4e3f4e748f5b0bd539b16b72c87dabb18c56cf7`  
-**Integration branch:** `dev/integrated-awrad-session-timer`  
-**Pull request:** [#4](https://github.com/abac332211-droid/WERD/pull/4)  
-**Validated source commit:** `9364ab139010e91f7ebb3a6bde922f699e04411a`
+**Integration branch:** integration/ihya-1.5.0  
+**Integration base:** PR #4 head ef87c426e84f2ef177abf026863473188cd2ee8f  
+**Source feature:** PR #3 feature/ihya-awrad-foundation (selective port; not a branch merge)
 
 ## Integrated scope
 
-- Personal awrad tracker with counter/misbahah and check-only modes, editable counts, undo, date selection, seven-day history, archive/restore and permanent deletion.
-- Local session stopwatch/countdown with pause, resume, finish, reset and state recovery.
-- Schema/backup format v4 with v1/v2/v3 import compatibility.
-- Session core included in HTML load order, syntax checks, regression tests, Service Worker cache, Android build assets and PWA packaging.
-- Package lock aligned with package version 1.4.1.
-- Backup export status corrected to format v4.
-- Source SHA-256 manifest refreshed for files changed by the integration, including `session-core.js`.
+- Retains the latest PR #4 v1.4.1 personal awrad, misbahah, session timer, state schema v4 and existing regression suite.
+- Adds the standalone Ihya domain and UI modules with source citations, seven daytime awrad, four night awrad, an independent sleep wird, ten repeated phrases, the contextual pre-Fajr routine, and seven descriptive night-revival ranks.
+- Keeps the old 32-card collection under the explicit name «مكتبة الأذكار السابقة» and keeps its attribution separate from the Ihya content.
+- Keeps Ihya progress under its own localStorage key: wird.ihya-awrad.progress.v1; this is a separate key, not encryption or a separate physical storage device.
+- Adds transactional candidate updates, exact write/read-back verification, rollback attempts, calendar-date validation, a 512 KiB import limit and dedicated regression tests.
+- Adds Ihya files to HTML load order, Service Worker app shell, Android asset copies and PWA packaging.
+- Updates package version and PWA cache name to 1.5.0.
 
-## Automated verification evidence
+## Verification state
 
-- Verification workflow run [47044186462](https://github.com/abac332211-droid/WERD/actions/runs/47044186462): `npm run verify` passed, 57/57 tests; browser bridge build passed.
-- Android workflow run [47044186201](https://github.com/abac332211-droid/WERD/actions/runs/47044186201): `npm run verify` passed, 57/57 tests; Capacitor sync and Gradle debug APK build succeeded.
-- Artifact: `werd-android-debug-apk`, ID `15689681920`, uploaded successfully.
-- Artifact ZIP SHA-256: `47b0f32fb02750a764f87916dab063f66a9bf9026bb6e9e578ce04b2be7a433b`.
+- Existing PR #4 CI results prove the prior 1.4.1 base only; they do not prove this 1.5.0 candidate.
+- New verification and Android build runs for this branch are pending.
+- The test suite includes the existing integration regression tests plus the new tests/ihya-awrad-ui.test.cjs transactional tests.
 
-The tested commit predates a subsequent UI-only clock warning and the final README/checksum-manifest refresh. The application logic and regression tests were unchanged by those follow-up edits; the uploaded APK does not include the later warning text.
+## Not completed
 
-## Not yet completed
-
+- New GitHub Actions verification and Android build for the final branch head.
 - Physical Android installation and real-device interaction.
-- Notification delivery after process death/reboot and under battery restrictions.
-- Browser visual/accessibility smoke tests.
-- Independent review of adhkar texts, attribution and takhrij.
+- Browser visual/accessibility smoke testing.
+- Notification delivery testing after app process death/reboot and under battery restrictions.
+- Independent scholarly review of all devotional content and full source-edition verification.
 - Production signing and release packaging.
-- Merge of PR #4 into `main`.
+- Merge into main.
 
-## Next acceptance gates
+## Acceptance gates
 
-1. Review and merge the integration PR after checking its current head.
-2. Install the resulting APK on a physical Android device.
-3. Test permission grants/denials, notification tap navigation, process death, reboot, time-zone and battery behavior.
-4. Test PWA navigation, offline startup, data migration and backup restore in a real browser.
-5. Complete independent scholarly review of the existing devotional content.
-6. Produce a production-signed build only after the above gates pass.
+1. All current-head CI jobs pass, including syntax checks, regression tests, PWA packaging and Android Debug build.
+2. Inspect the exact generated APK artifact and ensure Ihya modules are present in packaged web assets.
+3. Test navigation, RTL, progress persistence, import/export, app restart, offline cache upgrade and notifications on a physical device.
+4. Conduct independent scholarly review of source transcription, context and references.
+5. Keep the PR in draft until these checks are complete.
 
 ## Evidence policy
 
-A passing Node test suite is not a browser test. A successful Gradle build is not a device test. A scheduled notification is not proof of delivery after process death or reboot. A debug APK is not a production-signed release.
+A passing Node test suite is not a browser test. A successful Gradle build is not a device test. A separate localStorage key is not encryption. A Debug APK is not a production-signed release.
