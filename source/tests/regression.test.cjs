@@ -388,6 +388,9 @@ test('Ihya awrad interface remains isolated and exposes source-linked controls',
   assert.match(sw, /\.\/ihya-awrad-ui\.js/);
   assert.match(workflow, /ihya-awrad-core\.js ihya-awrad-ui\.js/);
   assert.match(rootAndroidWorkflow, /ihya-awrad-core\.js ihya-awrad-ui\.js/);
+  assert.match(html, /مكتبة الأذكار السابقة/);
+  assert.match(html, /ليست جزءًا من أوراد الإحياء/);
+  assert.match(html, /لا يُستخدم هذا الكتاب مصدرًا لمحتوى قسم «أوراد الإحياء»/);
 });
 
 test('self-review interface wires every persisted field and six maqamat to real controls', () => {
