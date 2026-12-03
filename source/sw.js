@@ -11,7 +11,6 @@ const APP_SHELL = [
   './state-core.js',
   './ihya-awrad-core.js',
   './ihya-awrad-ui.js',
-  './muhasabah-core.js',
   './awrad-core.js',
   './session-core.js',
   './reminder-core.js',
