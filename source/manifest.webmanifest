@@ -1,8 +1,11 @@
 {
-  "name": "وِرد — رفيق الذكر والقرآن",
+  "name": "وِرد — أوراد إحياء علوم الدين",
   "short_name": "وِرد",
-  "description": "الأذكار المأثورة وورد القرآن وترتيب الأوراد ومحاسبة النفس برفق في تطبيق عربي واحد.",
-  "categories": ["lifestyle", "education"],
+  "description": "ترتيب الأوراد كما ورد في إحياء علوم الدين، مع متابعة القرآن وأدوات شخصية مستقلة.",
+  "categories": [
+    "lifestyle",
+    "education"
+  ],
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./index.html",
