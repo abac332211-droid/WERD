@@ -1,0 +1,70 @@
+name: Extract Ihya PDF for source review
+
+on:
+  push:
+    branches:
+      - audit/ihya-source-extraction
+    paths:
+      - .github/workflows/ihya-source-extraction.yml
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Prepare PDF tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+          python -m pip install --upgrade pymupdf
+
+      - name: Inspect and extract the exact repository PDF
+        run: |
+          mkdir -p audit
+          pdfinfo "إحياء علوم الدين_2-455-579.pdf" > audit/ihya-pdfinfo.txt
+          pdftotext -layout -enc UTF-8 "إحياء علوم الدين_2-455-579.pdf" audit/ihya-pdftotext-layout.txt
+          python - <<'PY'
+          import fitz
+          import json
+          from pathlib import Path
+
+          pdf = Path("إحياء علوم الدين_2-455-579.pdf")
+          doc = fitz.open(pdf)
+          pages = []
+          pieces = []
+          for i, page in enumerate(doc, start=1):
+              text = page.get_text("text", sort=True)
+              pages.append({
+                  "pdf_page": i,
+                  "characters": len(text),
+                  "words": len(text.split()),
+                  "rotation": page.rotation,
+                  "rect": [round(v, 2) for v in page.rect]
+              })
+              pieces.append(f"\n\n===== PDF PAGE {i} =====\n\n{text}")
+          Path("audit/ihya-pymupdf-pages.txt").write_text("".join(pieces), encoding="utf-8")
+          Path("audit/ihya-page-index.json").write_text(
+              json.dumps({
+                  "file": pdf.name,
+                  "file_bytes": pdf.stat().st_size,
+                  "page_count": len(doc),
+                  "metadata": doc.metadata,
+                  "pages": pages
+              }, ensure_ascii=False, indent=2),
+              encoding="utf-8"
+          )
+          print(f"Extracted {len(doc)} pages; {sum(p['characters'] for p in pages)} characters.")
+          PY
+
+      - name: Commit extracted review material to audit branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add audit/ihya-pdfinfo.txt audit/ihya-pdftotext-layout.txt audit/ihya-pymupdf-pages.txt audit/ihya-page-index.json
+          git commit -m "audit: extract Ihya PDF text and page index"
+          git push
