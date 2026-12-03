@@ -10,6 +10,7 @@ const WirdCore = require('../state-core.js');
 const ReminderCore = require('../reminder-core.js');
 const MuhasabahCore = require('../muhasabah-core.js');
 const WirdAwrad = require('../awrad-core.js');
+const SessionCore = require('../session-core.js');
 
 const root = path.resolve(__dirname, '..');
 const today = '2026-12-02';
@@ -358,9 +359,10 @@ test('PWA manifest references all app shell files and browser loads the core bef
   assert.equal(manifest.dir, 'rtl');
   assert.ok(html.indexOf('muhasabah-core.js') < html.indexOf('app.js'));
   assert.ok(html.indexOf('awrad-core.js') < html.indexOf('app.js'));
+  assert.ok(html.indexOf('session-core.js') < html.indexOf('app.js'));
   assert.ok(html.includes('muhasabahView'));
   assert.ok(html.includes('data-tab="muhasabah"'));
-  for (const asset of ['./index.html','./styles.css','./state-core.js','./muhasabah-core.js','./awrad-core.js','./reminder-core.js','./native-bridge.bundle.js','./native-reminders.js','./app.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png']) {
+  for (const asset of ['./index.html','./styles.css','./state-core.js','./muhasabah-core.js','./awrad-core.js','./session-core.js','./reminder-core.js','./native-bridge.bundle.js','./native-reminders.js','./app.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png']) {
     assert.ok(fs.existsSync(path.join(root, asset.replace(/^\.\//, ''))), `asset exists: ${asset}`);
     assert.ok(sw.includes(asset), `asset is precached: ${asset}`);
   }
@@ -387,7 +389,7 @@ test('self-review interface wires every persisted field and six maqamat to real 
 });
 
 test('all first-party JavaScript files pass the Node syntax checker', () => {
-  for (const file of ['state-core.js','muhasabah-core.js','awrad-core.js','reminder-core.js','native-bridge-entry.mjs','native-bridge.bundle.js','native-reminders.js','app.js','sw.js']) {
+  for (const file of ['state-core.js','muhasabah-core.js','awrad-core.js','session-core.js','reminder-core.js','native-bridge-entry.mjs','native-bridge.bundle.js','native-reminders.js','app.js','sw.js']) {
     execFileSync(process.execPath, ['--check', path.join(root, file)], { stdio: 'pipe' });
   }
 });
@@ -694,4 +696,62 @@ test('awrad interface wires date, archive, filters and safe text rendering', () 
   assert.match(app, /wird-toggle-done/);
   assert.match(app, /wird-delta/);
   assert.match(app, /wird-archive/);
+});
+
+test('stopwatch persists elapsed time and resumes without resetting', () => {
+  let s = SessionCore.start(SessionCore.createSession(), 1000);
+  assert.equal(SessionCore.snapshot(s, 6000).elapsedMs, 5000);
+  s = SessionCore.pause(s, 7000);
+  assert.equal(s.elapsedMs, 6000);
+  s = SessionCore.start(s, 10000);
+  assert.equal(SessionCore.snapshot(s, 12000).elapsedMs, 8000);
+});
+test('countdown freezes at zero after reaching its duration', () => {
+  let s = SessionCore.setMode(SessionCore.createSession(), 'countdown');
+  s = SessionCore.setTargetMinutes(s, 1);
+  s = SessionCore.start(s, 1000);
+  const v = SessionCore.snapshot(s, 61000);
+  assert.equal(v.remainingMs, 0);
+  assert.equal(v.elapsedMs, 60000);
+  assert.equal(v.state.status, 'finished');
+  assert.equal(v.state.startedAt, null);
+});
+test('mode and duration cannot be changed during a running or paused session', () => {
+  let s = SessionCore.start(SessionCore.createSession(), 1000);
+  assert.equal(SessionCore.setMode(s, 'countdown'), null);
+  assert.equal(SessionCore.setTargetMinutes(s, 10), null);
+  s = SessionCore.pause(s, 2000);
+  assert.equal(SessionCore.setMode(s, 'countdown'), null);
+  assert.equal(SessionCore.setTargetMinutes(s, 10), null);
+  s = SessionCore.reset(s);
+  s = SessionCore.setMode(s, 'countdown');
+  s = SessionCore.setTargetMinutes(s, 10);
+  assert.equal(s.targetSeconds, 600);
+  assert.equal(s.status, 'idle');
+});
+test('manual finish freezes elapsed time before countdown target', () => {
+  let s = SessionCore.setMode(SessionCore.createSession(), 'countdown');
+  s = SessionCore.setTargetMinutes(s, 10);
+  s = SessionCore.start(s, 1000);
+  s = SessionCore.finish(s, 61000);
+  assert.equal(s.status, 'finished');
+  assert.equal(s.elapsedMs, 60000);
+  assert.equal(s.startedAt, null);
+  assert.equal(SessionCore.snapshot(s, 90000).remainingMs, 540000);
+});
+test('clock moving backwards never returns a negative duration', () => {
+  const s = SessionCore.start(SessionCore.createSession(), 5000);
+  assert.equal(SessionCore.snapshot(s, 3000).elapsedMs, 0);
+});
+test('persisted timer states are validated and durations are formatted', () => {
+  const invalid = { ...SessionCore.createSession(), status: 'running', startedAt: null };
+  assert.equal(SessionCore.validateSession(invalid).valid, false);
+  assert.equal(SessionCore.formatTime(61000), '01:01');
+  assert.equal(SessionCore.formatTime(3661000), '01:01:01');
+});
+test('session timer script is loaded before app and included in offline shell', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  assert.ok(html.indexOf('session-core.js') < html.indexOf('app.js'));
+  assert.match(sw, /\.\/session-core\.js/);
 });
