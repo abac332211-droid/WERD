@@ -31,7 +31,7 @@ jobs:
       - name: Prepare web assets
         run: |
           mkdir -p web
-          cp index.html styles.css state-core.js muhasabah-core.js awrad-core.js reminder-core.js native-reminders.js native-bridge.bundle.js app.js sw.js manifest.webmanifest icon.svg icon-192.png icon-512.png web/
+          cp index.html styles.css state-core.js muhasabah-core.js awrad-core.js session-core.js reminder-core.js native-reminders.js native-bridge.bundle.js app.js sw.js manifest.webmanifest icon.svg icon-192.png icon-512.png web/
       - name: Add Android platform
         run: npx cap add android
       - name: Install branded Android notification icon
