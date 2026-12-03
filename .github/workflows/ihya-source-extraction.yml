@@ -17,54 +17,123 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Prepare PDF tools
+      - name: Prepare Arabic PDF and OCR tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y poppler-utils
-          python -m pip install --upgrade pymupdf
+          sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-ara tesseract-ocr-eng
+          python -m pip install --upgrade pymupdf pillow pytesseract
 
-      - name: Inspect and extract the exact repository PDF
+      - name: Inspect, render, and OCR all pages
         run: |
-          mkdir -p audit
+          mkdir -p audit/contact-sheets audit/ocr
           pdfinfo "إحياء علوم الدين_2-455-579.pdf" > audit/ihya-pdfinfo.txt
           pdftotext -layout -enc UTF-8 "إحياء علوم الدين_2-455-579.pdf" audit/ihya-pdftotext-layout.txt
           python - <<'PY'
-          import fitz
-          import json
+          import fitz, json, subprocess, csv, re, math
           from pathlib import Path
+          from PIL import Image, ImageOps, ImageDraw, ImageFont
 
           pdf = Path("إحياء علوم الدين_2-455-579.pdf")
           doc = fitz.open(pdf)
-          pages = []
-          pieces = []
+          page_meta = []
+          all_text = []
+          conf_rows = []
+          thumbnails = []
           for i, page in enumerate(doc, start=1):
-              text = page.get_text("text", sort=True)
-              pages.append({
+              # Render the original scanned page: low-resolution thumbnail for visual overview,
+              # high-resolution grayscale image for Arabic OCR.
+              thumb_pix = page.get_pixmap(dpi=48, alpha=False)
+              thumb_path = Path(f"/tmp/ihya-thumb-{i:03}.png")
+              thumb_pix.save(thumb_path)
+              thumb = Image.open(thumb_path).convert("RGB")
+              thumbnails.append((i, thumb.copy()))
+
+              ocr_pix = page.get_pixmap(dpi=180, colorspace=fitz.csGRAY, alpha=False)
+              image_path = Path(f"/tmp/ihya-ocr-{i:03}.png")
+              ocr_pix.save(image_path)
+              proc = subprocess.run(
+                  ["tesseract", str(image_path), "stdout", "-l", "ara+eng", "--psm", "6", "tsv"],
+                  check=True, capture_output=True
+              )
+              tsv = proc.stdout.decode("utf-8", errors="replace")
+              text_lines, confidences = [], []
+              for line in tsv.splitlines()[1:]:
+                  cols = line.split("\t")
+                  if len(cols) < 12:
+                      continue
+                  word = cols[11].strip()
+                  try:
+                      conf = float(cols[10])
+                  except ValueError:
+                      conf = -1
+                  if word:
+                      text_lines.append(word)
+                      if conf >= 0:
+                          confidences.append(conf)
+              page_text = " ".join(text_lines)
+              avg_conf = round(sum(confidences)/len(confidences), 1) if confidences else None
+              page_meta.append({
                   "pdf_page": i,
-                  "characters": len(text),
-                  "words": len(text.split()),
+                  "characters": len(page_text),
+                  "words": len(text_lines),
+                  "ocr_mean_confidence": avg_conf,
                   "rotation": page.rotation,
-                  "rect": [round(v, 2) for v in page.rect]
+                  "page_rect": [round(v, 2) for v in page.rect]
               })
-              pieces.append(f"\n\n===== PDF PAGE {i} =====\n\n{text}")
-          Path("audit/ihya-pymupdf-pages.txt").write_text("".join(pieces), encoding="utf-8")
-          Path("audit/ihya-page-index.json").write_text(
-              json.dumps({
-                  "file": pdf.name,
-                  "file_bytes": pdf.stat().st_size,
-                  "page_count": len(doc),
-                  "metadata": doc.metadata,
-                  "pages": pages
-              }, ensure_ascii=False, indent=2),
-              encoding="utf-8"
-          )
-          print(f"Extracted {len(doc)} pages; {sum(p['characters'] for p in pages)} characters.")
+              all_text.append(f"\n\n===== PDF PAGE {i} | OCR MEAN CONFIDENCE {avg_conf} =====\n\n{page_text}")
+              conf_rows.append([i, len(text_lines), len(page_text), avg_conf])
+
+              # Save page OCR in small chunks with explicit PDF page boundaries.
+              if i % 25 == 0 or i == len(doc):
+                  start = i - ((i-1) % 25)
+                  chunk = all_text[-min(25, i):]
+                  Path(f"audit/ocr/ihya-ocr-pdf-pages-{start:03}-{i:03}.txt").write_text(
+                      "".join(chunk), encoding="utf-8"
+                  )
+
+          Path("audit/ihya-ocr-all-pages.txt").write_text("".join(all_text), encoding="utf-8")
+          Path("audit/ihya-page-index.json").write_text(json.dumps({
+              "file": pdf.name,
+              "file_bytes": pdf.stat().st_size,
+              "page_count": len(doc),
+              "metadata": doc.metadata,
+              "extraction_method": "Tesseract 5 Arabic+English, 180dpi, PSM 6; OCR is unverified draft",
+              "pages": page_meta
+          }, ensure_ascii=False, indent=2), encoding="utf-8")
+          with open("audit/ihya-ocr-index.csv", "w", newline="", encoding="utf-8-sig") as out:
+              writer = csv.writer(out)
+              writer.writerow(["pdf_page", "recognized_words", "characters", "mean_word_confidence"])
+              writer.writerows(conf_rows)
+
+          # Contact sheets of all 125 source pages, labelled by PDF page number.
+          for start in range(0, len(thumbnails), 25):
+              group = thumbnails[start:start+25]
+              cell_w, cell_h, pad, label_h = 210, 300, 12, 26
+              canvas = Image.new("RGB", (5*cell_w+6*pad, 5*(cell_h+label_h)+6*pad), "white")
+              draw = ImageDraw.Draw(canvas)
+              for j, (page_no, thumb) in enumerate(group):
+                  thumb.thumbnail((cell_w, cell_h))
+                  x = pad + (j%5)*(cell_w+pad)
+                  y = pad + (j//5)*(cell_h+label_h+pad)
+                  canvas.paste(thumb, (x+(cell_w-thumb.width)//2, y))
+                  draw.text((x+4, y+cell_h+3), f"PDF page {page_no}", fill="black")
+              canvas.save(f"audit/contact-sheets/pages-{start+1:03}-{start+len(group):03}.jpg", quality=85)
+          print(f"OCR complete: {len(doc)} pages, {sum(p['words'] for p in page_meta)} word tokens.")
+          print(f"Pages with no OCR text: {[p['pdf_page'] for p in page_meta if p['words']==0]}")
           PY
 
       - name: Commit extracted review material to audit branch
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add audit/ihya-pdfinfo.txt audit/ihya-pdftotext-layout.txt audit/ihya-pymupdf-pages.txt audit/ihya-page-index.json
-          git commit -m "audit: extract Ihya PDF text and page index"
+          git add audit/ihya-pdfinfo.txt audit/ihya-pdftotext-layout.txt audit/ihya-page-index.json audit/ihya-ocr-index.csv audit/ihya-ocr-all-pages.txt audit/ocr/
+          git commit -m "audit: OCR all Ihya PDF pages for source review"
           git push
+
+      - name: Upload page contact sheets
+        uses: actions/upload-artifact@v4
+        with:
+          name: ihya-source-contact-sheets
+          path: audit/contact-sheets/*.jpg
+          if-no-files-found: error
+          retention-days: 14
