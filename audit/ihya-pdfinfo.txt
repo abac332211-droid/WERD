@@ -1,0 +1,16 @@
+Producer:        iLovePDF
+ModDate:         Wed Dec  2 02:46:22 2026 UTC
+Custom Metadata: no
+Metadata Stream: no
+Tagged:          no
+UserProperties:  no
+Suspects:        no
+Form:            none
+JavaScript:      no
+Pages:           125
+Encrypted:       no
+Page size:       930 x 1317 pts
+Page rot:        0
+File size:       2162959 bytes
+Optimized:       no
+PDF version:     1.4
