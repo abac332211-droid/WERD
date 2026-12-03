@@ -10,12 +10,15 @@ const sourcePath = path.join(__dirname, '..', 'ihya-awrad-ui.js');
 const source = fs.readFileSync(sourcePath, 'utf8');
 const STORAGE_KEY = 'wird.ihya-awrad.progress.v1';
 
-function createHarness(initialState) {
+function createHarness(initialState, options = {}) {
   const values = new Map();
-  if (initialState) values.set(STORAGE_KEY, JSON.stringify(initialState));
+  if (options.initialRaw !== undefined) values.set(STORAGE_KEY, options.initialRaw);
+  else if (initialState) values.set(STORAGE_KEY, JSON.stringify(initialState));
 
   const storage = {
     failNextSet: false,
+    failRollbackSet: false,
+    setCount: 0,
     mismatchNextRead: false,
     mismatchReadCount: 0,
     getItem(key) {
@@ -30,13 +33,21 @@ function createHarness(initialState) {
       return values.has(key) ? values.get(key) : null;
     },
     setItem(key, value) {
+      this.setCount += 1;
       if (this.failNextSet) {
         this.failNextSet = false;
         throw new Error('QuotaExceededError');
       }
+      if (this.failRollbackSet && this.setCount >= 2) {
+        this.failRollbackSet = false;
+        throw new Error('RollbackQuotaExceededError');
+      }
       values.set(key, String(value));
     },
-    removeItem(key) { values.delete(key); },
+    removeItem(key) {
+      if (options.failRemove) throw new Error('RollbackRemoveFailed');
+      values.delete(key);
+    },
     peek(key) { return values.has(key) ? values.get(key) : null; }
   };
 
@@ -148,6 +159,38 @@ function dayState(fields = {}) {
     }
   };
 }
+
+test('unreadable stored progress is not overwritten by later actions or imports', () => {
+  const corruptRaw = '{"broken":';
+  const app = createHarness(null, { initialRaw: corruptRaw });
+  assert.equal(app.storage.peek(STORAGE_KEY), corruptRaw);
+  assert.match(app.status.textContent, /أُوقف الحفظ والاستيراد/);
+
+  app.click('toggle-wird', 'day-1');
+  assert.equal(app.storage.peek(STORAGE_KEY), corruptRaw);
+  assert.match(app.status.textContent, /متوقفان حفاظًا/);
+
+  app.importFile(payload(dayState({ wordCounts: { 'word-1': 3 } })));
+  assert.equal(app.storage.peek(STORAGE_KEY), corruptRaw);
+  assert.match(app.status.textContent, /تعذر الاستيراد|متوقفان حفاظًا/);
+});
+
+test('an unverified rollback blocks future writes instead of risking prior data', () => {
+  const previous = dayState({ wordCounts: { 'word-1': 4 } });
+  const app = createHarness(previous);
+  const previousRaw = app.storage.peek(STORAGE_KEY);
+  app.storage.mismatchNextRead = true;
+  app.storage.failRollbackSet = true;
+
+  app.click('count-up', 'word-1', 'word');
+  assert.notEqual(app.storage.peek(STORAGE_KEY), previousRaw);
+  assert.match(app.status.textContent, /أُوقف الحفظ والاستيراد/);
+
+  const candidateRaw = app.storage.peek(STORAGE_KEY);
+  app.click('toggle-wird', 'day-1');
+  assert.equal(app.storage.peek(STORAGE_KEY), candidateRaw);
+  assert.match(app.status.textContent, /متوقفان حفاظًا/);
+});
 
 test('a failed localStorage write does not change in-memory progress', () => {
   const app = createHarness();
