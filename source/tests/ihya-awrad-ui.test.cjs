@@ -227,3 +227,17 @@ test('a valid import reports success only after the exact state is read back', (
   assert.equal(saved.days[today].wordCounts['word-1'], 6);
   assert.match(app.status.textContent, /تم استيراد.*التحقق من حفظه محليًا/);
 });
+
+test('Ihya view is present once, all HTML IDs are unique, and core assets load before app.js', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
+  const ids = Array.from(html.matchAll(/\\bid="([^"]+)"/g), match => match[1]);
+  assert.equal(new Set(ids).size, ids.length, 'HTML IDs must be unique');
+  assert.equal((html.match(/<section id="ihyaView"/g) || []).length, 1);
+  assert.match(app, /'ihya'/);
+  assert.ok(html.indexOf('ihya-awrad-core.js') < html.indexOf('ihya-awrad-ui.js'));
+  assert.ok(html.indexOf('ihya-awrad-ui.js') < html.indexOf('app.js'));
+  assert.match(sw, /\\.\\/ihya-awrad-core\\.js/);
+  assert.match(sw, /\\.\\/ihya-awrad-ui\\.js/);
+});
