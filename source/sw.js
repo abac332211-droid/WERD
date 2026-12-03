@@ -11,6 +11,7 @@ const APP_SHELL = [
   './state-core.js',
   './muhasabah-core.js',
   './awrad-core.js',
+  './session-core.js',
   './reminder-core.js',
   './native-bridge.bundle.js',
   './native-reminders.js',
