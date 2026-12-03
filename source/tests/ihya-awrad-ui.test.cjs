@@ -17,10 +17,15 @@ function createHarness(initialState) {
   const storage = {
     failNextSet: false,
     mismatchNextRead: false,
+    mismatchReadCount: 0,
     getItem(key) {
       if (this.mismatchNextRead && values.has(key)) {
-        this.mismatchNextRead = false;
-        return '{"deliberately":"mismatched"}';
+        this.mismatchReadCount += 1;
+        if (this.mismatchReadCount === 2) {
+          this.mismatchNextRead = false;
+          this.mismatchReadCount = 0;
+          return '{"deliberately":"mismatched"}';
+        }
       }
       return values.has(key) ? values.get(key) : null;
     },
