@@ -54,17 +54,28 @@ function createHarness(initialState, options = {}) {
   const documentHandlers = Object.create(null);
   const inputHandlers = Object.create(null);
   const status = { textContent: '' };
+  const downloads = [];
   const importInput = {
     value: '',
     addEventListener(type, callback) { inputHandlers[type] = callback; }
   };
   const document = {
     readyState: 'loading',
+    body: { appendChild() {} },
     addEventListener(type, callback) { documentHandlers[type] = callback; },
     getElementById(id) {
       if (id === 'ihyaStorageStatus') return status;
       if (id === 'ihyaImportProgressFile') return importInput;
       return null;
+    },
+    createElement(tag) {
+      if (tag !== 'a') throw new Error('Unexpected element: ' + tag);
+      return {
+        href: '',
+        download: '',
+        click() { downloads.push(this.download); },
+        remove() {}
+      };
     }
   };
 
@@ -95,10 +106,20 @@ function createHarness(initialState, options = {}) {
     }
   }
 
+  class FakeBlob {
+    constructor(parts, options) { this.parts = parts; this.options = options; }
+  }
+  const fakeURL = {
+    createObjectURL() { return 'blob:test-export'; },
+    revokeObjectURL() {}
+  };
+
   vm.runInNewContext(source, {
     window,
     document,
     FileReader: FakeFileReader,
+    Blob: FakeBlob,
+    URL: fakeURL,
     console
   });
 
@@ -122,6 +143,16 @@ function createHarness(initialState, options = {}) {
     });
   }
 
+  function exportProgress() {
+    documentHandlers.click({
+      target: {
+        closest(selector) {
+          return selector === '#ihyaExportProgress' ? {} : null;
+        }
+      }
+    });
+  }
+
   function importFile(file) {
     inputHandlers.change({ target: { files: [file], value: 'selected' } });
   }
@@ -131,6 +162,8 @@ function createHarness(initialState, options = {}) {
     status,
     click,
     importFile,
+    exportProgress,
+    downloads,
     get readerCount() { return readerCount; }
   };
 }
@@ -254,6 +287,48 @@ test('invalid calendar dates are rejected before replacing saved progress', () =
   app.importFile(payload(invalid));
   assert.equal(app.storage.peek(STORAGE_KEY), previousRaw);
   assert.match(app.status.textContent, /تاريخ غير صحيح/);
+});
+
+test('export is blocked when saved progress cannot be read', () => {
+  const corruptRaw = '{"broken":';
+  const app = createHarness(null, { initialRaw: corruptRaw });
+
+  app.exportProgress();
+
+  assert.deepEqual(app.downloads, []);
+  assert.equal(app.storage.peek(STORAGE_KEY), corruptRaw);
+  assert.match(app.status.textContent, /تعذر تصدير نسخة موثوقة/);
+  assert.match(app.status.textContent, /لا تمسح بيانات المتصفح/);
+});
+
+test('export creates a file when the in-memory progress came from a valid read', () => {
+  const app = createHarness(dayState({ wordCounts: { 'word-1': 4 } }));
+
+  app.exportProgress();
+
+  assert.equal(app.downloads.length, 1);
+  assert.match(app.downloads[0], /^wird-ihya-progress-\\d{4}-\\d{2}-\\d{2}\\.json$/);
+  assert.match(app.status.textContent, /جهّز التطبيق ملف تقدم أوراد الإحياء للتصدير/);
+});
+
+test('import preserves more than 730 daily records instead of silently truncating history', () => {
+  const days = Object.create(null);
+  const first = Date.UTC(2023, 0, 1);
+  for (let index = 0; index < 731; index += 1) {
+    const key = new Date(first + index * 86400000).toISOString().slice(0, 10);
+    days[key] = { completed: [], wordCounts: {}, fajrCounts: {} };
+  }
+  const app = createHarness(dayState());
+  const incoming = payload({ version: 1, days });
+
+  assert.ok(incoming.size < 512 * 1024);
+  app.importFile(incoming);
+
+  const saved = JSON.parse(app.storage.peek(STORAGE_KEY));
+  assert.equal(Object.keys(saved.days).length, 731);
+  assert.ok(Object.prototype.hasOwnProperty.call(saved.days, '2023-01-01'));
+  assert.ok(Object.prototype.hasOwnProperty.call(saved.days, '2025-01-01'));
+  assert.match(app.status.textContent, /تم استيراد.*التحقق من حفظه محليًا/);
 });
 
 test('oversized import files are rejected before FileReader parses them', () => {

@@ -7,7 +7,7 @@
   const STORAGE_KEY = 'wird.ihya-awrad.progress.v1';
   const VERSION = 1;
   const MAX_COUNT = 100000;
-  const MAX_DAYS = 730;
+  const MAX_DAY_RECORDS = 10000;
   const MAX_IMPORT_BYTES = 512 * 1024;
   let memoryState = { version: VERSION, days: Object.create(null) };
   let storageAvailable = true;
@@ -57,7 +57,7 @@
     }
 
     const keys = Object.keys(input.days);
-    if (keys.length > 10000) throw new Error('يحتوي الملف على عدد كبير غير مقبول من سجلات الأيام.');
+    if (keys.length > MAX_DAY_RECORDS) throw new Error('يحتوي الملف على أكثر من 10000 سجل يومي؛ لم تُحذف أي سجلات.');
     if (keys.some(function (key) { return !isValidDateKey(key); })) {
       throw new Error('يحتوي الملف على تاريخ غير صحيح.');
     }
@@ -66,7 +66,7 @@
     const validWords = allowedWordIds();
     const validFajr = allowedFajrIds();
     const days = Object.create(null);
-    const retainedKeys = keys.sort().slice(-MAX_DAYS);
+    const retainedKeys = keys.sort();
 
     retainedKeys.forEach(function (key) {
       const raw = input.days[key];
@@ -339,9 +339,13 @@
     renderWirds();
     renderRepeatedWords();
     renderNightRanks();
-    setStatus(storageAvailable
-      ? 'يُحفظ تقدم هذا القسم محليًا على هذا الجهاز.'
-      : 'الحفظ المحلي غير متاح حاليًا؛ صدّر تقدمك قبل إغلاق الصفحة.');
+    if (persistenceBlocked) {
+      setStatus('تعذرت قراءة تقدم الإحياء أو استعادته؛ أُوقف الحفظ والاستيراد والتصدير حفاظًا على بياناتك. لا تمسح بيانات المتصفح.');
+    } else if (storageAvailable) {
+      setStatus('يُحفظ تقدم هذا القسم محليًا على هذا الجهاز.');
+    } else {
+      setStatus('تعذر تثبيت آخر تعديل؛ بقيت آخر حالة موثوقة في الذاكرة ولم يُؤكد حفظ التغيير.');
+    }
   }
 
   function changeCount(group, id, delta) {
@@ -411,6 +415,10 @@
     return false;
   }
   function exportProgress() {
+    if (persistenceBlocked) {
+      setStatus('تعذر تصدير نسخة موثوقة: تعذرت قراءة التقدم المحفوظ أو استعادته؛ لم يُنشأ ملف قد يبدو نسخة احتياطية وهو فارغ أو ناقص. لا تمسح بيانات المتصفح.');
+      return false;
+    }
     const payload = {
       app: 'wird-ihya-awrad',
       version: VERSION,
@@ -427,6 +435,7 @@
     anchor.remove();
     URL.revokeObjectURL(url);
     setStatus('جهّز التطبيق ملف تقدم أوراد الإحياء للتصدير.');
+    return true;
   }
 
   function importProgress(file) {
