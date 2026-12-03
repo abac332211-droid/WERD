@@ -6,7 +6,7 @@
 
 ## الحالة الفعلية
 
-- `main` هو خط الأساس 1.3.0؛ وفرع التطوير `dev/integrated-awrad-session-timer` يجمع ميزتَي الأوراد الشخصية ومؤقت الجلسة ضمن مرشح 1.4.0.
+- `main` هو خط الأساس 1.3.0؛ وفرع التطوير `dev/integrated-awrad-session-timer` يجمع ميزتَي الأوراد الشخصية ومؤقت الجلسة ضمن مرشح 1.4.1.
 - طلب الدمج [#4](https://github.com/abac332211-droid/WERD/pull/4) ما زال مفتوحًا وقابلًا للدمج.
 - اجتاز commit التحقق `9364ab139010e91f7ebb3a6bde922f699e04411a` عدد 57/57 اختبارًا، واجتاز بناء Android Gradle ورفع APK تجريبيًا.
 - Artifact ID: `15689681920`; SHA-256 لأرشيف ZIP: `47b0f32fb02750a764f87916dab063f66a9bf9026bb6e9e578ce04b2be7a433b`.

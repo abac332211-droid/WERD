@@ -1,6 +1,6 @@
 {
   "name": "wird-adhkar-quran",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
   "description": "Arabic local-first PWA for adhkar, Quran, personal awrad and daily self-accountability",
   "scripts": {

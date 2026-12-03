@@ -1,6 +1,6 @@
 # WERD — Implementation Status
 
-**Status:** INTEGRATED_1.4.0_CANDIDATE  
+**Status:** INTEGRATED_1.4.1_CANDIDATE  
 **Main baseline:** WERD 1.3.0  
 **Base main commit:** `a4e3f4e748f5b0bd539b16b72c87dabb18c56cf7`  
 **Integration branch:** `dev/integrated-awrad-session-timer`  
@@ -13,7 +13,7 @@
 - Local session stopwatch/countdown with pause, resume, finish, reset and state recovery.
 - Schema/backup format v4 with v1/v2/v3 import compatibility.
 - Session core included in HTML load order, syntax checks, regression tests, Service Worker cache, Android build assets and PWA packaging.
-- Package lock aligned with package version 1.4.0.
+- Package lock aligned with package version 1.4.1.
 - Backup export status corrected to format v4.
 - Source SHA-256 manifest refreshed for files changed by the integration, including `session-core.js`.
 

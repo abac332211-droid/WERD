@@ -336,7 +336,7 @@ test('startup recovers an interrupted import before loading state', () => {
 
 test('service worker deletes only caches belonging to Wird and skips missing precache assets', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.match(sw, /const CACHE_NAME = 'wird-shell-v1\.4\.0'/);
+  assert.match(sw, /const CACHE_NAME = 'wird-shell-v1\.4\.1'/);
   assert.match(sw, /key\.startsWith\(CACHE_PREFIX\)/);
   assert.doesNotMatch(sw, /keys\.filter\(k\s*=>\s*k\s*!==\s*CACHE_NAME\)/);
   assert.match(sw, /cache\.add\(asset\)\.catch/);
@@ -353,7 +353,7 @@ test('PWA manifest references all app shell files and browser loads the core bef
   assert.ok(html.indexOf('native-bridge.bundle.js') < html.indexOf('native-reminders.js'));
   assert.ok(html.indexOf('native-reminders.js') < html.indexOf('app.js'));
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '1.4.0');
+  assert.equal(pkg.version, '1.4.1');
   assert.ok(sw.includes(`wird-shell-v${pkg.version}`));
   assert.equal(manifest.lang, 'ar');
   assert.equal(manifest.dir, 'rtl');
@@ -756,13 +756,13 @@ test('session timer script is loaded before app and included in offline shell', 
   assert.match(sw, /\.\/session-core\.js/);
 });
 
-test('integrated 1.4.0 release metadata and runtime assets stay aligned', () => {
+test('integrated 1.4.1 release metadata and runtime assets stay aligned', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const lock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'));
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.equal(pkg.version, '1.4.0');
+  assert.equal(pkg.version, '1.4.1');
   assert.equal(lock.version, pkg.version);
   assert.equal(lock.packages[''].version, pkg.version);
   assert.ok(html.indexOf('awrad-core.js') < html.indexOf('app.js'));
