@@ -781,3 +781,29 @@ test('integrated 1.4.0 release metadata and runtime assets stay aligned', () => 
     assert.match(workflow, /session-core\.js/);
   }
 });
+
+test('a newly added personal wird is focused and scrolled into view after saving', () => {
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.match(app, /card\.dataset\.wirdId = wird\.id/);
+  assert.match(app, /card\.tabIndex = -1/);
+  assert.match(app, /function revealAddedWird\(id\)/);
+  assert.match(app, /card\.scrollIntoView\(\{ behavior: reduceMotion \? 'auto' : 'smooth', block: 'center' \}\)/);
+  assert.match(app, /revealAddedWird\(wird\.id\)/);
+  assert.match(app, /state\.personal\.length >= 200/);
+});
+
+test('manual misbahah batch button has a broad mobile touch target', () => {
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+  const batch = css.match(/\.batch-btn\s*\{([^}]*)\}/)?.[1] || '';
+  const step = css.match(/\.step-btn\s*\{([^}]*)\}/)?.[1] || '';
+  assert.match(batch, /width:\s*100%/);
+  assert.match(batch, /min-height:\s*78px/);
+  assert.match(batch, /font-size:\s*19px/);
+  assert.match(step, /min-height:\s*60px/);
+  assert.match(css, /\.misbahah-actions\s*\{[^}]*grid-template-columns:\s*repeat\(2,minmax\(0,1fr\)\)/);
+});
+
+test('manual count edit accepts ordinary numeric digits', () => {
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.ok(app.includes(String.raw`if (!/^\d+$/.test(clean)) {`));
+});

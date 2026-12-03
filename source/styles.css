@@ -134,12 +134,14 @@ body.dark .counter-value.done{color:#8ad3a6}
 .wird-meter-labels strong{font-size:16px;color:var(--green);font-variant-numeric:tabular-nums}
 .wird-meter-track{height:7px;border-radius:20px;background:var(--surface-2);overflow:hidden}
 .wird-meter-track span{display:block;height:100%;background:var(--green-2);border-radius:20px;transition:width .2s}
-.misbahah-actions{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:12px}
-.batch-btn{border:0;border-radius:12px;padding:10px 15px;background:var(--green-2);color:#fff;font-weight:700;font-size:13px;min-height:42px;touch-action:manipulation;user-select:none}
-.batch-btn:active,.step-btn:active{transform:scale(.98)}
+.misbahah-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:10px;margin-top:14px}
+.batch-btn{grid-column:1/-1;width:100%;border:0;border-radius:17px;padding:14px 18px;background:var(--green-2);color:#fff;font-weight:800;font-size:19px;min-height:78px;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
+.batch-btn:active,.step-btn:active{transform:scale(.985)}
 .batch-btn:disabled{opacity:.5;cursor:not-allowed}
-.step-btn{border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--surface-2);color:var(--ink);font-size:12px;font-weight:700;min-height:40px;touch-action:manipulation}
+.step-btn{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--surface-2);color:var(--ink);font-size:14px;font-weight:700;min-height:60px;min-width:0;touch-action:manipulation;user-select:none;-webkit-tap-highlight-color:transparent}
 .step-btn:disabled{opacity:.5;cursor:not-allowed}
+.misbahah-actions .reset-btn{min-height:56px;grid-column:1/-1;touch-action:manipulation}
+.misbahah-actions .batch-btn:focus-visible,.misbahah-actions .step-btn:focus-visible,.misbahah-actions .reset-btn:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 .awrad-manage-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .wird-history-strip{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);font-size:10px;color:var(--muted)}
 .history-dots{display:flex;gap:5px;direction:ltr}

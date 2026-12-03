@@ -300,6 +300,8 @@ function renderPersonal() {
     const progress = WirdAwrad.getProgress(wird, maps.counts, maps.done);
     const card = document.createElement('article');
     card.className = `personal-card awrad-card${progress.done ? ' is-done' : ''}`;
+    card.dataset.wirdId = wird.id;
+    card.tabIndex = -1;
 
     const header = document.createElement('div');
     header.className = 'personal-header';
@@ -493,7 +495,7 @@ function handleAwradAction(action, id, deltaValue) {
     );
     if (raw === null) return;
     const clean = raw.trim();
-    if (!/^\\d+$/.test(clean)) {
+    if (!/^\d+$/.test(clean)) {
       showToast('أدخل عددًا صحيحًا دون كسور أو رموز.');
       return;
     }
@@ -1027,14 +1029,26 @@ document.addEventListener('click',event=>{
 document.getElementById('themeToggle').addEventListener('click',()=>{state.theme=state.theme==='dark'?'light':'dark';saveState();document.body.classList.toggle('dark',state.theme==='dark');});
 document.getElementById('favoritesFilter').addEventListener('click',()=>{favoritesOnly=!favoritesOnly;renderDhikr();});
 document.getElementById('dhikrSearch').addEventListener('input',renderDhikr);
+function revealAddedWird(id) {
+  const card = Array.from(document.querySelectorAll('.awrad-card'))
+    .find(item => item.dataset.wirdId === id);
+  if (!card) return;
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+  card.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+  try { card.focus({ preventScroll: true }); }
+  catch (_) { card.focus(); }
+}
+
 document.getElementById('addWirdForm').addEventListener('submit',event=>{
   event.preventDefault();
-  const form=new FormData(event.currentTarget);
+  const formElement = event.currentTarget;
+  const form=new FormData(formElement);
   const title=String(form.get('title')||'').trim();
   const text=String(form.get('text')||'').trim();
   const mode=String(form.get('mode')||'count');
   const kind=String(form.get('kind')||'personal');
   if(!title||title.length>60||text.length>600){showToast('تحقق من اسم الورد والوصف.');return;}
+  if(state.personal.length >= 200){showToast('وصلت إلى الحد الأقصى وهو 200 ورد. احذف وردًا قديمًا قبل إضافة آخر.');return;}
   if(!['count','check'].includes(mode)||!['personal','quran','dua','dhikr'].includes(kind)){showToast('طريقة المتابعة أو التصنيف غير صالح.');return;}
   const target=mode==='check'?1:Number(form.get('target'));
   const step=mode==='check'?1:Number(form.get('step'));
@@ -1048,10 +1062,10 @@ document.getElementById('addWirdForm').addEventListener('submit',event=>{
   if(!WirdAwrad.normalizeWird(wird)){showToast('تعذر اعتماد بيانات الورد؛ راجع الاسم والعدد.');return;}
   const saved=commitAwradChange(next=>{next.personal.unshift(wird);},'أُضيف الورد إلى قائمتك.');
   if(saved){
-    event.currentTarget.reset();
-    event.currentTarget.elements.mode.value='count';
-    event.currentTarget.elements.target.value=1000;
-    event.currentTarget.elements.step.value=100;
+    formElement.reset();
+    formElement.elements.mode.value='count';
+    formElement.elements.target.value=1000;
+    formElement.elements.step.value=100;
     document.getElementById('wirdTargetInput').disabled=false;
     document.getElementById('wirdStepInput').disabled=false;
     document.getElementById('wirdCountFields').hidden=false;
@@ -1059,6 +1073,7 @@ document.getElementById('addWirdForm').addEventListener('submit',event=>{
     document.getElementById('addWirdDrawer').open=false;
     document.querySelectorAll('[data-step]').forEach(button=>button.classList.toggle('active',button.dataset.step==='100'));
     awradShowArchived=false;awradFilter='all';renderPersonal();
+    revealAddedWird(wird.id);
   }
 });
 document.getElementById('wirdModeSelect').addEventListener('change',event=>{
