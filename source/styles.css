@@ -170,3 +170,54 @@ body.dark .awrad-card.is-done{background:linear-gradient(to bottom,#1e4832,var(-
 body.dark .wird-session-mode-btn[aria-pressed=true]{background:#244b3c;color:#e0eee5}
 body.dark .wird-session-display{background:#1e4832;border-color:#356849;color:#c5e7cf}
 @media(max-width:420px){.wird-session-controls{grid-template-columns:1fr 1fr}.wird-session-display{padding:16px 8px}}
+
+/* Independent, source-cited Ihya awrad view */
+.ihya-intro{margin-bottom:16px}
+.ihya-intro .wird-period-totals span{display:inline-flex;align-items:center;gap:7px}
+.ihya-intro .wird-period-totals strong{font-size:12px;color:#fff}
+.ihya-wird-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ihya-wird-card{min-width:0;border:1px solid var(--line);border-radius:17px;padding:15px;background:var(--surface);color:var(--ink);display:flex;flex-direction:column;gap:8px}
+.ihya-wird-card.is-done{border-color:#82a88d;background:var(--soft-green)}
+.ihya-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ihya-order{display:grid;place-items:center;width:29px;height:29px;border-radius:50%;background:var(--soft-green);color:var(--green);font-size:11px;font-weight:800}
+.ihya-group-label{font-size:10px;color:var(--muted)}
+.ihya-wird-card h3{font-size:15px;line-height:1.7;margin:0;color:var(--ink)}
+.ihya-summary{font-size:12px;line-height:1.85;color:var(--muted);margin:0}
+.ihya-events{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:10px;color:var(--green);background:var(--surface-2);border-radius:10px;padding:8px 10px}
+.ihya-events b{color:var(--muted);font-weight:400}
+.ihya-practices{margin:0;padding:0 18px 0 0;color:var(--ink);font-size:11px;line-height:1.9}
+.ihya-practices li+li{margin-top:3px}
+.ihya-card-footer{display:flex;flex-direction:column;align-items:flex-start;gap:9px;margin-top:auto;padding-top:7px}
+.ihya-card-footer small,.ihya-word-card small,.ihya-fajr-item small,.ihya-rank-card small{font-size:9px;line-height:1.7;color:var(--muted)}
+.ihya-complete-btn{border:1px solid var(--line);background:var(--surface-2);color:var(--green);border-radius:11px;padding:8px 12px;font-size:11px;font-weight:700}
+.ihya-complete-btn.is-done{background:var(--green);color:white;border-color:var(--green)}
+.ihya-note-inline{font-size:11px;color:var(--muted);line-height:1.8;margin:10px 0 0}
+.ihya-guidance{font-size:12px;line-height:2;color:var(--muted);border-right:3px solid var(--gold);padding:9px 12px;background:var(--surface-2);border-radius:0 10px 10px 0;margin:0 0 13px}
+.ihya-words-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ihya-word-card{min-width:0;border:1px solid var(--line);border-radius:14px;padding:13px;background:var(--surface)}
+.ihya-word-index{display:block;font-size:10px;color:var(--muted);margin-bottom:7px}
+.ihya-word-card p{font-family:"Noto Naskh Arabic","Traditional Arabic",serif;font-size:18px;line-height:2.1;color:var(--green);margin:0 0 7px}
+.ihya-counter{display:flex;align-items:center;gap:7px;margin-top:10px}
+.ihya-counter button{min-width:34px;height:33px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);color:var(--green);font-size:17px}
+.ihya-counter output{min-width:35px;text-align:center;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink)}
+.ihya-counter .ihya-counter-reset{font-size:10px;padding:0 9px;min-width:auto;margin-inline-start:auto}
+.ihya-fajr-list{display:grid;gap:10px}
+.ihya-fajr-item{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line);border-radius:14px;padding:13px;background:var(--surface)}
+.ihya-fajr-item>div{min-width:0}
+.ihya-fajr-item strong{font-family:"Noto Naskh Arabic","Traditional Arabic",serif;font-size:17px;line-height:1.9;color:var(--green)}
+.ihya-fajr-item p{font-size:11px;color:var(--muted);line-height:1.8;margin:4px 0}
+.ihya-ranks-list{display:grid;gap:9px}
+.ihya-rank-card{display:flex;align-items:flex-start;gap:12px;padding:12px;border:1px solid var(--line);border-radius:13px;background:var(--surface)}
+.ihya-rank-card>span{display:grid;place-items:center;flex:0 0 30px;height:30px;border-radius:50%;background:var(--surface-2);color:var(--green);font-weight:800}
+.ihya-rank-card h3{font-size:13px;line-height:1.7;margin:0;color:var(--ink)}
+.ihya-rank-card p{font-size:11px;line-height:1.8;color:var(--muted);margin:3px 0 5px}
+.ihya-method-panel ul{padding-right:18px;font-size:11px;line-height:2;color:var(--muted)}
+.ihya-data-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:15px}
+.ihya-data-tools .btn{font-size:11px}
+body.dark .ihya-guidance{background:var(--surface-2)}
+@media(max-width:620px){
+  .ihya-wird-list,.ihya-words-list{grid-template-columns:1fr}
+  .ihya-fajr-item{align-items:flex-start;flex-direction:column}
+  .ihya-intro .wird-period-totals{gap:5px}
+  .ihya-intro .wird-period-totals span{padding:5px 8px}
+}
