@@ -367,7 +367,7 @@ test('PWA manifest references all app shell files and browser loads the core bef
     assert.ok(sw.includes(asset), `asset is precached: ${asset}`);
   }
   assert.match(html, /Content-Security-Policy/);
-  assert.match(html, /الإصدار 1\.4\.0/);
+  assert.match(html, /الإصدار 1\.4\.1/);
 });
 
 test('self-review interface wires every persisted field and six maqamat to real controls', () => {
