@@ -116,8 +116,8 @@
     if (platform === 'android' && typeof plugin.createChannel === 'function') {
       await plugin.createChannel({
         id: CHANNEL_ID,
-        name: 'تذكيرات وِرد',
-        description: 'تذكيرات أذكار الصباح والمساء',
+        name: 'تذكيرات أوراد الإحياء',
+        description: 'تنبيه إلى أوراد النهار والليل في إحياء علوم الدين',
         importance: 4,
         visibility: 0,
         vibration: true,
