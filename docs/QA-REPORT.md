@@ -1,47 +1,64 @@
-# QA Report — WERD 1.5.0 integration candidate
+# تقرير التحقق — وِرد 1.5.0 (مرشح تكامل)
 
-**Branch:** `integration/ihya-1.5.0`  
-**Head verified and built:** `9f43bfe53a75b3cfe45ee0383cc339229f9be606`  
-**PR #5:** draft, open, not merged.
+**الفرع:** `integration/ihya-1.5.0`  
+**رأس المصدر الذي اجتاز CI وبناء Android:** `876cfde52935bbe494f6faf0b524c5a96b38ea95`  
+**الأساس التقني:** 1.4.1، commit `ef87c426e84f2ef177abf026863473188cd2ee8f`  
+**PR #5:** مسودة مفتوحة، غير مدمجة.  
+**تاريخ التحقق:** 3 ديسمبر 2026.
 
-## CI evidence
+## نتائج GitHub Actions
 
-| Check | Run | Result |
+| الفحص | التشغيل | النتيجة |
 |---|---:|---|
-| Source verification | 47054694078 | Success |
-| Regression tests | 47054694078 | 66 passed, 0 failed |
-| Syntax checks and browser bridge build | 47054694078 | Success |
-| Android Debug build | 47054694061 | Success |
-| Android-side verification | 47054694061 | 66 passed, 0 failed |
-| Capacitor sync and Gradle assembleDebug | 47054694061 | Success |
+| Verify WERD source | [47061056787](https://github.com/abac332211-droid/WERD/actions/runs/47061056787) | ناجح |
+| اختبارات Node.js | ضمن التشغيل أعلاه | **69 ناجحًا، 0 إخفاقات** |
+| فحص SHA-256 | ضمن التشغيل أعلاه | **38/38 بصمة متحققة** مقابل رأس PR الدقيق |
+| فحص الصياغة وبناء جسر الويب | ضمن التشغيل أعلاه | ناجح |
+| Build WERD Android APK | [47061056819](https://github.com/abac332211-droid/WERD/actions/runs/47061056819) | ناجح |
+| Capacitor sync وGradle assembleDebug | ضمن تشغيل Android | ناجح |
+| رفع Artifact | ضمن تشغيل Android | ناجح |
 
-## Android artifact inspection
+## فحص APK الناتج
 
-- Artifact: `werd-android-debug-apk`, ID `15694955951`.
-- Artifact ZIP SHA-256: `65667d18666da228c50cc3ab227753e3b6e8feaa88eac7a1616616d2f2794ab8`.
-- Extracted APK size: 3,915,484 bytes.
-- Extracted APK SHA-256: `3fe09682f46cdc4e81cebafd590d799c02bf81af4285505586f1504954cf9415`.
-- ZIP integrity check passed.
-- APK contains Ihya core/UI, index.html, app.js, styles.css, awrad-core.js, session-core.js and sw.js.
-- APK does not contain `assets/public/muhasabah-core.js`.
-- [Download artifact](https://github.com/abac332211-droid/WERD/actions/runs/47054694061/artifacts/15694955951)
+- اسم الأثر: `werd-android-debug-apk`.
+- Artifact ID: `15696118746`.
+- حجم أرشيف Artifact: 3,530,331 بايت.
+- SHA-256 لأرشيف Artifact ZIP: `5419367944d1e3a3a671892983bf673c0fb70b1e803603abc55a68a0668c1873`.
+- حجم APK المستخرج: **3,915,674 بايت**.
+- SHA-256 لملف APK: `70efd76b3d2f43842a888562c20bf8215afce55d7992ee2763e1ae3db45cce01`.
+- اجتاز أرشيف الأثر وAPK اختبار سلامة ZIP.
+- يحتوي APK على `assets/public/ihya-awrad-core.js` و`assets/public/ihya-awrad-ui.js` و`assets/public/index.html` و`assets/public/app.js`.
+- لم يوجد `assets/public/muhasabah-core.js` في APK.
+- تبويبات الواجهة الموجودة: اليوم، القرآن، أورادي، الإحياء، الإعدادات.
+- [تنزيل Artifact من GitHub Actions](https://github.com/abac332211-droid/WERD/actions/runs/47061056819/artifacts/15696118746).
 
-## Current scope
+هذا APK تجريبي Debug وليس حزمة إنتاج موقعة. فحص الأرشيف ومحتوياته لا يثبت تشغيل التطبيق على جهاز فعلي.
 
-- Ihya is the only religious-content source displayed in the app.
-- The prior external adhkar library and self-accountability screen/module are removed from active UI/runtime/builds.
-- Muhasabah is a visual example only; no feature, content or code has been transferred.
-- Personal awrad, manual misbahah and session timer from 1.4.1 remain as neutral user tools.
-- Legacy state fields are retained only for non-destructive backup migration.
-- Ihya progress uses separate localStorage key `wird.ihya-awrad.progress.v1`. Separate storage is not encryption.
-- Failed writes require a verified rollback; unreadable or un-restorable progress blocks further writes/imports.
+## نطاق الإصدار
 
-## Pending gates
+- «إحياء علوم الدين» هو المصدر التعبدي الوحيد المعروض، ضمن المقتطف المتاح.
+- أزيلت مكتبة الأذكار القديمة ذات البطاقات الـ32 من الواجهة والكتالوج التشغيلي.
+- أزيلت شاشة المحاسبة وموديولها من التشغيل والبناء؛ حقول البيانات القديمة باقية للتوافق والترحيل غير المتلف فقط.
+- مشروع Muhasabah مثال بصري فقط؛ لم تُنقل منه شفرة أو ميزة أو محتوى.
+- بقيت الأدوات المحايدة من 1.4.1: أوراد المستخدم الشخصية، المسبحة اليدوية، مؤقت الجلسة ومتابعة صفحات القرآن.
+- تقدم الإحياء يُحفظ بمفتاح منفصل `wird.ihya-awrad.progress.v1`، وهذا فصل محلي وليس تشفيرًا.
 
-- Physical Android installation and real-device user-flow testing.
-- Browser visual/accessibility smoke tests and offline cache-upgrade testing.
-- Notification delivery after process death/reboot.
-- Independent scholarly review of transcription and context.
-- Complete source pages for references to Kitab al-Da'awat and Kitab al-Taharah before adding missing texts.
+## حماية تقدم المستخدم
 
-A successful CI run is not a device test. A Debug APK is not a production-signed release. PR #5 remains draft and `main` is unchanged.
+- الحالة المرشحة لا تُعتمد قبل التحقق من الكتابة والقراءة الراجعة.
+- عند فشل الكتابة يحاول التطبيق استعادة الحالة السابقة والتحقق منها.
+- إذا تعذرت قراءة الحالة أو استعادتها، تُمنع عمليات التعديل والاستيراد والتصدير لحماية البيانات، ولا يُنشأ ملف فارغ يوهم بأنه نسخة سليمة.
+- يُقبل حتى 10,000 سجل يومي؛ وما يزيد على ذلك يُرفض بدل إسقاط السجلات الأقدم بصمت.
+- حد ملف الاستيراد 512 KiB، مع رفض التواريخ غير الصحيحة.
+- تحقق البصمات يغطي 38 ملف مصدر، ويُشغّل ضمن `npm run verify`.
+
+## ما لم يُختبر بعد
+
+- لم يُثبت APK على هاتف Android فعلي، ولم تُجر تجربة تفاعلية للجهاز أو RTL أو التنقل أو الحفظ والاستيراد والتصدير بعد إعادة التشغيل.
+- لم يكتمل اختبار PWA في متصفح فعلي، بما فيه تشغيل دون اتصال وترقية Cache.
+- لم يُتحقق ميدانيًا من تسليم الإشعارات بعد إغلاق التطبيق أو إعادة تشغيل الجهاز.
+- لم تكتمل مراجعة علمية مستقلة شاملة للنصوص والأعداد والسياقات.
+- بيانات الطبعة والناشر والمحقق غير مثبتة في المقتطف المرفوع.
+- لا تُستكمل إحالات «كتاب الدعوات» أو «كتاب الطهارة» حتى تتوفر صفحاتها من «الإحياء» نفسه.
+
+**النتيجة:** اجتاز مرشح المصدر 69/69 اختبارًا، وتحقق 38/38 من بصمات المصدر، ونجح بناء Android Debug وفُحص محتوى APK. يبقى PR #5 مسودة؛ لم يُدمج أي شيء في `main`.
