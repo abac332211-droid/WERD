@@ -30,7 +30,7 @@ jobs:
       - name: Prepare PWA package
         run: |
           mkdir -p release-web
-          cp index.html styles.css state-core.js muhasabah-core.js awrad-core.js session-core.js reminder-core.js native-reminders.js native-bridge.bundle.js app.js sw.js manifest.webmanifest icon.svg icon-192.png icon-512.png README.md release-web/
+          cp index.html styles.css state-core.js ihya-awrad-core.js ihya-awrad-ui.js muhasabah-core.js awrad-core.js session-core.js reminder-core.js native-reminders.js native-bridge.bundle.js app.js sw.js manifest.webmanifest icon.svg icon-192.png icon-512.png README.md release-web/
           cd release-web
           zip -9 -r ../wird-pwa-${GITHUB_SHA::7}.zip .
       - name: Upload PWA artifact
