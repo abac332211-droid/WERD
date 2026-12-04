@@ -1176,6 +1176,15 @@ test('production catalog validator rejects duplicate IDs, missing entries and in
     }
   };
   assert.equal(IhyaAwradCore.validateCatalog(badReference).valid, false);
+
+  const badGuidanceReference = {
+    ...actual,
+    repetitionGuidance: {
+      ...actual.repetitionGuidance,
+      citation: { printedPages: [454], pdfPages: [0] }
+    }
+  };
+  assert.equal(IhyaAwradCore.validateCatalog(badGuidanceReference).valid, false);
 });
 
 

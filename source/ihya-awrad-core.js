@@ -330,13 +330,22 @@
       data.fajrRoutine.every(item => Number.isInteger(item.count) && item.count > 0 &&
         typeof item.context === 'string' && item.context.includes('قبل إقامة الفريضة'));
     const guidance = data.repetitionGuidance;
+    const guidanceCitation = guidance && guidance.citation;
+    const guidanceCitationValid = !!guidanceCitation &&
+      Array.isArray(guidanceCitation.printedPages) &&
+      Array.isArray(guidanceCitation.pdfPages) &&
+      guidanceCitation.printedPages.length > 0 &&
+      guidanceCitation.pdfPages.length > 0 &&
+      guidanceCitation.printedPages.every(page => Number.isInteger(page) &&
+        page >= SOURCE.excerptPrintedPages[0] && page <= SOURCE.excerptPrintedPages[1]) &&
+      guidanceCitation.pdfPages.every(page => Number.isInteger(page) &&
+        page >= 1 && page <= SOURCE.pdfPageCount);
     const guidanceValid = !!guidance && guidance.kind === 'flexible-guidance-not-obligation' &&
       Array.isArray(guidance.minimum) && guidance.minimum.length === 2 &&
       guidance.minimum.every(value => Number.isInteger(value) && value > 0) &&
       guidance.middle === 10 && Array.isArray(guidance.upper) &&
-      guidance.upper.length === 2 && guidance.tenWordsEachTenTimesTotal === 100 &&
-      !!guidance.citation && Array.isArray(guidance.citation.printedPages) &&
-      Array.isArray(guidance.citation.pdfPages);
+      guidance.upper.length === 2 && guidance.upper.every(value => Number.isInteger(value) && value > 0) &&
+      guidance.tenWordsEachTenTimesTotal === 100 && guidanceCitationValid;
     const counts = Object.freeze({
       daytime: data.daytime.length,
       nighttimeRegular: data.nighttime.length,
