@@ -492,8 +492,16 @@ function restoreSessionTimer() {
   try {
     const raw = storageBackend.getItem(SESSION_TIMER_KEY);
     if (!raw) return SessionCore.createSession();
-    const checked = SessionCore.validateSession(JSON.parse(raw));
-    if (checked.valid) return checked.session;
+    const checked = SessionCore.restoreSession(JSON.parse(raw));
+    if (checked.valid) {
+      if (checked.recovered) {
+        sessionTimerNotice = 'استُعيد المؤقت متوقفًا مؤقتًا عند آخر زمن محفوظ؛ لم نحتسب وقت إغلاق التطبيق أو إعادة تشغيله.';
+        if (!persistSessionTimer(checked.session)) {
+          sessionTimerNotice += ' تعذّر تثبيت حالة الاستعادة على الجهاز.';
+        }
+      }
+      return checked.session;
+    }
     sessionTimerNotice = 'تعذّرت استعادة حالة المؤقت المحفوظة؛ يمكنك بدء جلسة جديدة.';
   } catch (_) { sessionTimerNotice = 'تعذّر الوصول إلى تخزين المؤقت على هذا الجهاز.'; }
   return SessionCore.createSession();
@@ -548,7 +556,8 @@ function commitSessionTimer(next, notice) {
   renderSessionTimer(); syncSessionTimerTicker(); return true;
 }
 function tickSessionTimer(announce) {
-  const view = SessionCore.snapshot(sessionTimerState, SessionCore.now());
+  const tick = SessionCore.now();
+  const view = SessionCore.snapshot(sessionTimerState, tick);
   if (view.state.status !== sessionTimerState.status) {
     const wasRunning = sessionTimerState.status === 'running';
     sessionTimerState = view.state;
@@ -556,8 +565,16 @@ function tickSessionTimer(announce) {
     sessionTimerNotice = saved ? 'انتهى الوقت المحدد للجلسة.' : 'انتهى الوقت، لكن تعذّر حفظ حالة انتهاء المؤقت على الجهاز.';
     if (announce && wasRunning && view.state.mode === 'countdown' && view.remainingMs === 0) showToast('انتهى الوقت المحدد للجلسة.');
     syncSessionTimerTicker();
+  } else if (sessionTimerState.status === 'running') {
+    const checkpoint = SessionCore.checkpoint(sessionTimerState, tick);
+    if (checkpoint) {
+      sessionTimerState = checkpoint;
+      if (!persistSessionTimer(checkpoint)) {
+        sessionTimerNotice = 'تعذّر حفظ آخر نقطة زمنية للمؤقت؛ قد لا يُستعاد الجزء الأخير من الجلسة بعد إغلاق التطبيق.';
+      }
+    }
   }
-  renderSessionTimer(view);
+  renderSessionTimer(SessionCore.snapshot(sessionTimerState, tick));
 }
 function startSessionTimer() {
   const next = SessionCore.start(sessionTimerState, SessionCore.now());

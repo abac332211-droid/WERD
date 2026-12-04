@@ -10,18 +10,21 @@
   const STATUSES = Object.freeze(['idle', 'running', 'paused', 'finished']);
   const MIN_TARGET_SECONDS = 60;
   const MAX_TARGET_SECONDS = 180 * 60;
+  // All live elapsed-time measurements use the monotonic performance clock.
+  // Wall-clock time is deliberately never consulted for session duration.
   function now(clock) {
     const source = clock || {};
     const perf = Object.prototype.hasOwnProperty.call(source, 'performance')
       ? source.performance
       : (typeof performance !== 'undefined' ? performance : null);
-    const wallNow = typeof source.wallNow === 'function' ? source.wallNow : Date.now;
-    if (perf && typeof perf.now === 'function') {
-      const tick = perf.now();
-      const origin = Number.isFinite(perf.timeOrigin) ? perf.timeOrigin : wallNow() - tick;
-      return origin + tick;
+    if (!perf || typeof perf.now !== 'function') {
+      throw new Error('A monotonic performance clock is required for session timing.');
     }
-    return wallNow();
+    const tick = perf.now();
+    if (!Number.isFinite(tick) || tick < 0) {
+      throw new Error('The monotonic performance clock returned an invalid value.');
+    }
+    return tick;
   }
   function monotonicNow() { return now(); }
   function createSession(options) {
@@ -44,8 +47,43 @@
   }
   function elapsedAt(session, now) {
     if (session.status !== 'running') return session.elapsedMs;
-    const current = Number.isFinite(now) ? now : Date.now();
+    const current = Number.isFinite(now) && now >= 0 ? now : monotonicNow();
     return session.elapsedMs + Math.max(0, current - session.startedAt);
+  }
+
+  // Persisted "running" sessions are process-local: performance.now() cannot
+  // be compared after a reload/restart. Recover only the last saved checkpoint
+  // as paused, without inventing any duration that elapsed while the app was closed.
+  function restoreSession(input) {
+    const checked = validateSession(input);
+    if (!checked.valid) return { valid: false, error: checked.error, session: null, recovered: false };
+    const session = checked.session;
+    if (session.status === 'running') {
+      return {
+        valid: true,
+        recovered: true,
+        session: { ...session, status: 'paused', startedAt: null }
+      };
+    }
+    return { valid: true, recovered: false, session, };
+  }
+
+  // Checkpoint a running session so a process kill loses at most the interval
+  // since the last successful persistence; keep the live monotonic anchor fresh.
+  function checkpoint(session, currentNow) {
+    const checked = validateSession(session);
+    if (!checked.valid || checked.session.status !== 'running') return null;
+    const tick = Number.isFinite(currentNow) && currentNow >= 0 ? currentNow : monotonicNow();
+    const elapsed = elapsedAt(checked.session, tick);
+    if (checked.session.mode === 'countdown' && elapsed >= checked.session.targetSeconds * 1000) {
+      return {
+        ...checked.session,
+        status: 'finished',
+        elapsedMs: checked.session.targetSeconds * 1000,
+        startedAt: null
+      };
+    }
+    return { ...checked.session, elapsedMs: elapsed, startedAt: tick };
   }
   function snapshot(session, now) {
     const checked = validateSession(session);
@@ -96,5 +134,5 @@
     const pad = value => String(value).padStart(2, '0');
     return hours > 0 ? pad(hours)+':'+pad(minutes)+':'+pad(seconds) : pad(Math.floor(total/60))+':'+pad(seconds);
   }
-  return Object.freeze({ VERSION, MODES, STATUSES, MIN_TARGET_SECONDS, MAX_TARGET_SECONDS, now, createSession, validateSession, elapsedAt, snapshot, start, pause, finish, reset, setMode, setTargetMinutes, formatTime });
+  return Object.freeze({ VERSION, MODES, STATUSES, MIN_TARGET_SECONDS, MAX_TARGET_SECONDS, now, createSession, validateSession, restoreSession, checkpoint, elapsedAt, snapshot, start, pause, finish, reset, setMode, setTargetMinutes, formatTime });
 });

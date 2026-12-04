@@ -778,11 +778,89 @@ test('persisted timer states are validated and durations are formatted', () => {
   assert.equal(SessionCore.formatTime(61000), '01:01');
   assert.equal(SessionCore.formatTime(3661000), '01:01:01');
 });
-test('session timer script is loaded before app and included in offline shell', () => {
+
+test('session elapsed time uses monotonic performance clock and ignores wall-clock jumps', () => {
+  let monotonic = 100;
+  let wall = 1_800_000_000_000;
+  const clock = {
+    performance: { now: () => monotonic },
+    wallNow: () => wall
+  };
+  let session = SessionCore.start(SessionCore.createSession(), SessionCore.now(clock));
+  monotonic = 1100;
+  wall += 86_400_000;
+  assert.equal(SessionCore.elapsedAt(session, SessionCore.now(clock)), 1000);
+  wall -= 7 * 86_400_000;
+  monotonic = 2100;
+  assert.equal(SessionCore.elapsedAt(session, SessionCore.now(clock)), 2000);
+});
+
+test('monotonic clock regressions never make elapsed time negative', () => {
+  const running = SessionCore.start(SessionCore.createSession(), 5000);
+  assert.equal(SessionCore.elapsedAt(running, 3000), 0);
+  assert.equal(SessionCore.elapsedAt(running, 6000), 1000);
+});
+
+test('pause and resume preserve monotonic elapsed checkpoints', () => {
+  let session = SessionCore.start(SessionCore.createSession(), 100);
+  session = SessionCore.checkpoint(session, 2100);
+  assert.equal(session.elapsedMs, 2000);
+  assert.equal(session.startedAt, 2100);
+  session = SessionCore.pause(session, 3100);
+  assert.equal(session.elapsedMs, 3000);
+  session = SessionCore.start(session, 9000);
+  assert.equal(SessionCore.snapshot(session, 10000).elapsedMs, 4000);
+});
+
+test('countdown does not end early when the system wall clock changes', () => {
+  let monotonic = 1000;
+  let wall = 1_800_000_000_000;
+  const clock = { performance: { now: () => monotonic }, wallNow: () => wall };
+  let session = SessionCore.setMode(SessionCore.createSession(), 'countdown');
+  session = SessionCore.setTargetMinutes(session, 1);
+  session = SessionCore.start(session, SessionCore.now(clock));
+  wall += 365 * 24 * 60 * 60 * 1000;
+  monotonic += 59_000;
+  assert.equal(SessionCore.snapshot(session, SessionCore.now(clock)).state.status, 'running');
+  wall -= 2 * 365 * 24 * 60 * 60 * 1000;
+  monotonic += 1000;
+  assert.equal(SessionCore.snapshot(session, SessionCore.now(clock)).state.status, 'finished');
+});
+
+test('restoring a running persisted timer pauses at the last measured checkpoint only', () => {
+  const persisted = {
+    ...SessionCore.createSession({ mode: 'countdown', targetSeconds: 600 }),
+    status: 'running',
+    elapsedMs: 37_500,
+    startedAt: 987_654.25
+  };
+  const restored = SessionCore.restoreSession(persisted);
+  assert.equal(restored.valid, true);
+  assert.equal(restored.recovered, true);
+  assert.deepEqual(restored.session, {
+    ...persisted,
+    status: 'paused',
+    startedAt: null
+  });
+  assert.equal(SessionCore.snapshot(restored.session, 9_999_999).elapsedMs, 37_500);
+});
+
+test('timer restore rejects malformed persisted values and never uses Date.now as a fallback', () => {
+  const bad = SessionCore.restoreSession({ version: 1 });
+  assert.equal(bad.valid, false);
+  const source = fs.readFileSync(path.join(root, 'session-core.js'), 'utf8');
+  assert.doesNotMatch(source, /Date\.now\(/);
+  assert.match(source, /performance clock is required/);
+});
+test('session timer script is loaded before app and restored sessions are paused after process restart', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.ok(html.indexOf('session-core.js') < html.indexOf('app.js'));
   assert.match(sw, /\.\/session-core\.js/);
+  assert.match(app, /SessionCore\.restoreSession\(JSON\.parse\(raw\)\)/);
+  assert.match(app, /استُعيد المؤقت متوقفًا مؤقتًا عند آخر زمن محفوظ/);
+  assert.match(app, /SessionCore\.checkpoint\(sessionTimerState, tick\)/);
 });
 
 test('integrated 1.5.0 release metadata and runtime assets stay aligned', () => {
