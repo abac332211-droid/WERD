@@ -224,17 +224,17 @@
     }
     memoryState = previous.previousState;
     storageAvailable = true;
+    let rollbackMessage = 'أُعيدت نسخة التقدم السابقة كاملة وتحققنا من قراءتها بعد الكتابة.';
     try {
       window.localStorage.removeItem(PRE_IMPORT_KEY);
       if (window.localStorage.getItem(PRE_IMPORT_KEY) !== null) {
-        setStatus('أُعيدت الحالة السابقة، لكن بقي ملف التراجع المستقل محفوظًا ولم يُحذف.');
-      } else {
-        setStatus('أُعيدت نسخة التقدم السابقة كاملة وتحققنا من قراءتها بعد الكتابة.');
+        rollbackMessage = 'أُعيدت الحالة السابقة، لكن بقي ملف التراجع المستقل محفوظًا ولم يُحذف.';
       }
     } catch (_) {
-      setStatus('أُعيدت الحالة السابقة كاملة؛ تعذر حذف ملف التراجع المستقل، فبقي محفوظًا دون تأثير.');
+      rollbackMessage = 'أُعيدت الحالة السابقة كاملة؛ تعذر حذف ملف التراجع المستقل، فبقي محفوظًا دون تأثير.';
     }
     render();
+    setStatus(rollbackMessage);
     return true;
   }
 

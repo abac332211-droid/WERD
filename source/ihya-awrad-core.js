@@ -350,7 +350,7 @@
     const valid = idsValid && refsValid && ordered(data.daytime, 'order') &&
       ordered(data.nighttime, 'order') && ordered(data.repeatedWords, 'order') &&
       data.daytime.length === 7 && data.nighttime.length === 4 &&
-      data.sleep.id === 'night-sleep' && data.nightRanks.length === 7 &&
+      data.sleep.id === 'sleep-wird' && data.nightRanks.length === 7 &&
       data.nightRanks.every((item, index) => item.rank === index + 1) &&
       data.repeatedWords.length === 10 && fajrContextValid && guidanceValid;
     return { valid, counts, refsValid, idsValid, fajrContextValid, guidanceValid };
