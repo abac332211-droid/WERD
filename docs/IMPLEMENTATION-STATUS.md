@@ -2,7 +2,6 @@
 
 **Integration branch:** `integration/ihya-1.5.0`  
 **Verified application head:** `96e0a7fb60122f757535f7e6c84cefe018292d8c`  
-**Branch head after documentation/checksum updates:** `1f23701f24a3b61466d201a12b147a1cc952f816`  
 **Main baseline:** `a4e3f4e748f5b0bd539b16b72c87dabb18c56cf7` (unchanged)  
 **Review PR:** https://github.com/abac332211-droid/WERD/pull/5 (open, draft, not merged)  
 **Status:** Source verification, PWA package and Android Debug build passed on the verified application head. Real-device and scholarly gates remain open.
