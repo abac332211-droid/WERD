@@ -50,7 +50,7 @@ jobs:
           const crypto = require('node:crypto');
           const { execFileSync } = require('node:child_process');
           const files = execFileSync('git', ['-C', process.env.GITHUB_WORKSPACE, 'ls-tree', '-r', '--name-only', process.env.PR_HEAD_SHA, '--', 'source'], { encoding: 'utf8' })
-            .trim().split(/\r?\n/).filter(Boolean).map(name => name.replace(/^source\//, ''))).filter(name => name !== 'SHA256SUMS.txt').sort();
+            .trim().split(/\r?\n/).filter(Boolean).map(name => name.replace(/^source\//, '')).filter(name => name !== 'SHA256SUMS.txt').sort();
           const manifest = files.map(name => crypto.createHash('sha256').update(execFileSync('git', ['-C', process.env.GITHUB_WORKSPACE, 'show', process.env.PR_HEAD_SHA + ':source/' + name])).digest('hex') + '  ./' + name).join('\n') + '\n';
           fs.writeFileSync('SHA256SUMS.txt', manifest, 'utf8');
           process.stdout.write(manifest);
