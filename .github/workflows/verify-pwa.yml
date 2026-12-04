@@ -1,0 +1,98 @@
+name: Verify WERD source and package PWA
+
+on:
+  push:
+    branches: [main, integration/ihya-1.5.0]
+    paths:
+      - 'source/**'
+      - '.github/workflows/verify-pwa.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'source/**'
+      - '.github/workflows/verify-pwa.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: werd-pwa-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  verify-and-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+
+      - name: Install dependencies
+        working-directory: source
+        run: npm ci --no-audit --no-fund
+
+      - name: Diagnose exact source SHA-256 manifest (temporary audit step)
+        if: github.event_name == 'pull_request'
+        working-directory: source
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$PR_HEAD_SHA"
+          node <<'NODE'
+          const fs = require('node:fs');
+          const crypto = require('node:crypto');
+          const { execFileSync } = require('node:child_process');
+          const files = execFileSync('git', ['-C', process.env.GITHUB_WORKSPACE, 'ls-tree', '-r', '--name-only', process.env.PR_HEAD_SHA, '--', 'source'], { encoding: 'utf8' })
+            .trim().split(/\\r?\\n/).filter(Boolean).map(name => name.replace(/^source\\//, '')).filter(name => name !== 'SHA256SUMS.txt').sort();
+          const manifest = files.map(name => crypto.createHash('sha256').update(execFileSync('git', ['-C', process.env.GITHUB_WORKSPACE, 'show', process.env.PR_HEAD_SHA + ':source/' + name])).digest('hex') + '  ./' + name).join('\\n') + '\\n';
+          fs.writeFileSync('SHA256SUMS.txt', manifest, 'utf8');
+          process.stdout.write(manifest);
+          NODE
+
+      - name: Verify source and regression suite
+        working-directory: source
+        run: npm run verify
+
+      - name: Build browser bridge
+        working-directory: source
+        run: npm run build:web
+
+      - name: Assemble and validate PWA ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          PACKAGE_DIR="$GITHUB_WORKSPACE/release/werd-pwa"
+          ZIP_PATH="$GITHUB_WORKSPACE/release/werd-pwa-${GITHUB_SHA::7}.zip"
+          rm -rf "$GITHUB_WORKSPACE/release"
+          mkdir -p "$PACKAGE_DIR"
+          cp source/index.html source/styles.css source/state-core.js source/ihya-awrad-core.js source/ihya-awrad-ui.js source/awrad-core.js source/session-core.js source/reminder-core.js source/native-reminders.js source/native-bridge.bundle.js source/app.js source/sw.js source/manifest.webmanifest source/icon.svg source/icon-192.png source/icon-512.png source/README.md "$PACKAGE_DIR/"
+          (
+            cd "$PACKAGE_DIR"
+            zip -9 -q -r "$ZIP_PATH" .
+          )
+          test -s "$ZIP_PATH"
+          unzip -t "$ZIP_PATH"
+          ARCHIVE_LIST="$(unzip -Z1 "$ZIP_PATH")"
+          for required in index.html app.js state-core.js ihya-awrad-core.js ihya-awrad-ui.js session-core.js sw.js manifest.webmanifest; do
+            printf '%s\\n' "$ARCHIVE_LIST" | grep -Fxq "$required" || {
+              echo "Required PWA runtime asset missing from ZIP: $required" >&2
+              exit 1
+            }
+          done
+          sha256sum "$ZIP_PATH"
+          echo "Validated PWA package: $ZIP_PATH"
+
+      - name: Upload PWA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: werd-pwa-${{ github.sha }}
+          path: release/werd-pwa-*.zip
+          if-no-files-found: error
+          retention-days: 30
