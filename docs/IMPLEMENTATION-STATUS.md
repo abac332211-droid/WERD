@@ -1,54 +1,49 @@
 # WERD — Implementation Status
 
 **Integration branch:** `integration/ihya-1.5.0`  
-**Review PR:** https://github.com/abac332211-droid/WERD/pull/5 (draft, open, not merged)  
-**Verified/build source head:** `876cfde52935bbe494f6faf0b524c5a96b38ea95`  
-**Integration base:** 1.4.1 commit `ef87c426e84f2ef177abf026863473188cd2ee8f`  
-**Status:** Source CI and Android Debug build passed; physical-device review pending.
+**Current head:** `96e0a7fb60122f757535f7e6c84cefe018292d8c`  
+**Main baseline:** `a4e3f4e748f5b0bd539b16b72c87dabb18c56cf7` (unchanged)  
+**Review PR:** https://github.com/abac332211-droid/WERD/pull/5 (open, draft, not merged)  
+**Status:** Source verification and PWA packaging passed on current head. Android Debug passed on the immediately preceding head; current-head Android run was still in progress at report time. Physical-device and scholarly gates remain open.
 
-## Scope of 1.5.0
+## Fixes from the comprehensive audit
 
-- «إحياء علوم الدين» is the only religious-content source displayed in the active app.
-- Ihya UI presents seven daytime awrad, four night awrad and a separate sleep wird.
-- Ten repeated phrases and flexible repetition guidance are included with page references.
-- The pre-Fajr routine is shown only in its specific context.
-- Seven night-revival ranks are descriptive, not scores or challenges.
-- Printed-page and PDF-page references are attached to content records.
-- The prior 32-card external adhkar library is removed from the active UI and runtime catalog.
-- The self-accountability screen and runtime module are removed; legacy data fields remain only for non-destructive migration compatibility.
-- Muhasabah is a visual example only; no feature, code or content is transferred.
-- 1.4.1 personal user-authored awrad, manual misbahah, neutral session timer and Quran page tracking remain.
+- **A-01 Quran plan:** unchanged page/day values are a no-op; they do not write, reset logs or change plan start. Actual plan changes require confirmation.
+- **A-02 State store:** exact raw main/backup rollback read-back, explicit rollback status, session write lock when restore cannot be proved, and an explicit recovery method. Mock storage covers write/read faults and absent keys.
+- **A-03 Ihya backup size:** unified 8 MiB import/export maximum, checked against actual final Blob size; no silent truncation. Automated round-trip tests include 731 and 10,000 daily records.
+- **A-04 Ihya import:** explicit replacement confirmation, separately stored verified pre-import snapshot, post-write verification and a visible undo action. The undo transaction is tested; a dedicated module-reload test remains to be added.
+- **A-05 Empty/corrupt storage:** missing key is first run; empty string and malformed JSON are corruption and block writes/exports.
+- **A-06 Completion dates:** future completion records rejected for Quran and Ihya; future Quran plan start is still permitted. Calendar-day calculations use date ordinals and are tested across time zones and DST transitions.
+- **A-07 Save messages:** Quran UI reports success only after store verification; failure re-renders the persisted state and does not show a success toast.
+- **A-08 Service worker:** required and optional App Shell assets split; required failure prevents install and retains the old cache. The automated test simulates failures; real-browser verification remains pending.
+- **A-09 PWA workflow:** moved to root `.github/workflows/verify-pwa.yml`; installs/verifies from `source`, builds the browser bridge, creates and validates a ZIP and uploads an artifact.
+- **A-10 Timer:** monotonic `performance.now()` for live measurement, one-second nominal checkpoints, and restore-to-paused at the last measured checkpoint. Time while the process is closed is never invented; a delayed or missed checkpoint interval may not be counted.
+- **A-11 Catalog and Quran:** production catalog validation and tests for group sizes, IDs, references, special Fajr context, future dates and DST-safe calendar math.
 
-## Data safety and migration
+## Latest CI evidence
 
-- Main state schema v4 retained.
-- Previous favorites, daily counters and self-accountability records remain accepted for non-destructive backup migration only.
-- Removed legacy tabs normalize to `today`; their screens are not present in the new UI.
-- Ihya progress key: `wird.ihya-awrad.progress.v1`.
-- Candidate-state validation and exact write/read-back verification before committing in memory.
-- Rollback to previous raw value on write/read-back failure.
-- If progress is unreadable or rollback cannot be verified, further writes/imports/exports are blocked to avoid overwriting or exporting misleading empty data.
-- Import limit 512 KiB; actual Gregorian dates are validated.
-- Up to 10,000 daily records are accepted; larger inputs are rejected rather than silently truncating older history.
-- SHA-256 verification covers 38 source files and is part of `npm run verify`.
+- [Verify/PWA run 47271931008](https://github.com/abac332211-droid/WERD/actions/runs/47271931008): successful on current head.
+- Node tests: **103 passed, 0 failed**.
+- SHA-256 manifest: **37/37 verified** against exact PR head.
+- PWA ZIP: successfully validated and uploaded as Artifact ID `15811112504`.
+- [PWA Artifact](https://github.com/abac332211-droid/WERD/actions/runs/47271931008/artifacts/15811112504).
 
-## CI and Android build evidence
+## Android evidence and limitation
 
-- Verify run #131 / ID `47061056787`: success, **69 tests passed, 0 failed**, 38/38 source checksums verified.
-- Android run #120 / ID `47061056819`: success, Capacitor sync and Gradle assembleDebug succeeded.
-- Artifact: `werd-android-debug-apk`, ID `15696118746`.
-- Extracted APK size: 3,915,674 bytes.
-- APK SHA-256: `70efd76b3d2f43842a888562c20bf8215afce55d7992ee2763e1ae3db45cce01`.
-- APK contains Ihya core/UI and current app shell; it does not contain `assets/public/muhasabah-core.js`.
-- Artifact and APK ZIP integrity checks passed.
+- [Android Debug run 47271712309](https://github.com/abac332211-droid/WERD/actions/runs/47271712309) passed on prior head `ecda223068f846f678b32938d1fca0e6a4bd5084`.
+- Artifact ID `15811337169`; APK size 3,922,150 bytes; APK SHA-256 `2e216b5af10420a46f39fdebfe1bff20e8ff737d6fadfc0995f0c2aa87d06cfd`.
+- The current-head Android workflow was still running when this status was recorded. The prior APK must not be presented as built from current head.
+- Debug is not production-signed.
 
-## Remaining gates
+## Remaining field/scientific gates
 
-1. Install on a physical Android device and test navigation, RTL, persistence, import/export, app restart and reminders.
-2. Test PWA offline launch/cache upgrade and browser accessibility.
-3. Test notification delivery after process death and device reboot.
-4. Complete independent scholarly transcription/context review and source-edition verification.
-5. Obtain the cited Ihya pages for Kitab al-Da'awat and Kitab al-Taharah before completing those texts.
-6. Keep PR #5 in draft until these gates are closed; do not merge into `main` before review.
+1. Install current-head APK on a real Android device; verify RTL, navigation, persistence, import/export and restart.
+2. Test notifications after app closure and device reboot.
+3. Test PWA in a real browser: offline start, cache upgrade and restored data.
+4. Complete independent scholarly review of wording, counts, contexts and page references.
+5. Supply the source pages for Kitab al-Da'awat and Kitab al-Taharah from the same Ihya edition.
+6. Verify edition, publisher and editor from the book itself; do not infer missing bibliographic metadata.
+7. Produce a signed production build.
+8. Add an explicit test that reloads the Ihya UI module after a successful import and compares the restored state with persisted bytes.
 
-CI success is not a physical-device test. A separate localStorage key is not encryption. A Debug APK is not a production-signed release.
+CI success does not replace physical-device or scholarly review. PR #5 remains draft and must not be merged yet.
