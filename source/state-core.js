@@ -67,6 +67,13 @@
       String(value.getDate()).padStart(2, '0');
   }
 
+  function assertCompletionDate(date, field) {
+    if (!isDateKey(date)) throw new WirdValidationError('Invalid completion date', field);
+    if (date > localDateKey()) {
+      throw new WirdValidationError('Future completion date is not allowed', field);
+    }
+  }
+
   function dateOrdinal(key) {
     const parts = key.split('-').map(Number);
     return Math.floor(Date.UTC(parts[0], parts[1] - 1, parts[2]) / 86400000);
@@ -126,7 +133,7 @@
     const out = Object.create(null);
     const source = value === undefined ? {} : value;
     for (const [date, counts] of ownEntries(source, field, maxDates)) {
-      if (!isDateKey(date)) throw new WirdValidationError('Invalid date key', `${field}.${date}`);
+      assertCompletionDate(date, `${field}.${date}`);
       const day = Object.create(null);
       for (const [key, count] of ownEntries(counts, `${field}.${date}`, 500)) {
         boundedString(key, 140, `${field}.${date}.${key}`, false);
@@ -141,7 +148,7 @@
     const out = Object.create(null);
     const source = value === undefined ? {} : value;
     for (const [date, values] of ownEntries(source, field, maxDates)) {
-      if (!isDateKey(date)) throw new WirdValidationError('Invalid date key', `${field}.${date}`);
+      assertCompletionDate(date, `${field}.${date}`);
       const day = Object.create(null);
       for (const [key, checked] of ownEntries(values, `${field}.${date}`, maxEntries)) {
         boundedString(key, 100, `${field}.${date}.${key}`, false);
@@ -161,7 +168,7 @@
     const daySource = source.days === undefined ? {} : source.days;
     const days = Object.create(null);
     for (const [date, rawDay] of ownEntries(daySource, 'muhasabah.days', 3660)) {
-      if (!isDateKey(date)) throw new WirdValidationError('Invalid self-review date', `muhasabah.days.${date}`);
+      assertCompletionDate(date, `muhasabah.days.${date}`);
       assertSafeObject(rawDay, `muhasabah.days.${date}`);
 
       const intention = rawDay.intention === undefined ? '' : boundedString(rawDay.intention, 500, `muhasabah.days.${date}.intention`, true);
@@ -288,8 +295,7 @@
     if (!isDateKey(start)) throw new WirdValidationError('Invalid Quran plan start date', 'quran.start');
     const logs = Object.create(null);
     for (const [date, count] of ownEntries(q.logs === undefined ? {} : q.logs, 'quran.logs', 5000)) {
-      if (!isDateKey(date)) throw new WirdValidationError('Invalid Quran log date', `quran.logs.${date}`);
-      if (date > localDateKey()) throw new WirdValidationError('Future Quran log date is not allowed', `quran.logs.${date}`);
+      assertCompletionDate(date, `quran.logs.${date}`);
       logs[date] = finiteInt(count, 0, 2000, `quran.logs.${date}`);
     }
 

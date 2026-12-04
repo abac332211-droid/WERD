@@ -10,6 +10,7 @@ const WirdCore = require('../state-core.js');
 const ReminderCore = require('../reminder-core.js');
 const WirdAwrad = require('../awrad-core.js');
 const SessionCore = require('../session-core.js');
+const IhyaAwradCore = require('../ihya-awrad-core.js');
 
 const root = path.resolve(__dirname, '..');
 const today = '2026-12-02';
@@ -994,4 +995,101 @@ test('explicit recovery restores and verifies the exact pre-failure snapshot bef
   assert.equal(setup.storage.peek(WirdCore.DEFAULT_KEYS.main), setup.main);
   assert.equal(setup.storage.peek(WirdCore.DEFAULT_KEYS.backup), setup.backup);
   assert.equal(setup.store.save(sampleState({ theme: 'dark' })).ok, true);
+});
+
+
+test('completion dates accept local today and valid history, reject future dates across state ledgers, and allow a future plan start', () => {
+  const local = new Date();
+  const dateKey = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+  const todayKey = dateKey(local);
+  const past = new Date(local); past.setDate(past.getDate() - 1);
+  const pastKey = dateKey(past);
+  const future = new Date(local); future.setDate(future.getDate() + 1);
+  const futureKey = dateKey(future);
+
+  const valid = sampleState({
+    dailyCounts: { [pastKey]: { 'legacy:count': 1 }, [todayKey]: { 'today:count': 2 } },
+    personalCounts: { [pastKey]: { 'p-1': 3 } },
+    personalDone: { [todayKey]: { 'p-1': true } },
+    quran: { pages: 604, days: 30, start: futureKey, logs: { [pastKey]: 4, [todayKey]: 2 } },
+    muhasabah: { days: { [pastKey]: { completedPeriods: [] } } }
+  });
+  assert.equal(WirdCore.validateState(valid).valid, true);
+
+  for (const invalid of [
+    sampleState({ quran: { pages: 604, days: 30, start: todayKey, logs: { [futureKey]: 1 } } }),
+    sampleState({ dailyCounts: { [futureKey]: { 'legacy:count': 1 } } }),
+    sampleState({ personalCounts: { [futureKey]: { 'p-1': 1 } } }),
+    sampleState({ personalDone: { [futureKey]: { 'p-1': true } } }),
+    sampleState({ muhasabah: { days: { [futureKey]: { completedPeriods: [] } } } })
+  ]) {
+    assert.equal(WirdCore.validateState(invalid).valid, false);
+  }
+});
+
+test('Quran calendar-day duration is DST-safe and timezone-independent', () => {
+  for (const zone of ['America/New_York', 'Asia/Aden', 'Pacific/Auckland']) {
+    const output = execFileSync(process.execPath, ['-e',
+      "const c=require('./state-core.js');" +
+      "const cases=[['2026-03-08','2026-03-09'],['2026-11-01','2026-11-02']];" +
+      "process.stdout.write(JSON.stringify(cases.map(([a,b])=>c.getQuranSummary({start:a,logs:{}},b).elapsedDays)));"
+    ], {
+      cwd: root,
+      encoding: 'utf8',
+      env: Object.assign({}, process.env, { TZ: zone })
+    });
+    assert.deepEqual(JSON.parse(output), [1, 1], zone + ' must count calendar days, not elapsed 24-hour periods');
+  }
+});
+
+test('the full production Ihya catalog validates with all source groups and special Fajr routine', () => {
+  const checked = IhyaAwradCore.validateCatalog();
+  assert.equal(checked.valid, true);
+  assert.equal(checked.idsValid, true);
+  assert.equal(checked.refsValid, true);
+  assert.equal(checked.fajrContextValid, true);
+  assert.deepEqual(checked.counts, {
+    daytime: 7,
+    nighttimeRegular: 4,
+    sleepSpecial: 1,
+    nightRevivalRanks: 7,
+    repeatedWords: 10,
+    fajrBeforeFard: 2
+  });
+  assert.deepEqual(IhyaAwradCore.getFirstWirdSpecificRoutine().map(item => item.count), [70, 100]);
+  assert.ok(IhyaAwradCore.getFirstWirdSpecificRoutine().every(item => item.context.includes('قبل إقامة الفريضة')));
+  assert.equal(IhyaAwradCore.getRepetitionGuidance().tenWordsEachTenTimesTotal, 100);
+});
+
+test('production catalog validator rejects duplicate IDs, missing entries and invalid page references', () => {
+  const actual = {
+    daytime: IhyaAwradCore.getDayWirds(),
+    nighttime: IhyaAwradCore.getNightWirds(),
+    sleep: IhyaAwradCore.getSleepWird(),
+    nightRanks: IhyaAwradCore.getNightRevivalRanks(),
+    repeatedWords: IhyaAwradCore.getRepeatedWords(),
+    fajrRoutine: IhyaAwradCore.getFirstWirdSpecificRoutine(),
+    repetitionGuidance: IhyaAwradCore.getRepetitionGuidance()
+  };
+  const duplicate = {
+    ...actual,
+    fajrRoutine: actual.fajrRoutine.map(item => ({ ...item }))
+  };
+  duplicate.fajrRoutine[0].id = duplicate.daytime[0].id;
+  assert.equal(IhyaAwradCore.validateCatalog(duplicate).valid, false);
+
+  const missing = { ...actual, nighttime: actual.nighttime.slice(0, -1) };
+  assert.equal(IhyaAwradCore.validateCatalog(missing).valid, false);
+
+  const badReference = {
+    ...actual,
+    sleep: {
+      ...actual.sleep,
+      citation: {
+        printedPages: [580],
+        pdfPages: [126]
+      }
+    }
+  };
+  assert.equal(IhyaAwradCore.validateCatalog(badReference).valid, false);
 });

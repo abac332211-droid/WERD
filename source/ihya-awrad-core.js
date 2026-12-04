@@ -291,34 +291,69 @@
     return DAY_WIRDS.concat(NIGHT_WIRDS, [SLEEP_WIRD]).find(item => item.id === id) || null;
   }
 
-  function validateCatalog() {
-    const ids = DAY_WIRDS.concat(NIGHT_WIRDS, [SLEEP_WIRD], NIGHT_REVIVAL_RANKS, REPEATED_WORDS)
-      .map(item => item.id);
-    const uniqueIds = new Set(ids);
-    const refsValid = DAY_WIRDS.concat(NIGHT_WIRDS, [SLEEP_WIRD], NIGHT_REVIVAL_RANKS, REPEATED_WORDS,
-      FIRST_WIRD_SPECIFIC_ROUTINE).every(item =>
-        item.citation &&
-        item.citation.printedPages.length > 0 &&
-        item.citation.pdfPages.length > 0 &&
-        item.citation.printedPages.every(page => Number.isInteger(page) && page >= 455 && page <= 579) &&
-        item.citation.pdfPages.every(page => Number.isInteger(page) && page >= 1 && page <= SOURCE.pdfPageCount)
-      );
-    return {
-      valid: ids.length === uniqueIds.size &&
-        DAY_WIRDS.length === 7 &&
-        NIGHT_WIRDS.length === 4 &&
-        NIGHT_REVIVAL_RANKS.length === 7 &&
-        REPEATED_WORDS.length === 10 &&
-        refsValid,
-      counts: Object.freeze({
-        daytime: DAY_WIRDS.length,
-        nighttimeRegular: NIGHT_WIRDS.length,
-        sleepSpecial: 1,
-        nightRevivalRanks: NIGHT_REVIVAL_RANKS.length,
-        repeatedWords: REPEATED_WORDS.length
-      }),
-      refsValid
+  function validateCatalog(candidate) {
+    // No argument means the actual production catalog. The optional shape is
+    // used only to prove that duplicate/missing source data fails validation.
+    const data = candidate || {
+      daytime: DAY_WIRDS,
+      nighttime: NIGHT_WIRDS,
+      sleep: SLEEP_WIRD,
+      nightRanks: NIGHT_REVIVAL_RANKS,
+      repeatedWords: REPEATED_WORDS,
+      fajrRoutine: FIRST_WIRD_SPECIFIC_ROUTINE,
+      repetitionGuidance: REPETITION_GUIDANCE
     };
+    const arraysValid = Array.isArray(data.daytime) && Array.isArray(data.nighttime) &&
+      Array.isArray(data.nightRanks) && Array.isArray(data.repeatedWords) &&
+      Array.isArray(data.fajrRoutine) && data.sleep && typeof data.sleep === 'object';
+    if (!arraysValid) {
+      return { valid: false, counts: Object.freeze({}), refsValid: false };
+    }
+
+    const allItems = data.daytime.concat(data.nighttime, [data.sleep], data.nightRanks,
+      data.repeatedWords, data.fajrRoutine);
+    const ids = allItems.map(item => item && item.id);
+    const uniqueIds = new Set(ids);
+    const refsValid = allItems.every(item =>
+      item && item.citation &&
+      Array.isArray(item.citation.printedPages) &&
+      Array.isArray(item.citation.pdfPages) &&
+      item.citation.printedPages.length > 0 &&
+      item.citation.pdfPages.length > 0 &&
+      item.citation.printedPages.every(page => Number.isInteger(page) &&
+        page >= SOURCE.excerptPrintedPages[0] && page <= SOURCE.excerptPrintedPages[1]) &&
+      item.citation.pdfPages.every(page => Number.isInteger(page) &&
+        page >= 1 && page <= SOURCE.pdfPageCount)
+    );
+    const ordered = (items, key) => items.every((item, index) => item[key] === index + 1);
+    const fajrContextValid = data.fajrRoutine.length === 2 &&
+      data.fajrRoutine.every(item => Number.isInteger(item.count) && item.count > 0 &&
+        typeof item.context === 'string' && item.context.includes('قبل إقامة الفريضة'));
+    const guidance = data.repetitionGuidance;
+    const guidanceValid = !!guidance && guidance.kind === 'flexible-guidance-not-obligation' &&
+      Array.isArray(guidance.minimum) && guidance.minimum.length === 2 &&
+      guidance.minimum.every(value => Number.isInteger(value) && value > 0) &&
+      guidance.middle === 10 && Array.isArray(guidance.upper) &&
+      guidance.upper.length === 2 && guidance.tenWordsEachTenTimesTotal === 100 &&
+      !!guidance.citation && Array.isArray(guidance.citation.printedPages) &&
+      Array.isArray(guidance.citation.pdfPages);
+    const counts = Object.freeze({
+      daytime: data.daytime.length,
+      nighttimeRegular: data.nighttime.length,
+      sleepSpecial: 1,
+      nightRevivalRanks: data.nightRanks.length,
+      repeatedWords: data.repeatedWords.length,
+      fajrBeforeFard: data.fajrRoutine.length
+    });
+    const idsValid = ids.every(id => typeof id === 'string' && id.length > 0) &&
+      ids.length === uniqueIds.size;
+    const valid = idsValid && refsValid && ordered(data.daytime, 'order') &&
+      ordered(data.nighttime, 'order') && ordered(data.repeatedWords, 'order') &&
+      data.daytime.length === 7 && data.nighttime.length === 4 &&
+      data.sleep.id === 'night-sleep' && data.nightRanks.length === 7 &&
+      data.nightRanks.every((item, index) => item.rank === index + 1) &&
+      data.repeatedWords.length === 10 && fajrContextValid && guidanceValid;
+    return { valid, counts, refsValid, idsValid, fajrContextValid, guidanceValid };
   }
 
   return Object.freeze({
