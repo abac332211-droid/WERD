@@ -336,7 +336,7 @@ test('export creates a file when the in-memory progress came from a valid read',
 
   assert.equal(app.downloads.length, 1);
   assert.match(app.downloads[0], /^wird-ihya-progress-\d{4}-\d{2}-\d{2}\.json$/);
-  assert.match(app.status.textContent, /جهّز التطبيق ملف تقدم أوراد الإحياء للتصدير/);
+  assert.match(app.status.textContent, /جهّز التطبيق ملف تقدم أوراد الإحياء؛ حجم الملف الفعلي ضمن الحد القابل للاستيراد/);
 });
 
 test('import preserves more than 730 daily records instead of silently truncating history', () => {
@@ -356,15 +356,15 @@ test('import preserves more than 730 daily records instead of silently truncatin
   assert.equal(Object.keys(saved.days).length, 731);
   assert.ok(Object.prototype.hasOwnProperty.call(saved.days, '2023-01-01'));
   assert.ok(Object.prototype.hasOwnProperty.call(saved.days, '2024-12-31'));
-  assert.match(app.status.textContent, /تم استيراد.*التحقق من حفظه محليًا/);
+  assert.match(app.status.textContent, /تم استيراد.*نسخة التراجع المستقلة/);
 });
 
 test('oversized import files are rejected before FileReader parses them', () => {
   const app = createHarness(dayState());
   const readsBefore = app.readerCount;
-  app.importFile({ size: 512 * 1024 + 1, text: '{}' });
+  app.importFile({ size: 8 * 1024 * 1024 + 1, text: '{}' });
   assert.equal(app.readerCount, readsBefore);
-  assert.match(app.status.textContent, /512 كيلوبايت/);
+  assert.match(app.status.textContent, /8 ميبيبايت/);
 });
 
 test('a valid import reports success only after the exact state is read back', () => {
@@ -376,7 +376,7 @@ test('a valid import reports success only after the exact state is read back', (
   const today = Object.keys(saved.days)[0];
   assert.deepEqual(Array.from(saved.days[today].completed), ['day-1']);
   assert.equal(saved.days[today].wordCounts['word-1'], 6);
-  assert.match(app.status.textContent, /تم استيراد.*التحقق من حفظه محليًا/);
+  assert.match(app.status.textContent, /تم استيراد.*نسخة التراجع المستقلة/);
 });
 
 test('Ihya view is present once, all HTML IDs are unique, and core assets load before app.js', () => {

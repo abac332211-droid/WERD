@@ -305,10 +305,10 @@ test('startup recovers an interrupted import before loading state', () => {
 
 test('service worker requires core assets, skips optional failures and preserves the previous shell on failed install', async () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.match(sw, /const REQUIRED_APP_SHELL = \\[/);
-  assert.match(sw, /const OPTIONAL_APP_SHELL = \\[/);
-  assert.match(sw, /key\\.startsWith\\(CACHE_PREFIX\\)/);
-  assert.match(sw, /request\\.method !== 'GET'/);
+  assert.ok(sw.includes('const REQUIRED_APP_SHELL = ['));
+  assert.ok(sw.includes('const OPTIONAL_APP_SHELL = ['));
+  assert.ok(sw.includes('key.startsWith(CACHE_PREFIX)'));
+  assert.ok(sw.includes("request.method !== 'GET'"));
   for (const asset of ['./index.html', './app.js', './state-core.js', './ihya-awrad-core.js', './ihya-awrad-ui.js']) {
     assert.ok(sw.includes(asset), 'app shell names required asset ' + asset);
   }
