@@ -1171,3 +1171,168 @@ test('production catalog validator rejects duplicate IDs, missing entries and in
   };
   assert.equal(IhyaAwradCore.validateCatalog(badReference).valid, false);
 });
+
+
+function extractAppFunction(name) {
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const match = app.match(new RegExp('^function ' + name + '\\([^\\n]*\\)\\s*\\{[\\s\\S]*?^\\}', 'm'));
+  assert.ok(match, 'app function exists: ' + name);
+  return match[0];
+}
+
+function createQuranUiHarness(storage, confirmResult = true) {
+  const loaded = storeFor(storage).load(() => sampleState());
+  assert.equal(loaded.persistent, true);
+  const original = JSON.parse(JSON.stringify(loaded.state));
+  let state = JSON.parse(JSON.stringify(loaded.state));
+  const messages = [];
+  const calls = { quran: 0, today: 0, settings: 0, confirms: 0 };
+  const planPages = { value: state.quran.pages };
+  const planDays = { value: state.quran.days };
+  const context = {
+    state,
+    stateStore: storeFor(storage),
+    startupBlocked: false,
+    startupCorrupt: false,
+    todayKey: () => '2026-12-04',
+    showToast: message => messages.push(message),
+    renderQuran: () => { calls.quran += 1; },
+    renderToday: () => { calls.today += 1; },
+    renderSettings: () => { calls.settings += 1; },
+    confirm: () => { calls.confirms += 1; return confirmResult; },
+    document: {
+      getElementById(id) {
+        if (id === 'planPages') return planPages;
+        if (id === 'planDays') return planDays;
+        return null;
+      }
+    },
+    window: { WirdCore },
+    Number,
+    JSON,
+    Math,
+    Object
+  };
+  vm.runInNewContext([
+    extractAppFunction('saveState'),
+    extractAppFunction('savePages'),
+    extractAppFunction('addPages'),
+    extractAppFunction('savePlan')
+  ].join('\n\n'), context);
+  return {
+    context,
+    original,
+    messages,
+    calls,
+    planPages,
+    planDays,
+    stateStore: context.stateStore,
+    get state() { return context.state; },
+    raw() { return storage.getItem(WirdCore.DEFAULT_KEYS.main); }
+  };
+}
+
+test('Quran UI saving unchanged plan does not write, clear logs or reset the start date', () => {
+  const storage = new MemoryStorage({ [WirdCore.DEFAULT_KEYS.main]: JSON.stringify(sampleState()) });
+  const app = createQuranUiHarness(storage);
+  const before = app.raw();
+  const writesBefore = storage.map.size;
+  app.context.savePlan();
+  assert.equal(app.context.calls.confirms, 0);
+  assert.equal(app.raw(), before);
+  assert.deepEqual(app.state.quran.logs, app.original.quran.logs);
+  assert.equal(app.state.quran.start, app.original.quran.start);
+  assert.match(app.messages.at(-1), /الخطة لم تتغير/);
+  assert.equal(storage.map.size, writesBefore);
+});
+
+test('Quran UI cancelling a changed plan leaves every saved value untouched', () => {
+  const storage = new MemoryStorage({ [WirdCore.DEFAULT_KEYS.main]: JSON.stringify(sampleState()) });
+  const app = createQuranUiHarness(storage, false);
+  const before = app.raw();
+  app.planPages.value = String(app.original.quran.pages + 1);
+  app.context.savePlan();
+  assert.equal(app.context.calls.confirms, 1);
+  assert.equal(app.raw(), before);
+  assert.deepEqual(app.state, app.original);
+  assert.equal(app.messages.length, 0);
+});
+
+test('Quran UI confirms a changed plan, resets only the plan ledger and announces one success', () => {
+  const storage = new MemoryStorage({ [WirdCore.DEFAULT_KEYS.main]: JSON.stringify(sampleState()) });
+  const app = createQuranUiHarness(storage, true);
+  app.planPages.value = String(app.original.quran.pages + 1);
+  app.context.savePlan();
+  const saved = JSON.parse(app.raw());
+  assert.equal(saved.quran.pages, app.original.quran.pages + 1);
+  assert.equal(saved.quran.days, app.original.quran.days);
+  assert.equal(saved.quran.start, '2026-12-04');
+  assert.deepEqual(saved.quran.logs, {});
+  assert.equal(app.context.calls.confirms, 1);
+  assert.equal(app.messages.filter(message => /حُفظت خطة الختمة الجديدة/.test(message)).length, 1);
+  assert.equal(app.messages.length, 1);
+  assert.equal(app.state.quran.start, '2026-12-04');
+});
+
+test('Quran page save success reports one success only after the verified write', () => {
+  const storage = new MemoryStorage({ [WirdCore.DEFAULT_KEYS.main]: JSON.stringify(sampleState()) });
+  const app = createQuranUiHarness(storage);
+  app.context.savePages(22);
+  assert.equal(JSON.parse(app.raw()).quran.logs['2026-12-04'], 22);
+  assert.equal(app.messages.filter(message => /تم حفظ قراءة اليوم/.test(message)).length, 1);
+  assert.equal(app.calls.quran, 1);
+  assert.equal(app.calls.today, 1);
+});
+
+test('Quran page and counter UI failures show no success and render the previous saved state', () => {
+  const storage = new MemoryStorage({ [WirdCore.DEFAULT_KEYS.main]: JSON.stringify(sampleState()) }, key => key === WirdCore.DEFAULT_KEYS.main);
+  const app = createQuranUiHarness(storage);
+  app.context.savePages(37);
+  assert.equal(JSON.parse(app.raw()).quran.logs['2026-12-02'], 12);
+  assert.equal(app.state.quran.logs['2026-12-04'], undefined);
+  assert.doesNotMatch(app.messages.join(' '), /تم حفظ قراءة اليوم/);
+  assert.equal(app.calls.quran, 1);
+  assert.equal(app.calls.today, 1);
+
+  app.context.addPages(1);
+  assert.equal(app.state.quran.logs['2026-12-04'], undefined);
+  assert.doesNotMatch(app.messages.join(' '), /تم حفظ قراءة اليوم/);
+  assert.equal(app.calls.quran, 2);
+  assert.equal(app.calls.today, 2);
+});
+
+test('Quran plan storage failure after confirmation never announces a successful plan save', () => {
+  const storage = new MemoryStorage({ [WirdCore.DEFAULT_KEYS.main]: JSON.stringify(sampleState()) }, key => key === WirdCore.DEFAULT_KEYS.main);
+  const app = createQuranUiHarness(storage, true);
+  const before = app.raw();
+  app.planPages.value = String(app.original.quran.pages + 1);
+  app.context.savePlan();
+  assert.equal(app.raw(), before);
+  assert.deepEqual(app.state.quran, app.original.quran);
+  assert.doesNotMatch(app.messages.join(' '), /حُفظت خطة الختمة الجديدة/);
+  assert.equal(app.calls.quran, 1);
+  assert.equal(app.calls.today, 1);
+});
+
+test('Quran UI displays a durable warning and blocks writes after an unverified rollback', () => {
+  const main = JSON.stringify(sampleState());
+  const backup = JSON.stringify(sampleState({ theme: 'dark' }));
+  const storage = transactionalFaultStorage({
+    [WirdCore.DEFAULT_KEYS.main]: main,
+    [WirdCore.DEFAULT_KEYS.backup]: backup
+  }, {
+    failWrites: [
+      { key: WirdCore.DEFAULT_KEYS.main, count: 1, mode: 'mutate-then-throw' },
+      { key: WirdCore.DEFAULT_KEYS.main, count: 2, mode: 'throw' }
+    ]
+  });
+  const app = createQuranUiHarness(storage);
+  app.context.savePages(41);
+  assert.equal(app.context.startupBlocked, true);
+  assert.doesNotMatch(app.messages.join(' '), /تم حفظ قراءة اليوم/);
+  assert.match(app.messages.join(' '), /أُوقفت الكتابة|تعذّر تأكيد التراجع/);
+  const before = storage.writes.length;
+  app.context.addPages(1);
+  assert.equal(storage.writes.length, before);
+  assert.equal(app.context.startupBlocked, true);
+});
