@@ -446,7 +446,7 @@ test('PWA exposes the embedded Haddad morning/evening text, keeps Ihya separate 
   assert.match(html, /data-adhkar-kind="morning"/);
   assert.match(html, /data-adhkar-kind="evening"/);
   assert.match(html, /id="adhkarTextList"/);
-  assert.match(html, /resources\/الورد اللطيف للإمام الحداد\.pdf/);
+  assert.match(html, /resources\/al-wird-al-latif-alhaddad\.pdf/);
   assert.doesNotMatch(html, /adhkarSourceSelect|كتاب الأذكار.*النووي/);
   assert.match(html, /id="ihyaView"/);
   assert.match(html, /data-tab="ihya"/);
