@@ -24,7 +24,7 @@ const OPTIONAL_APP_SHELL = [
   './icon.svg',
   './icon-192.png',
   './icon-512.png',
-  './resources/الورد اللطيف للإمام الحداد.pdf'
+  './resources/al-wird-al-latif-alhaddad.pdf'
 ];
 const APP_SHELL = REQUIRED_APP_SHELL.concat(OPTIONAL_APP_SHELL);
 

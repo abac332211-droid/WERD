@@ -461,7 +461,7 @@ test('PWA exposes the embedded Haddad morning/evening text, keeps Ihya separate 
   assert.ok(sw.includes('./adhkar-source-core.js'));
   assert.ok(sw.includes('./ihya-awrad-core.js'));
   assert.ok(sw.includes('./ihya-awrad-ui.js'));
-  assert.ok(sw.includes('./resources/الورد اللطيف للإمام الحداد.pdf'));
+  assert.ok(sw.includes('./resources/al-wird-al-latif-alhaddad.pdf'));
 
   for (const asset of ['./index.html','./styles.css','./state-core.js','./adhkar-source-core.js','./ihya-awrad-core.js','./ihya-awrad-ui.js','./awrad-core.js','./session-core.js','./reminder-core.js','./native-bridge.bundle.js','./native-reminders.js','./app.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png']) {
     assert.ok(fs.existsSync(path.join(root, asset.replace(/^\.\//, ''))), `asset exists: ${asset}`);

@@ -1,7 +1,7 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;if(root)root.WirdAdhkarSourceCore=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
 'use strict';
 const DEFAULT_SOURCE='haddad';
-const SOURCE=Object.freeze({id:'haddad',title:'الورد اللطيف للإمام عبد الله بن علوي الحداد',summary:'المتن كاملًا في أربعين فقرة، مع صيغة مستقلة للصباح وأخرى للمساء.',sourceUrl:'https://www.mashraba.org/read/wird-latif',pdfUrl:'resources/الورد اللطيف للإمام الحداد.pdf'});
+const SOURCE=Object.freeze({id:'haddad',title:'الورد اللطيف للإمام عبد الله بن علوي الحداد',summary:'المتن كاملًا في أربعين فقرة، مع صيغة مستقلة للصباح وأخرى للمساء.',sourceUrl:'https://www.mashraba.org/read/wird-latif',pdfUrl:'resources/al-wird-al-latif-alhaddad.pdf'});
 const BASE_ITEMS=Object.freeze([
 {n:1,text:'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ ۝ قُلْ هُوَ اللَّهُ أَحَدٌ ۝ اللَّهُ الصَّمَدُ ۝ لَمْ يَلِدْ وَلَمْ يُولَدْ ۝ وَلَمْ يَكُنْ لَهُ كُفُوًا أَحَدٌ',count:3},
 {n:2,text:'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ ۝ قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ ۝ مِنْ شَرِّ مَا خَلَقَ ۝ وَمِنْ شَرِّ غَاسِقٍ إِذَا وَقَبَ ۝ وَمِنْ شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ ۝ وَمِنْ شَرِّ حَاسِدٍ إِذَا حَسَدَ',count:3},
