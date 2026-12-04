@@ -348,7 +348,7 @@
     const idsValid = ids.every(id => typeof id === 'string' && id.length > 0) &&
       ids.length === uniqueIds.size;
     const valid = idsValid && refsValid && ordered(data.daytime, 'order') &&
-      ordered(data.nighttime, 'order') && ordered(data.repeatedWords, 'order') &&
+      ordered(data.nighttime, 'groupOrder') && ordered(data.repeatedWords, 'order') &&
       data.daytime.length === 7 && data.nighttime.length === 4 &&
       data.sleep.id === 'sleep-wird' && data.nightRanks.length === 7 &&
       data.nightRanks.every((item, index) => item.rank === index + 1) &&
