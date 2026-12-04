@@ -37,6 +37,7 @@ let sessionTimerInterval = null;
 let awradSelectedDate = todayKey();
 let awradFilter = 'all';
 let awradShowArchived = false;
+let activeAdhkarKind = 'morning';
 
 function saveState(){
   if(startupBlocked || startupCorrupt || !stateStore.getStatus().persistent){
@@ -106,21 +107,33 @@ function renderToday(){
   if(window.WirdIhyaAwrad)window.WirdIhyaAwrad.updateDashboard();
 }
 function renderAdhkar(){
-  const select=document.getElementById('adhkarSourceSelect');
-  if(!select||!window.WirdAdhkarSourceCore)return;
-  const source=window.WirdAdhkarSourceCore.getSource(state.adhkarSource);
-  state.adhkarSource=source.id;
-  select.value=source.id;
-  document.getElementById('adhkarSourceTitle').textContent=source.title;
-  document.getElementById('adhkarSourceSummary').textContent=source.summary;
-  document.getElementById('adhkarSourceNote').textContent=source.note;
-  document.getElementById('adhkarMorningLink').href=source.morningUrl;
-  document.getElementById('adhkarEveningLink').href=source.eveningUrl;
-  const book=document.getElementById('adhkarBookLink');
-  book.href=source.bookUrl;
-  book.querySelector('strong').textContent=source.bookLabel;
+  const core=window.WirdAdhkarSourceCore;
+  const list=document.getElementById('adhkarTextList');
+  if(!core||!list)return;
+  const reading=core.getReading(activeAdhkarKind);
+  document.getElementById('adhkarSourceTitle').textContent=core.SOURCE.title;
+  document.getElementById('adhkarSourceSummary').textContent=reading.description;
+  document.getElementById('adhkarReadingHeading').textContent=reading.title;
+  document.querySelectorAll('[data-adhkar-kind]').forEach(button=>{
+    const active=button.dataset.adhkarKind===reading.kind;
+    button.classList.toggle('active',active);
+    button.setAttribute('aria-pressed',active?'true':'false');
+  });
+  list.replaceChildren();
+  reading.sections.forEach(section=>{
+    const group=document.createElement('section');group.className='adhkar-reading-section';
+    const heading=document.createElement('h3');heading.className='adhkar-section-title';heading.textContent=section.title;group.appendChild(heading);
+    section.items.forEach(item=>{
+      const card=document.createElement('article');card.className='adhkar-reading-item';
+      const number=document.createElement('span');number.className='adhkar-item-number';number.textContent='الفقرة '+item.number;
+      const text=document.createElement('p');text.className='adhkar-arabic-text';text.lang='ar';text.dir='rtl';text.textContent=item.text;
+      card.append(number,text);
+      if(item.count){const count=document.createElement('small');count.className='adhkar-repeat-count';count.textContent='العدد في المتن: '+item.count;card.appendChild(count);}
+      group.appendChild(card);
+    });
+    list.appendChild(group);
+  });
 }
-
 function awradButton(label, className, action, id, extra = {}) {
   const button = document.createElement('button');
   button.type = 'button';
@@ -870,15 +883,12 @@ document.getElementById('awradSelectedDate').addEventListener('change',event=>{
   }
   awradSelectedDate=selected;renderPersonal();
 });
-document.getElementById('adhkarSourceSelect').addEventListener('change',event=>{
-  const next=event.currentTarget.value;
-  if(!window.WirdAdhkarSourceCore.isSourceId(next)){renderAdhkar();return;}
-  const previous=state.adhkarSource;
-  state.adhkarSource=next;
-  if(!saveState()){state.adhkarSource=previous;renderAdhkar();return;}
+document.querySelectorAll('[data-adhkar-kind]').forEach(button=>button.addEventListener('click',()=>{
+  const next=button.dataset.adhkarKind;
+  if(next!=='morning'&&next!=='evening')return;
+  activeAdhkarKind=next;
   renderAdhkar();
-  showToast('تم حفظ مرجع أذكار الصباح والمساء.');
-});
+}));
 document.getElementById('saveReminders').addEventListener('click',saveReminders);
 document.querySelectorAll('[data-session-timer-mode]').forEach(button => button.addEventListener('click', () => changeSessionTimerMode(button.dataset.sessionTimerMode)));
 document.getElementById('sessionTimerDuration').addEventListener('change', event => changeSessionTimerDuration(event.target.value));
@@ -889,7 +899,7 @@ document.getElementById('sessionTimerReset').addEventListener('click', resetSess
 document.getElementById('testReminder').addEventListener('click',sendTestReminder);
 window.addEventListener('wird:native-notification-action',event=>{
   const detail=event.detail||{};
-  if(detail.tab==='daily-adhkar')switchTab('daily-adhkar');
+  if(detail.tab==='daily-adhkar'){activeAdhkarKind=detail.reminder==='evening'?'evening':'morning';switchTab('daily-adhkar');}
   else if(detail.tab==='ihya')switchTab('ihya');
   else switchTab('settings');
 });

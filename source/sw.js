@@ -2,7 +2,7 @@
  * Cache ownership is namespaced so this PWA never deletes caches belonging
  * to other applications hosted on the same origin.
  */
-const CACHE_NAME = 'wird-shell-v1.5.0-audit2';
+const CACHE_NAME = 'wird-shell-v1.5.0-audit3';
 const CACHE_PREFIX = 'wird-shell-';
 const REQUIRED_APP_SHELL = [
   './index.html',
@@ -23,7 +23,8 @@ const OPTIONAL_APP_SHELL = [
   './manifest.webmanifest',
   './icon.svg',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './resources/الورد اللطيف للإمام الحداد.pdf'
 ];
 const APP_SHELL = REQUIRED_APP_SHELL.concat(OPTIONAL_APP_SHELL);
 

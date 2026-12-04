@@ -88,30 +88,36 @@ test('paused Quran tracking migrates its old active tab and preserves plan/logs 
   assert.doesNotMatch(app, /renderQuran|function addPages|function savePages|function savePlan|quran-plus|quran-minus/);
 });
 
-test('morning/evening adhkar source defaults to Haddad and persists either approved source', () => {
+test('al-Wird al-Latif is the only daily adhkar source; legacy source choice migrates safely', () => {
   const initial = WirdCore.validateState(sampleState());
   assert.equal(initial.valid, true, initial.error);
   assert.equal(initial.state.adhkarSource, 'haddad');
-  const haddad = WirdCore.validateState(sampleState({ adhkarSource: 'haddad' }));
-  const nawawi = WirdCore.validateState(sampleState({ adhkarSource: 'nawawi' }));
-  assert.equal(haddad.valid, true, haddad.error);
-  assert.equal(nawawi.valid, true, nawawi.error);
-  const backup = WirdCore.createBackup(nawawi.state, '2026-12-04T00:00:00.000Z');
+  const legacyNawawi = WirdCore.validateState(sampleState({ adhkarSource: 'nawawi' }));
+  assert.equal(legacyNawawi.valid, true, legacyNawawi.error);
+  assert.equal(legacyNawawi.state.adhkarSource, 'haddad');
+  const backup = WirdCore.createBackup(legacyNawawi.state, '2026-12-04T00:00:00.000Z');
   const restored = WirdCore.validateBackup(backup);
   assert.equal(restored.valid, true, restored.error);
-  assert.equal(restored.state.adhkarSource, 'nawawi');
+  assert.equal(restored.state.adhkarSource, 'haddad');
   assert.equal(WirdCore.validateState(sampleState({ adhkarSource: 'unapproved' })).valid, false);
   const sources = require('../adhkar-source-core.js');
   assert.equal(sources.DEFAULT_SOURCE, 'haddad');
-  assert.equal(sources.getSource('haddad').id, 'haddad');
-  assert.equal(sources.getSource('nawawi').id, 'nawawi');
-  assert.match(sources.getSource('nawawi').morningUrl, /^https:\/\/d1\.islamhouse\.com\//);
-  assert.match(sources.getSource('nawawi').bookUrl, /^https:\/\/islamhouse\.com\/ar\/books\/2431\//);
-  assert.equal(sources.getSource('unknown').id, 'haddad');
-  assert.match(sources.getReminder('morning', 'nawawi').title, /الصباح/);
-  assert.match(sources.getReminder('evening', 'haddad').title, /المساء/);
+  assert.equal(sources.getSource('nawawi').id, 'haddad');
+  assert.equal(sources.isSourceId('nawawi'), false);
+  const morning = sources.getReading('morning'), evening = sources.getReading('evening');
+  assert.equal(morning.items.length, 40); assert.equal(evening.items.length, 40);
+  assert.match(morning.items[11].text, /أَصْبَحْتُ/); assert.match(evening.items[11].text, /أَمْسَيْتُ/);
+  assert.match(morning.items[12].text, /أَصْبَحْتُ/); assert.match(evening.items[12].text, /أَمْسَيْتُ/);
+  assert.match(morning.items[30].text, /^أَصْبَحْنَا/); assert.match(evening.items[30].text, /^أَمْسَيْنَا/);
+  assert.match(morning.items[31].text, /إِلَيْكَ النُّشُورُ/); assert.match(evening.items[31].text, /إِلَيْكَ الْمَصِيرُ/);
+  assert.match(morning.items[32].text, /أَصْبَحَ الْمُلْكُ/); assert.match(evening.items[32].text, /أَمْسَى الْمُلْكُ/);
+  assert.match(morning.items[33].text, /هَذَا الْيَوْمِ/); assert.match(evening.items[33].text, /هَذِهِ اللَّيْلَةِ/);
+  assert.match(morning.items[34].text, /هَذَا الْيَوْمِ/); assert.match(evening.items[34].text, /هَذِهِ اللَّيْلَةِ/);
+  assert.match(morning.items[35].text, /مَا أَصْبَحَ بِي/); assert.match(evening.items[35].text, /مَا أَمْسَى بِي/);
+  assert.equal(morning.items[39].count, 100); assert.equal(evening.items[39].count, null);
+  assert.match(sources.getReminder('morning').title, /الصباح/);
+  assert.match(sources.getReminder('evening').title, /المساء/);
 });
-
 test('v2 state migrates to v4 and keeps all previously stored Wird data', () => {
   const legacy = sampleState({ schemaVersion: 2 });
   delete legacy.muhasabah;
@@ -146,6 +152,7 @@ test('legacy self-review records are retained only for non-destructive migration
   assert.doesNotMatch(html, /muhasabah-core\.js/);
   assert.doesNotMatch(app, /renderMuhasabah|WirdMuhasabah|mutateTodayReview/);
   assert.match(app, /const valid=\['today','daily-adhkar','awrad','ihya','settings'\]/);
+  assert.match(app, /activeAdhkarKind=detail\.reminder==='evening'\?'evening':'morning'/);
 });
 
 test('legacy removed tab IDs migrate to today while keeping historical user data', () => {
@@ -414,7 +421,7 @@ test('service worker requires core assets, skips optional failures and preserves
   }
 });
 
-test('PWA exposes selectable morning/evening sources, keeps Ihya separate and omits the Quran tracker', () => {
+test('PWA exposes the embedded Haddad morning/evening text, keeps Ihya separate and omits the Quran tracker', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
@@ -436,7 +443,11 @@ test('PWA exposes selectable morning/evening sources, keeps Ihya separate and om
   assert.ok(html.indexOf('native-reminders.js') < html.indexOf('app.js'));
 
   assert.match(html, /id="daily-adhkarView"/);
-  assert.match(html, /id="adhkarSourceSelect"/);
+  assert.match(html, /data-adhkar-kind="morning"/);
+  assert.match(html, /data-adhkar-kind="evening"/);
+  assert.match(html, /id="adhkarTextList"/);
+  assert.match(html, /resources\/الورد اللطيف للإمام الحداد\.pdf/);
+  assert.doesNotMatch(html, /adhkarSourceSelect|كتاب الأذكار.*النووي/);
   assert.match(html, /id="ihyaView"/);
   assert.match(html, /data-tab="ihya"/);
   assert.match(html, /id="ihyaDayList"/);
@@ -450,6 +461,7 @@ test('PWA exposes selectable morning/evening sources, keeps Ihya separate and om
   assert.ok(sw.includes('./adhkar-source-core.js'));
   assert.ok(sw.includes('./ihya-awrad-core.js'));
   assert.ok(sw.includes('./ihya-awrad-ui.js'));
+  assert.ok(sw.includes('./resources/الورد اللطيف للإمام الحداد.pdf'));
 
   for (const asset of ['./index.html','./styles.css','./state-core.js','./adhkar-source-core.js','./ihya-awrad-core.js','./ihya-awrad-ui.js','./awrad-core.js','./session-core.js','./reminder-core.js','./native-bridge.bundle.js','./native-reminders.js','./app.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png']) {
     assert.ok(fs.existsSync(path.join(root, asset.replace(/^\.\//, ''))), `asset exists: ${asset}`);

@@ -299,12 +299,14 @@
       logs[date] = finiteInt(count, 0, 2000, `quran.logs.${date}`);
     }
 
-    const adhkarSource = input.adhkarSource === undefined
+    const storedAdhkarSource = input.adhkarSource === undefined
       ? (d.adhkarSource === undefined ? 'haddad' : d.adhkarSource)
       : input.adhkarSource;
-    if (!['haddad', 'nawawi'].includes(adhkarSource)) {
+    if (!['haddad', 'nawawi'].includes(storedAdhkarSource)) {
       throw new WirdValidationError('Invalid morning/evening adhkar source', 'adhkarSource');
     }
+    // Preserve old backup compatibility while retiring the selectable source setting.
+    const adhkarSource = 'haddad';
 
     const r = input.reminders === undefined ? (d.reminders || {}) : input.reminders;
     assertSafeObject(r, 'reminders');

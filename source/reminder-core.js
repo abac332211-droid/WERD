@@ -28,7 +28,7 @@
       {
         id: MORNING_ID,
         title: 'حان وقت أذكار الصباح',
-        body: 'افتح قسم أذكار الصباح في وِرد لقراءة المرجع الذي اخترته.',
+        body: 'افتح الورد اللطيف واقرأ صيغة الصباح مباشرة في وِرد.',
         schedule: { on: morning, allowWhileIdle: true },
         channelId: CHANNEL_ID,
         extra: { app: 'wird', reminder: 'morning', tab: 'daily-adhkar' }
@@ -36,7 +36,7 @@
       {
         id: EVENING_ID,
         title: 'حان وقت أذكار المساء',
-        body: 'افتح قسم أذكار المساء في وِرد لقراءة المرجع الذي اخترته.',
+        body: 'افتح الورد اللطيف واقرأ صيغة المساء مباشرة في وِرد.',
         schedule: { on: evening, allowWhileIdle: true },
         channelId: CHANNEL_ID,
         extra: { app: 'wird', reminder: 'evening', tab: 'daily-adhkar' }

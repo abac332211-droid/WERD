@@ -34,7 +34,7 @@
           <div class="welcome-copy">
             <span class="eyebrow">مساحة عبادتك اليومية</span>
             <h1 id="todayHeading">السلام عليك، حيّ على وِردك</h1>
-            <p>أذكار صباح ومساء من مرجع تختاره، مع مساحة مستقلة لأوراد الإحياء وأورادك الشخصية.</p>
+            <p>أذكار الصباح والمساء من الورد اللطيف للإمام الحداد، مع مساحة مستقلة لأوراد الإحياء وأورادك الشخصية.</p>
           </div>
           <div class="ornament" aria-hidden="true">۞</div>
         </div>
@@ -43,7 +43,7 @@
           
           <button class="dash-card" data-tab="daily-adhkar">
             <span class="dash-icon">۞</span><span class="dash-title">أذكار الصباح والمساء</span>
-            <strong>مرجع مختار</strong><small>الورد اللطيف أو الأذكار للنووي</small>
+            <strong>الورد اللطيف</strong><small>المتن كاملًا للصباح والمساء</small>
           </button>
           <button class="dash-card" data-tab="awrad">
             <span class="dash-icon">◎</span><span class="dash-title">أورادي الخاصة</span>
@@ -69,33 +69,34 @@
 
       <section id="daily-adhkarView" class="view" aria-labelledby="dailyAdhkarHeading">
         <div class="page-heading">
-          <span class="eyebrow">مرجع الصباح والمساء</span>
-          <h1 id="dailyAdhkarHeading">أذكار الصباح والمساء</h1>
-          <p>اختر أحد المرجعين، وسيفتح التطبيق النص من مصدره بدل إنشاء صياغة أو قائمة من عنده.</p>
+          <span class="eyebrow">المتن المعتمد</span>
+          <h1 id="dailyAdhkarHeading">الورد اللطيف</h1>
+          <p>للإمام عبد الله بن علوي الحداد — أربعون فقرة تُقرأ من داخل التطبيق.</p>
         </div>
         <div class="panel settings-panel">
           <div class="section-heading compact">
-            <div><span class="eyebrow">المصدر المعتمد</span><h2 id="adhkarSourceTitle">الورد اللطيف للإمام عبد الله بن علوي الحداد</h2></div>
+            <div><span class="eyebrow">المصدر الوحيد</span><h2 id="adhkarSourceTitle">الورد اللطيف للإمام عبد الله بن علوي الحداد</h2></div>
           </div>
-          <label class="field" for="adhkarSourceSelect">اختر مرجع أذكار الصباح والمساء
-            <select id="adhkarSourceSelect">
-              <option value="haddad">الورد اللطيف — الإمام الحداد</option>
-              <option value="nawawi">كتاب الأذكار — الإمام النووي</option>
-            </select>
-          </label>
-          <p id="adhkarSourceSummary" class="helper-text"></p>
-          <div class="button-row adhkar-source-links">
-            <a id="adhkarMorningLink" class="btn btn-primary" href="https://www.mashraba.org/read/wird-latif" target="_blank" rel="noopener noreferrer">فتح أذكار الصباح</a>
-            <a id="adhkarEveningLink" class="btn btn-secondary" href="https://www.mashraba.org/read/wird-latif" target="_blank" rel="noopener noreferrer">فتح أذكار المساء</a>
+          <p id="adhkarSourceSummary" class="helper-text">اختر صيغة الصباح أو المساء لعرض المتن بألفاظها المستقلة.</p>
+          <div class="adhkar-mode-switch" role="group" aria-label="اختيار أذكار الصباح أو المساء">
+            <button type="button" class="adhkar-mode-button active" data-adhkar-kind="morning" aria-pressed="true">أذكار الصباح</button>
+            <button type="button" class="adhkar-mode-button" data-adhkar-kind="evening" aria-pressed="false">أذكار المساء</button>
           </div>
-          <a id="adhkarBookLink" class="external-resource" href="https://www.awrad.online/522/%D8%A7%D9%84%D9%88%D8%B1%D8%AF-%D8%A7%D9%84%D9%84%D8%B7%D9%8A%D9%81-%D9%84%D9%84%D8%A7%D9%85%D8%A7%D9%85-%D8%A7%D9%84%D8%AD%D8%AF%D8%A7%D8%AF/" target="_blank" rel="noopener noreferrer">
-            <span class="resource-icon" aria-hidden="true">📖</span><span><strong>فتح نص المرجع</strong><small>النسخة الخارجية للمطالعة</small></span><span class="resource-arrow" aria-hidden="true">←</span>
-          </a>
-          <div id="adhkarSourceNote" class="integrity-note" role="note"></div>
+          <div class="adhkar-reference-links">
+            <a class="external-resource" href="resources/الورد اللطيف للإمام الحداد.pdf" target="_blank" rel="noopener noreferrer">
+              <span class="resource-icon" aria-hidden="true">📖</span><span><strong>فتح نسخة PDF المرفقة</strong><small>النسخة المرجعية داخل التطبيق</small></span><span class="resource-arrow" aria-hidden="true">←</span>
+            </a>
+            <a class="external-resource" href="https://www.mashraba.org/read/wird-latif" target="_blank" rel="noopener noreferrer">
+              <span class="resource-icon" aria-hidden="true">↗</span><span><strong>المطالعة والمقابلة النصية</strong><small>صفحة الورد اللطيف</small></span><span class="resource-arrow" aria-hidden="true">←</span>
+            </a>
+          </div>
         </div>
-        <div class="panel">
-          <h2>ضابط اعتماد النص</h2>
-          <p class="helper-text">يحفظ وِرد اختيارك فقط، ويفتح نص المصدر المختار. لا يدمج الكتابين ولا يختصرهما ولا يغيّر ألفاظهما. تضمين النص كاملًا داخل التطبيق مؤجل حتى تُحدد طبعة معتمدة وتُقابل الألفاظ والأعداد على صفحاتها.</p>
+        <div class="panel adhkar-reading-panel">
+          <div class="section-heading compact"><div><span class="eyebrow">قراءة مباشرة</span><h2 id="adhkarReadingHeading">أذكار الصباح</h2></div></div>
+          <div id="adhkarTextList" class="adhkar-reading-list" aria-live="polite"></div>
+        </div>
+        <div class="integrity-note" role="note">
+          أُدرج المتن من التفريغ النصي الإلكتروني للورد اللطيف، مع إثبات صيغ الصباح والمساء منفصلة وفق ملاحظات المصدر. أُثبت في الفقرة 13 لفظ «وأن محمدًا» كما في النص المكتوب، لا الزيادة الواردة في التسجيل. يلزم إتمام المقابلة البشرية على ملف PDF المرفق قبل اعتماد النشر النهائي.
         </div>
       </section>
 
