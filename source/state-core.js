@@ -19,9 +19,9 @@
     importMarker: 'wird.app.importInProgress.v1',
     corrupt: 'wird.app.state.corrupt.v1'
   });
-  // Older tab IDs are accepted only as migration inputs; the active 1.5.0 UI has no legacy adhkar or self-accountability screens.
-  const LEGACY_TAB_IDS = new Set(['adhkar', 'muhasabah']);
-  const ALLOWED_TABS = new Set(['today', 'quran', 'awrad', 'ihya', 'settings']);
+  // Retired tabs are migration inputs only; Quran progress fields remain preserved and exportable.
+  const LEGACY_TAB_IDS = new Set(['quran', 'adhkar', 'muhasabah']);
+  const ALLOWED_TABS = new Set(['today', 'daily-adhkar', 'awrad', 'ihya', 'settings']);
   // Retained only to validate and preserve legacy 1.3.x data during backup/import migration; no active 1.5.0 feature uses these records.
   const MUHASABAH_HOUR_STATES = new Set(['worship', 'repair', 'permissible']);
   const MUHASABAH_LIMBS = new Set(['العين', 'الأذن', 'اللسان', 'البطن', 'الفرج', 'اليد', 'الرجل', 'القلب']);
@@ -299,6 +299,13 @@
       logs[date] = finiteInt(count, 0, 2000, `quran.logs.${date}`);
     }
 
+    const adhkarSource = input.adhkarSource === undefined
+      ? (d.adhkarSource === undefined ? 'haddad' : d.adhkarSource)
+      : input.adhkarSource;
+    if (!['haddad', 'nawawi'].includes(adhkarSource)) {
+      throw new WirdValidationError('Invalid morning/evening adhkar source', 'adhkarSource');
+    }
+
     const r = input.reminders === undefined ? (d.reminders || {}) : input.reminders;
     assertSafeObject(r, 'reminders');
     const reminderEnabled = r.enabled === undefined ? false : r.enabled;
@@ -329,6 +336,7 @@
       personalCounts: normalizeCountMaps(input.personalCounts === undefined ? (d.personalCounts || {}) : input.personalCounts, 'personalCounts', 3660, 100000),
       personalDone: normalizeBooleanMaps(input.personalDone === undefined ? (d.personalDone || {}) : input.personalDone, 'personalDone', 3660, 200),
       quran: { pages, days, start, logs },
+      adhkarSource,
       reminders: { enabled: reminderEnabled, morning, evening, lastSent },
       muhasabah,
       activeTab

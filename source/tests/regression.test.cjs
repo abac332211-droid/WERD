@@ -25,6 +25,7 @@ function sampleState(overrides = {}) {
     personalCounts: { [today]: { 'p-1': 5 } },
     personalDone: {},
     quran: { pages: 604, days: 30, start: today, logs: { [today]: 12 } },
+    adhkarSource: 'haddad',
     reminders: { enabled: false, morning: '06:00', evening: '17:00', lastSent: {} },
     muhasabah: { days: {} },
     activeTab: 'today',
@@ -65,6 +66,50 @@ test('state normalizer accepts the supported schema and preserves progress', () 
   assert.equal(result.state.schemaVersion, 4);
 });
 
+test('paused Quran tracking migrates its old active tab and preserves plan/logs in backups', () => {
+  const oldPlan = { pages: 700, days: 45, start: '2026-10-01', logs: { [today]: 18, '2026-11-30': 22 } };
+  const checked = WirdCore.validateState(sampleState({ activeTab: 'quran', quran: oldPlan }));
+  assert.equal(checked.valid, true, checked.error);
+  assert.equal(checked.state.activeTab, 'today');
+  assert.equal(checked.state.quran.pages, oldPlan.pages);
+  assert.equal(checked.state.quran.days, oldPlan.days);
+  assert.equal(checked.state.quran.start, oldPlan.start);
+  assert.equal(checked.state.quran.logs[today], 18);
+  assert.equal(checked.state.quran.logs['2026-11-30'], 22);
+  const backup = WirdCore.createBackup(checked.state, '2026-12-04T00:00:00.000Z');
+  const restored = WirdCore.validateBackup(backup);
+  assert.equal(restored.valid, true, restored.error);
+  assert.equal(restored.state.quran.pages, oldPlan.pages);
+  assert.equal(restored.state.quran.logs[today], 18);
+  assert.equal(restored.state.quran.logs['2026-11-30'], 22);
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.doesNotMatch(html, /id="quranView"|data-tab="quran"|quranSavePages|saveQuranPlan/);
+  assert.doesNotMatch(app, /renderQuran|function addPages|function savePages|function savePlan|quran-plus|quran-minus/);
+});
+
+test('morning/evening adhkar source defaults to Haddad and persists either approved source', () => {
+  const initial = WirdCore.validateState(sampleState());
+  assert.equal(initial.valid, true, initial.error);
+  assert.equal(initial.state.adhkarSource, 'haddad');
+  const haddad = WirdCore.validateState(sampleState({ adhkarSource: 'haddad' }));
+  const nawawi = WirdCore.validateState(sampleState({ adhkarSource: 'nawawi' }));
+  assert.equal(haddad.valid, true, haddad.error);
+  assert.equal(nawawi.valid, true, nawawi.error);
+  const backup = WirdCore.createBackup(nawawi.state, '2026-12-04T00:00:00.000Z');
+  const restored = WirdCore.validateBackup(backup);
+  assert.equal(restored.valid, true, restored.error);
+  assert.equal(restored.state.adhkarSource, 'nawawi');
+  assert.equal(WirdCore.validateState(sampleState({ adhkarSource: 'unapproved' })).valid, false);
+  const sources = require('../adhkar-source-core.js');
+  assert.equal(sources.DEFAULT_SOURCE, 'haddad');
+  assert.equal(sources.getSource('haddad').id, 'haddad');
+  assert.equal(sources.getSource('nawawi').id, 'nawawi');
+  assert.equal(sources.getSource('unknown').id, 'haddad');
+  assert.match(sources.getReminder('morning', 'nawawi').title, /الصباح/);
+  assert.match(sources.getReminder('evening', 'haddad').title, /المساء/);
+});
+
 test('v2 state migrates to v4 and keeps all previously stored Wird data', () => {
   const legacy = sampleState({ schemaVersion: 2 });
   delete legacy.muhasabah;
@@ -98,11 +143,11 @@ test('legacy self-review records are retained only for non-destructive migration
   assert.doesNotMatch(html, /muhasabahView|data-tab="muhasabah"|مكتبة الأذكار السابقة|حصن المسلم/);
   assert.doesNotMatch(html, /muhasabah-core\.js/);
   assert.doesNotMatch(app, /renderMuhasabah|WirdMuhasabah|mutateTodayReview/);
-  assert.match(app, /const valid=\['today','quran','awrad','ihya','settings'\]/);
+  assert.match(app, /const valid=\['today','daily-adhkar','awrad','ihya','settings'\]/);
 });
 
 test('legacy removed tab IDs migrate to today while keeping historical user data', () => {
-  for (const legacyTab of ['adhkar', 'muhasabah']) {
+  for (const legacyTab of ['adhkar', 'muhasabah', 'quran']) {
     const checked = WirdCore.validateState(sampleState({
       activeTab: legacyTab,
       favorites: ['old-favorite'],
@@ -129,6 +174,7 @@ test('legacy dhikr counters and favorites survive state normalization but are no
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.doesNotMatch(html, /id="adhkarView"|data-tab="adhkar"|حصن المسلم|مكتبة الأذكار السابقة/);
+  assert.match(html, /id="daily-adhkarView"/);
   assert.doesNotMatch(app, /\bDHIKR\b|HISN_URL|renderDhikr|copyDhikr|addDhikr/);
 });
 
@@ -310,7 +356,7 @@ test('service worker requires core assets, skips optional failures and preserves
   assert.ok(sw.includes('const OPTIONAL_APP_SHELL = ['));
   assert.ok(sw.includes('key.startsWith(CACHE_PREFIX)'));
   assert.ok(sw.includes("request.method !== 'GET'"));
-  for (const asset of ['./index.html', './app.js', './state-core.js', './ihya-awrad-core.js', './ihya-awrad-ui.js']) {
+  for (const asset of ['./index.html', './app.js', './state-core.js', './adhkar-source-core.js', './ihya-awrad-core.js', './ihya-awrad-ui.js']) {
     assert.ok(sw.includes(asset), 'app shell names required asset ' + asset);
   }
 
@@ -366,7 +412,7 @@ test('service worker requires core assets, skips optional failures and preserves
   }
 });
 
-test('PWA packages the Ihya-centered app without legacy Hisn or Muhasabah screens', () => {
+test('PWA exposes selectable morning/evening sources, keeps Ihya separate and omits the Quran tracker', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
@@ -377,7 +423,8 @@ test('PWA packages the Ihya-centered app without legacy Hisn or Muhasabah screen
   assert.ok(sw.includes(`wird-shell-v${pkg.version}`));
   assert.equal(manifest.lang, 'ar');
   assert.equal(manifest.dir, 'rtl');
-  assert.ok(html.indexOf('state-core.js') < html.indexOf('app.js'));
+  assert.ok(html.indexOf('state-core.js') < html.indexOf('adhkar-source-core.js'));
+  assert.ok(html.indexOf('adhkar-source-core.js') < html.indexOf('app.js'));
   assert.ok(html.indexOf('ihya-awrad-core.js') < html.indexOf('ihya-awrad-ui.js'));
   assert.ok(html.indexOf('ihya-awrad-ui.js') < html.indexOf('app.js'));
   assert.ok(html.indexOf('awrad-core.js') < html.indexOf('app.js'));
@@ -386,19 +433,23 @@ test('PWA packages the Ihya-centered app without legacy Hisn or Muhasabah screen
   assert.ok(html.indexOf('native-bridge.bundle.js') < html.indexOf('native-reminders.js'));
   assert.ok(html.indexOf('native-reminders.js') < html.indexOf('app.js'));
 
+  assert.match(html, /id="daily-adhkarView"/);
+  assert.match(html, /id="adhkarSourceSelect"/);
   assert.match(html, /id="ihyaView"/);
   assert.match(html, /data-tab="ihya"/);
   assert.match(html, /id="ihyaDayList"/);
   assert.match(html, /id="ihyaNightRanks"/);
   assert.match(html, /id="sessionTimerDisplay"/);
+  assert.doesNotMatch(html, /id="quranView"|data-tab="quran"|quranSavePages|saveQuranPlan/);
   assert.doesNotMatch(html, /id="adhkarView"|id="muhasabahView"|data-tab="adhkar"|data-tab="muhasabah"/);
   assert.doesNotMatch(html, /حصن المسلم|مكتبة الأذكار السابقة|محاسبة النفس/);
   assert.doesNotMatch(html, /muhasabah-core\.js|qurancomplex\.gov\.sa/);
   assert.doesNotMatch(app, /\bDHIKR\b|HISN_URL|WirdMuhasabah|renderMuhasabah|QURAN_COMPLEX_URL/);
+  assert.ok(sw.includes('./adhkar-source-core.js'));
   assert.ok(sw.includes('./ihya-awrad-core.js'));
   assert.ok(sw.includes('./ihya-awrad-ui.js'));
 
-  for (const asset of ['./index.html','./styles.css','./state-core.js','./ihya-awrad-core.js','./ihya-awrad-ui.js','./awrad-core.js','./session-core.js','./reminder-core.js','./native-bridge.bundle.js','./native-reminders.js','./app.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png']) {
+  for (const asset of ['./index.html','./styles.css','./state-core.js','./adhkar-source-core.js','./ihya-awrad-core.js','./ihya-awrad-ui.js','./awrad-core.js','./session-core.js','./reminder-core.js','./native-bridge.bundle.js','./native-reminders.js','./app.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png']) {
     assert.ok(fs.existsSync(path.join(root, asset.replace(/^\.\//, ''))), `asset exists: ${asset}`);
     assert.ok(sw.includes(asset), `asset is precached: ${asset}`);
   }
@@ -407,7 +458,7 @@ test('PWA packages the Ihya-centered app without legacy Hisn or Muhasabah screen
 });
 
 test('all first-party JavaScript files pass the Node syntax checker', () => {
-  for (const file of ['state-core.js','ihya-awrad-core.js','ihya-awrad-ui.js','awrad-core.js','session-core.js','reminder-core.js','native-bridge-entry.mjs','native-bridge.bundle.js','native-reminders.js','app.js','sw.js']) {
+  for (const file of ['state-core.js','adhkar-source-core.js','ihya-awrad-core.js','ihya-awrad-ui.js','awrad-core.js','session-core.js','reminder-core.js','native-bridge-entry.mjs','native-bridge.bundle.js','native-reminders.js','app.js','sw.js']) {
     execFileSync(process.execPath, ['--check', path.join(root, file)], { stdio: 'pipe' });
   }
 });
@@ -427,8 +478,8 @@ test('native schedule builds exactly two daily reminders with stable IDs and loc
   assert.deepEqual(items.map(item => item.id), [ReminderCore.MORNING_ID, ReminderCore.EVENING_ID]);
   assert.deepEqual(items[0].schedule, { on: { hour: 5, minute: 30 }, allowWhileIdle: true });
   assert.deepEqual(items[1].schedule, { on: { hour: 18, minute: 45 }, allowWhileIdle: true });
-  assert.equal(items[0].extra.tab, 'ihya');
-  assert.equal(items[1].extra.tab, 'ihya');
+  assert.equal(items[0].extra.tab, 'daily-adhkar');
+  assert.equal(items[1].extra.tab, 'daily-adhkar');
   assert.ok(items.every(item => !('category' in item.extra)));
   assert.ok(items.every(item => item.schedule.allowWhileIdle === true));
   assert.ok(items.every(item => !('at' in item.schedule)));
@@ -573,13 +624,13 @@ test('active navigation keeps aria-current synchronized with the selected tab', 
   assert.match(switchTab[1], /button\.dataset\.tab===tab/);
 });
 
-test('native reminder action is routed only to the Ihya tab', async () => {
+test('native reminder action is routed to the independent morning/evening adhkar tab', async () => {
   const adapter = fs.readFileSync(path.join(root, 'native-reminders.js'), 'utf8');
-  assert.match(adapter, /tab: extra\.tab === 'ihya' \? 'ihya' : 'settings'/);
+  assert.match(adapter, /tab: extra\.tab === 'daily-adhkar' \? 'daily-adhkar' : \(extra\.tab === 'ihya' \? 'ihya' : 'settings'\)/);
   assert.doesNotMatch(adapter, /tab: extra\.tab === 'adhkar'/);
   const reminders = fs.readFileSync(path.join(root, 'reminder-core.js'), 'utf8');
-  assert.match(reminders, /extra: \{ app: 'wird', reminder: 'morning', tab: 'ihya' \}/);
-  assert.match(reminders, /extra: \{ app: 'wird', reminder: 'evening', tab: 'ihya' \}/);
+  assert.match(reminders, /extra: \{ app: 'wird', reminder: 'morning', tab: 'daily-adhkar' \}/);
+  assert.match(reminders, /extra: \{ app: 'wird', reminder: 'evening', tab: 'daily-adhkar' \}/);
   assert.doesNotMatch(reminders, /tab: 'adhkar'/);
 });
 
@@ -886,6 +937,7 @@ test('integrated 1.5.0 release metadata and runtime assets stay aligned', () => 
     const workflow = fs.readFileSync(path.join(root, '..', workflowPath), 'utf8');
     assert.match(workflow, /awrad-core\.js/);
     assert.match(workflow, /session-core\.js/);
+    assert.match(workflow, /adhkar-source-core\.js/);
     assert.match(workflow, /ihya-awrad-core\.js/);
     assert.match(workflow, /ihya-awrad-ui\.js/);
   }
@@ -1185,173 +1237,6 @@ test('production catalog validator rejects duplicate IDs, missing entries and in
     }
   };
   assert.equal(IhyaAwradCore.validateCatalog(badGuidanceReference).valid, false);
-});
-
-
-function extractAppFunction(name) {
-  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  const match = app.match(new RegExp('^function ' + name + '\\([^\\n]*\\)\\s*\\{[\\s\\S]*?^\\}', 'm'));
-  assert.ok(match, 'app function exists: ' + name);
-  return match[0];
-}
-
-function createQuranUiHarness(storage, confirmResult = true) {
-  const stateStore = storeFor(storage);
-  const loaded = stateStore.load(() => sampleState());
-  assert.equal(loaded.persistent, true);
-  const original = JSON.parse(JSON.stringify(loaded.state));
-  let state = JSON.parse(JSON.stringify(loaded.state));
-  const messages = [];
-  const calls = { quran: 0, today: 0, settings: 0, confirms: 0 };
-  const planPages = { value: state.quran.pages };
-  const planDays = { value: state.quran.days };
-  const context = {
-    state,
-    stateStore,
-    startupBlocked: false,
-    startupCorrupt: false,
-    todayKey: () => '2026-12-04',
-    showToast: message => messages.push(message),
-    renderQuran: () => { calls.quran += 1; },
-    renderToday: () => { calls.today += 1; },
-    renderSettings: () => { calls.settings += 1; },
-    confirm: () => { calls.confirms += 1; return confirmResult; },
-    document: {
-      getElementById(id) {
-        if (id === 'planPages') return planPages;
-        if (id === 'planDays') return planDays;
-        return null;
-      }
-    },
-    window: { WirdCore },
-    Number,
-    JSON,
-    Math,
-    Object
-  };
-  vm.runInNewContext([
-    extractAppFunction('saveState'),
-    extractAppFunction('savePages'),
-    extractAppFunction('addPages'),
-    extractAppFunction('savePlan')
-  ].join('\n\n'), context);
-  return {
-    context,
-    original,
-    messages,
-    calls,
-    planPages,
-    planDays,
-    stateStore: context.stateStore,
-    get state() { return context.state; },
-    raw() { return storage.getItem(WirdCore.DEFAULT_KEYS.main); }
-  };
-}
-
-test('Quran UI saving unchanged plan does not write, clear logs or reset the start date', () => {
-  const storage = new MemoryStorage({ [WirdCore.DEFAULT_KEYS.main]: JSON.stringify(sampleState()) });
-  const app = createQuranUiHarness(storage);
-  const before = app.raw();
-  const writesBefore = storage.map.size;
-  app.context.savePlan();
-  assert.equal(app.calls.confirms, 0);
-  assert.equal(app.raw(), before);
-  assert.deepEqual(app.state.quran.logs, app.original.quran.logs);
-  assert.equal(app.state.quran.start, app.original.quran.start);
-  assert.match(app.messages.at(-1), /الخطة لم تتغير/);
-  assert.equal(storage.map.size, writesBefore);
-});
-
-test('Quran UI cancelling a changed plan leaves every saved value untouched', () => {
-  const storage = new MemoryStorage({ [WirdCore.DEFAULT_KEYS.main]: JSON.stringify(sampleState()) });
-  const app = createQuranUiHarness(storage, false);
-  const before = app.raw();
-  app.planPages.value = String(app.original.quran.pages + 1);
-  app.context.savePlan();
-  assert.equal(app.calls.confirms, 1);
-  assert.equal(app.raw(), before);
-  assert.deepEqual(app.state, app.original);
-  assert.equal(app.messages.length, 0);
-});
-
-test('Quran UI confirms a changed plan, resets only the plan ledger and announces one success', () => {
-  const storage = new MemoryStorage({ [WirdCore.DEFAULT_KEYS.main]: JSON.stringify(sampleState()) });
-  const app = createQuranUiHarness(storage, true);
-  app.planPages.value = String(app.original.quran.pages + 1);
-  app.context.savePlan();
-  const saved = JSON.parse(app.raw());
-  assert.equal(saved.quran.pages, app.original.quran.pages + 1);
-  assert.equal(saved.quran.days, app.original.quran.days);
-  assert.equal(saved.quran.start, '2026-12-04');
-  assert.deepEqual(saved.quran.logs, {});
-  assert.equal(app.calls.confirms, 1);
-  assert.equal(app.messages.filter(message => /حُفظت خطة الختمة الجديدة/.test(message)).length, 1);
-  assert.equal(app.messages.length, 1);
-  assert.equal(app.state.quran.start, '2026-12-04');
-});
-
-test('Quran page save success reports one success only after the verified write', () => {
-  const storage = new MemoryStorage({ [WirdCore.DEFAULT_KEYS.main]: JSON.stringify(sampleState()) });
-  const app = createQuranUiHarness(storage);
-  app.context.savePages(22);
-  assert.equal(JSON.parse(app.raw()).quran.logs['2026-12-04'], 22);
-  assert.equal(app.messages.filter(message => /تم حفظ قراءة اليوم/.test(message)).length, 1);
-  assert.equal(app.calls.quran, 1);
-  assert.equal(app.calls.today, 1);
-});
-
-test('Quran page and counter UI failures show no success and render the previous saved state', () => {
-  const storage = new MemoryStorage({ [WirdCore.DEFAULT_KEYS.main]: JSON.stringify(sampleState()) }, key => key === WirdCore.DEFAULT_KEYS.main);
-  const app = createQuranUiHarness(storage);
-  app.context.savePages(37);
-  assert.equal(JSON.parse(app.raw()).quran.logs['2026-12-02'], 12);
-  assert.equal(app.state.quran.logs['2026-12-04'], undefined);
-  assert.doesNotMatch(app.messages.join(' '), /تم حفظ قراءة اليوم/);
-  assert.equal(app.calls.quran, 1);
-  assert.equal(app.calls.today, 1);
-
-  app.context.addPages(1);
-  assert.equal(app.state.quran.logs['2026-12-04'], 1);
-  assert.equal(JSON.parse(app.raw()).quran.logs['2026-12-04'], 1);
-  assert.doesNotMatch(app.messages.join(' '), /تم حفظ قراءة اليوم/);
-  assert.equal(app.calls.quran, 2);
-  assert.equal(app.calls.today, 2);
-});
-
-test('Quran plan storage failure after confirmation never announces a successful plan save', () => {
-  const storage = new MemoryStorage({ [WirdCore.DEFAULT_KEYS.main]: JSON.stringify(sampleState()) }, key => key === WirdCore.DEFAULT_KEYS.main);
-  const app = createQuranUiHarness(storage, true);
-  const before = app.raw();
-  app.planPages.value = String(app.original.quran.pages + 1);
-  app.context.savePlan();
-  assert.equal(app.raw(), before);
-  assert.deepEqual(JSON.parse(JSON.stringify(app.state.quran)), app.original.quran);
-  assert.doesNotMatch(app.messages.join(' '), /حُفظت خطة الختمة الجديدة/);
-  assert.equal(app.calls.quran, 1);
-  assert.equal(app.calls.today, 1);
-});
-
-test('Quran UI displays a durable warning and blocks writes after an unverified rollback', () => {
-  const main = JSON.stringify(sampleState());
-  const backup = JSON.stringify(sampleState({ theme: 'dark' }));
-  const storage = transactionalFaultStorage({
-    [WirdCore.DEFAULT_KEYS.main]: main,
-    [WirdCore.DEFAULT_KEYS.backup]: backup
-  }, {
-    failWrites: [
-      { key: WirdCore.DEFAULT_KEYS.main, count: 1, mode: 'mutate-then-throw' },
-      { key: WirdCore.DEFAULT_KEYS.main, count: 2, mode: 'throw' }
-    ]
-  });
-  const app = createQuranUiHarness(storage);
-  app.context.savePages(41);
-  assert.equal(app.context.startupBlocked, true);
-  assert.doesNotMatch(app.messages.join(' '), /تم حفظ قراءة اليوم/);
-  assert.match(app.messages.join(' '), /أُوقفت الكتابة|تعذّر تأكيد التراجع/);
-  const before = storage.writes.length;
-  app.context.addPages(1);
-  assert.equal(storage.writes.length, before);
-  assert.equal(app.context.startupBlocked, true);
 });
 
 

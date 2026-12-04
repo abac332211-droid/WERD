@@ -9,6 +9,7 @@ const todayKey = () => {
 const defaultState = () => ({
   schemaVersion:4, theme:'light', favorites:[], dailyCounts:{}, personal:[], personalCounts:{}, personalDone:{},
   quran:{pages:604,days:30,start:todayKey(),logs:{}},
+  adhkarSource:'haddad',
   reminders:{enabled:false,morning:'06:00',evening:'17:00',lastSent:{}},
   muhasabah:{days:{}}, activeTab:'today'
 });
@@ -72,7 +73,7 @@ function dateLabel(){
 function render(){
   document.body.classList.toggle('dark',state.theme==='dark');
   renderToday();
-  renderQuran();
+  renderAdhkar();
   renderPersonal();
   renderSessionTimer();
   renderSettings();
@@ -81,7 +82,7 @@ function render(){
   switchTab(state.activeTab,false);
 }
 function switchTab(tab,persist=true){
-  const valid=['today','quran','awrad','ihya','settings'];
+  const valid=['today','daily-adhkar','awrad','ihya','settings'];
   if(!valid.includes(tab))tab='today';
   state.activeTab=tab;
   document.querySelectorAll('.view').forEach(view=>view.classList.toggle('active',view.id===`${tab}View`));
@@ -93,14 +94,10 @@ function switchTab(tab,persist=true){
   });
   saveState();
   if(persist){history.replaceState(null,'',`#${tab}`);window.scrollTo({top:0,behavior:'smooth'});}
+  if(tab==='daily-adhkar')renderAdhkar();
   if(tab==='ihya'&&window.WirdIhyaAwrad)window.WirdIhyaAwrad.render();
 }
 function renderToday(){
-  const plan=state.quran;
-  const goal=Math.ceil(plan.pages/Math.max(1,plan.days));
-  const read=plan.logs[todayKey()]||0;
-  const quranProgress=document.getElementById('todayQuranProgress');
-  if(quranProgress)quranProgress.textContent=`${read} / ${goal}`;
   const personalSummary=WirdAwrad.summarizeDay(
     state.personal,state.personalCounts[todayKey()],state.personalDone[todayKey()]
   );
@@ -108,25 +105,22 @@ function renderToday(){
   if(personalCount)personalCount.textContent=`${personalSummary.done} / ${personalSummary.total}`;
   if(window.WirdIhyaAwrad)window.WirdIhyaAwrad.updateDashboard();
 }
-function renderQuran(){
-  const q=state.quran;
-  const summary=window.WirdCore.getQuranSummary(q,todayKey());
-  const total=summary.total, today=summary.today, elapsed=summary.elapsedDays;
-  const daysLeft=Math.max(0,q.days-elapsed); const target=Math.ceil(q.pages/Math.max(1,q.days));
-  document.getElementById('quranTotalRead').textContent=total;
-  document.getElementById('quranTotalPages').textContent=q.pages;
-  document.getElementById('quranOverallBar').style.width=`${Math.min(100,total/Math.max(1,q.pages)*100)}%`;
-  document.getElementById('quranRemaining').textContent=Math.max(0,q.pages-total);
-  document.getElementById('quranDailyTarget').textContent=target;
-  document.getElementById('quranDaysLeft').textContent=daysLeft;
-  document.getElementById('quranTodayRead').textContent=today;
-  document.getElementById('quranDaysLabel').textContent=`خطة ${q.days} يومًا`;
-  document.getElementById('planPages').value=q.pages;
-  document.getElementById('planDays').value=q.days;
-  document.getElementById('quranCustomPages').value='';
-  document.getElementById('planResult').textContent=`هدفك المقترح: ${target} صفحة يوميًا تقريبًا. يمكنك الزيادة أو التقليل حسب وقتك.`;
-  document.getElementById('quranTodayMessage').textContent=today>=target?'بلغت هدفك اليومي أو تجاوزته، أحسنت.':`بقي ${Math.max(0,target-today)} صفحة لإكمال هدف اليوم.`;
+function renderAdhkar(){
+  const select=document.getElementById('adhkarSourceSelect');
+  if(!select||!window.WirdAdhkarSourceCore)return;
+  const source=window.WirdAdhkarSourceCore.getSource(state.adhkarSource);
+  state.adhkarSource=source.id;
+  select.value=source.id;
+  document.getElementById('adhkarSourceTitle').textContent=source.title;
+  document.getElementById('adhkarSourceSummary').textContent=source.summary;
+  document.getElementById('adhkarSourceNote').textContent=source.note;
+  document.getElementById('adhkarMorningLink').href=source.morningUrl;
+  document.getElementById('adhkarEveningLink').href=source.eveningUrl;
+  const book=document.getElementById('adhkarBookLink');
+  book.href=source.bookUrl;
+  book.querySelector('strong').textContent=source.bookLabel;
 }
+
 function awradButton(label, className, action, id, extra = {}) {
   const button = document.createElement('button');
   button.type = 'button';
@@ -607,35 +601,11 @@ function renderSettings(){
   document.getElementById('eveningTime').value=state.reminders.evening||'17:00';
   const nativeMode=!!(window.WirdNativeReminders&&window.WirdNativeReminders.isNative());
   document.getElementById('reminderStatus').textContent=state.reminders.enabled
-    ? (nativeMode ? (nativeReminderStatus || 'جارٍ التحقق من التذكيرات المجدولة على الجهاز…') : 'التذكير يعمل عند بقاء صفحة التطبيق نشطة؛ لا يعمل بعد إغلاق المتصفح.')
+    ? (nativeMode ? (nativeReminderStatus || 'جارٍ التحقق من تذكيرات أذكار الصباح والمساء على الجهاز…') : 'التذكير يعمل عند بقاء صفحة التطبيق نشطة؛ لا يعمل بعد إغلاق المتصفح.')
     : 'التذكير غير مفعّل.';
   if(startupNotice){document.getElementById('backupStatus').textContent=startupNotice;document.getElementById('backupStatus').classList.add('integrity-warning');}
   if(startupBlocked){document.getElementById('backupStatus').textContent='وضع حماية: توجد عملية استرداد متوقفة لم تُحسم. احتفظ ببيانات المتصفح ولا تمسحها.';}
   else if(startupCorrupt){document.getElementById('backupStatus').textContent='تنبيه سلامة: تعذّر التحقق من الحفظ المحلي. يمكنك استيراد نسخة احتياطية سليمة؛ لن نكتب فوق البيانات التالفة قبل نجاح الاستيراد.';}
-}
-function addPages(amount){
-  const q=state.quran; const current=q.logs[todayKey()]||0; q.logs[todayKey()]=Math.max(0,Math.min(2000,current+amount));
-  if(!saveState()){renderQuran();renderToday();return;}
-  renderQuran();renderToday();
-}
-function savePages(value){
-  const n=Number(value); if(!Number.isInteger(n)||n<0||n>2000){showToast('أدخل عددًا صحيحًا بين 0 و2000.');return;}
-  state.quran.logs[todayKey()]=n;
-  if(!saveState()){renderQuran();renderToday();return;}
-  renderQuran();renderToday();showToast('تم حفظ قراءة اليوم.');
-}
-function savePlan(){
-  const pages=Number(document.getElementById('planPages').value), days=Number(document.getElementById('planDays').value);
-  if(!Number.isInteger(pages)||pages<1||pages>2000||!Number.isInteger(days)||days<1||days>365){showToast('تحقق من عدد الصفحات والأيام.');return;}
-  const change=window.WirdCore.createQuranPlan(state.quran,pages,days,todayKey());
-  if(!change.changed){
-    showToast('الخطة لم تتغير؛ احتفظنا بسجل القراءة الحالي.');
-    return;
-  }
-  if(!confirm('تغيير الخطة سيبدأ خطة جديدة؛ لن ينتقل سجل القراءة السابق إلى الخطة الجديدة. هل تتابع؟'))return;
-  state.quran=change.plan;
-  if(!saveState()){renderQuran();renderToday();return;}
-  renderQuran();renderToday();showToast('حُفظت خطة الختمة الجديدة.');
 }
 function maybeRemind(){
   // Native Android/iOS reminders are scheduled by the operating system.
@@ -647,7 +617,8 @@ function maybeRemind(){
   for(const kind of ['morning','evening']){
     if(time===state.reminders[kind] && state.reminders.lastSent?.[kind]!==today){
       try{
-        new Notification(kind==='morning'?'حان وقت أوراد النهار من الإحياء':'حان وقت أوراد الليل من الإحياء',{body:'افتح قسم أوراد الإحياء وتابع ترتيب الوقت كما ورد في الكتاب.',icon:'icon.svg'});
+        const reminder=window.WirdAdhkarSourceCore.getReminder(kind,state.adhkarSource);
+        new Notification(reminder.title,{body:reminder.body,icon:'icon.svg'});
         state.reminders.lastSent=state.reminders.lastSent||{};
         state.reminders.lastSent[kind]=today;
         saveState();
@@ -696,10 +667,10 @@ async function saveReminders(){
     }
     
     nativeReminderStatus=enabled
-      ? 'جُدولت تذكيرات أوراد النهار والليل من الإحياء على الجهاز. قد يؤخرها وضع توفير الطاقة أو قيود النظام؛ لم نطلب صلاحية المنبهات الدقيقة.'
-      : 'أُلغيت تذكيرات الإحياء المجدولة على الجهاز.';
+      ? 'جُدولت تذكيرات أذكار الصباح والمساء على الجهاز. قد يؤخرها وضع توفير الطاقة أو قيود النظام؛ لم نطلب صلاحية المنبهات الدقيقة.'
+      : 'أُلغيت تذكيرات أذكار الصباح والمساء المجدولة على الجهاز.';
     clearInterval(reminderCheck);renderSettings();
-    showToast(enabled?'تمت جدولة التذكيرات على الجهاز.':'تم إيقاف تذكيرات الإحياء.');return;
+    showToast(enabled?'تمت جدولة تذكيرات الصباح والمساء على الجهاز.':'تم إيقاف تذكيرات الصباح والمساء.');return;
   }
 
   if(enabled){
@@ -747,7 +718,7 @@ async function restoreNativeReminderSchedules(){
   try{
     const result=await window.WirdNativeReminders.sync(state.reminders,{requestPermission:false});
     nativeReminderStatus=result.ok
-      ? (state.reminders.enabled?'تذكيرات الصباح والمساء مجدولة على الجهاز. قد يؤخرها وضع توفير الطاقة أو قيود النظام.':'لا توجد تذكيرات من وِرد مجدولة على الجهاز.')
+      ? (state.reminders.enabled?'تذكيرات أذكار الصباح والمساء مجدولة على الجهاز. قد يؤخرها وضع توفير الطاقة أو قيود النظام.':'لا توجد تذكيرات من وِرد مجدولة على الجهاز.')
       : (result.code==='permission-denied'?'إذن الإشعارات غير ممنوح؛ فعّله من إعدادات الجهاز.':'تعذّر التحقق من التذكيرات المجدولة؛ افتح الإعدادات وأعد حفظها.');
   }catch(_){nativeReminderStatus='تعذّر التحقق من التذكيرات؛ أعد حفظ الإعدادات بعد التحقق من صلاحية الإشعارات.';}
   renderSettings();
@@ -825,8 +796,6 @@ document.addEventListener('click',event=>{
   if(!action)return;
   const id=action.dataset.id;
   switch(action.dataset.action){
-    case 'quran-plus':addPages(1);break;
-    case 'quran-minus':addPages(-1);break;
     case 'wird-delta':
     case 'wird-toggle-done':
     case 'wird-set-count':
@@ -901,14 +870,14 @@ document.getElementById('awradSelectedDate').addEventListener('change',event=>{
   }
   awradSelectedDate=selected;renderPersonal();
 });
-document.getElementById('quranSavePages').addEventListener('click',()=>{const v=document.getElementById('quranCustomPages').value;if(v.trim()===''){showToast('أدخل عدد الصفحات أولًا.');return;}savePages(v);});
-document.getElementById('quranCustomPages').addEventListener('keydown',e=>{if(e.key==='Enter'){if(e.currentTarget.value.trim()===''){showToast('أدخل عدد الصفحات أولًا.');return;}savePages(e.currentTarget.value);}});
-document.getElementById('saveQuranPlan').addEventListener('click',savePlan);
-document.getElementById('resetQuranPlan').addEventListener('click',()=>{
-  if(!confirm('ستبدأ خطة جديدة من 604 صفحات خلال 30 يومًا وسيُصفّر سجل الختمة الحالي. هل تتابع؟'))return;
-  state.quran={pages:604,days:30,start:todayKey(),logs:{}};
-  if(!saveState()){renderQuran();renderToday();return;}
-  renderQuran();renderToday();showToast('تمت إعادة ضبط الخطة.');
+document.getElementById('adhkarSourceSelect').addEventListener('change',event=>{
+  const next=event.currentTarget.value;
+  if(!window.WirdAdhkarSourceCore.isSourceId(next)){renderAdhkar();return;}
+  const previous=state.adhkarSource;
+  state.adhkarSource=next;
+  if(!saveState()){state.adhkarSource=previous;renderAdhkar();return;}
+  renderAdhkar();
+  showToast('تم حفظ مرجع أذكار الصباح والمساء.');
 });
 document.getElementById('saveReminders').addEventListener('click',saveReminders);
 document.querySelectorAll('[data-session-timer-mode]').forEach(button => button.addEventListener('click', () => changeSessionTimerMode(button.dataset.sessionTimerMode)));
@@ -920,7 +889,8 @@ document.getElementById('sessionTimerReset').addEventListener('click', resetSess
 document.getElementById('testReminder').addEventListener('click',sendTestReminder);
 window.addEventListener('wird:native-notification-action',event=>{
   const detail=event.detail||{};
-  if(detail.tab==='ihya')switchTab('ihya');
+  if(detail.tab==='daily-adhkar')switchTab('daily-adhkar');
+  else if(detail.tab==='ihya')switchTab('ihya');
   else switchTab('settings');
 });
 document.getElementById('exportData').addEventListener('click',exportBackup);

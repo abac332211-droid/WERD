@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#123b32">
-  <meta name="description" content="وِرد — تطبيق عربي لترتيب الأوراد كما وردت في إحياء علوم الدين، مع متابعة القرآن وأدوات شخصية مستقلة.">
+  <meta name="description" content="وِرد — أذكار الصباح والمساء من مراجع مختارة، وأوراد الإحياء وأدوات شخصية مستقلة.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
   <title>وِرد — صاحبك على الطاعة</title>
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -20,7 +20,7 @@
     <header class="topbar">
       <a class="brand" href="#today" aria-label="وِرد - الرئيسية" data-tab="today">
         <span class="brand-mark" aria-hidden="true">و</span>
-        <span><strong>وِرد</strong><small>أوراد إحياء علوم الدين</small></span>
+        <span><strong>وِرد</strong><small>أذكار وأوراد موثقة</small></span>
       </a>
       <div class="top-actions">
         <button class="icon-btn" id="themeToggle" type="button" title="تبديل المظهر" aria-label="تبديل المظهر">◐</button>
@@ -34,16 +34,16 @@
           <div class="welcome-copy">
             <span class="eyebrow">مساحة عبادتك اليومية</span>
             <h1 id="todayHeading">السلام عليك، حيّ على وِردك</h1>
-            <p>ترتيب الأوراد كما عرضه أبو حامد الغزالي في «إحياء علوم الدين»، مع أدوات شخصية مساندة لا تنشئ أذكارًا أو أعدادًا من عندها.</p>
+            <p>أذكار صباح ومساء من مرجع تختاره، مع مساحة مستقلة لأوراد الإحياء وأورادك الشخصية.</p>
           </div>
           <div class="ornament" aria-hidden="true">۞</div>
         </div>
         <div class="date-line" id="todayDate"></div>
         <div class="dashboard-grid">
           
-          <button class="dash-card" data-tab="quran">
-            <span class="dash-icon">۞</span><span class="dash-title">ورد القرآن</span>
-            <strong id="todayQuranProgress">0 / 20</strong><small>صفحة من هدفك اليومي</small>
+          <button class="dash-card" data-tab="daily-adhkar">
+            <span class="dash-icon">۞</span><span class="dash-title">أذكار الصباح والمساء</span>
+            <strong>مرجع مختار</strong><small>الورد اللطيف أو الأذكار للنووي</small>
           </button>
           <button class="dash-card" data-tab="awrad">
             <span class="dash-icon">◎</span><span class="dash-title">أورادي الخاصة</span>
@@ -56,7 +56,7 @@
           
         </div>
         <section class="section-block">
-          <div class="section-heading"><div><span class="eyebrow">المصدر المعتمد</span><h2>أوراد من إحياء علوم الدين</h2></div><button class="text-btn" data-tab="ihya">فتح أوراد الإحياء ←</button></div>
+          <div class="section-heading"><div><span class="eyebrow">مرجع مستقل</span><h2>أوراد من إحياء علوم الدين</h2></div><button class="text-btn" data-tab="ihya">فتح أوراد الإحياء ←</button></div>
           <div class="suggested-card">
             <p class="suggested-text">سبعة أوراد للنهار، وأربعة لليل، وورد مستقل للنوم.</p>
             <p class="helper-text">يعرض قسم الإحياء الفترات والكلمات العشر والمراتب مع إحالات الصفحات المطبوعة.</p>
@@ -67,30 +67,36 @@
 
       
 
-      <section id="quranView" class="view" aria-labelledby="quranHeading">
-        <div class="page-heading"><span class="eyebrow">خطة مرنة للختمة</span><h1 id="quranHeading">ورد القرآن</h1><p>خطّط لقراءتك، وسجّل ما أنجزته، وتابع ختمتك دون ضغط.</p></div>
-        <div class="quran-feature">
-          <div class="quran-feature-top"><span>ختمتك الحالية</span><span class="pill" id="quranDaysLabel">خطة 30 يومًا</span></div>
-          <div class="big-number"><strong id="quranTotalRead">0</strong><span> / <span id="quranTotalPages">604</span> صفحة</span></div>
-          <div class="progress-track"><span id="quranOverallBar" style="width:0%"></span></div>
-          <div class="quran-stats"><div><strong id="quranRemaining">604</strong><small>صفحة متبقية</small></div><div><strong id="quranDailyTarget">21</strong><small>هدفك اليومي</small></div><div><strong id="quranDaysLeft">30</strong><small>يوم متبقٍ بالخطة</small></div></div>
+      <section id="daily-adhkarView" class="view" aria-labelledby="dailyAdhkarHeading">
+        <div class="page-heading">
+          <span class="eyebrow">مرجع الصباح والمساء</span>
+          <h1 id="dailyAdhkarHeading">أذكار الصباح والمساء</h1>
+          <p>اختر أحد المرجعين، وسيفتح التطبيق النص من مصدره بدل إنشاء صياغة أو قائمة من عنده.</p>
+        </div>
+        <div class="panel settings-panel">
+          <div class="section-heading compact">
+            <div><span class="eyebrow">المصدر المعتمد</span><h2 id="adhkarSourceTitle">الورد اللطيف للإمام عبد الله بن علوي الحداد</h2></div>
+          </div>
+          <label class="field" for="adhkarSourceSelect">اختر مرجع أذكار الصباح والمساء
+            <select id="adhkarSourceSelect">
+              <option value="haddad">الورد اللطيف — الإمام الحداد</option>
+              <option value="nawawi">كتاب الأذكار — الإمام النووي</option>
+            </select>
+          </label>
+          <p id="adhkarSourceSummary" class="helper-text"></p>
+          <div class="button-row adhkar-source-links">
+            <a id="adhkarMorningLink" class="btn btn-primary" href="https://www.mashraba.org/read/wird-latif" target="_blank" rel="noopener noreferrer">فتح أذكار الصباح</a>
+            <a id="adhkarEveningLink" class="btn btn-secondary" href="https://www.mashraba.org/read/wird-latif" target="_blank" rel="noopener noreferrer">فتح أذكار المساء</a>
+          </div>
+          <a id="adhkarBookLink" class="external-resource" href="https://www.awrad.online/522/%D8%A7%D9%84%D9%88%D8%B1%D8%AF-%D8%A7%D9%84%D9%84%D8%B7%D9%8A%D9%81-%D9%84%D9%84%D8%A7%D9%85%D8%A7%D9%85-%D8%A7%D9%84%D8%AD%D8%AF%D8%A7%D8%AF/" target="_blank" rel="noopener noreferrer">
+            <span class="resource-icon" aria-hidden="true">📖</span><span><strong>فتح نص المرجع</strong><small>النسخة الخارجية للمطالعة</small></span><span class="resource-arrow" aria-hidden="true">←</span>
+          </a>
+          <div id="adhkarSourceNote" class="integrity-note" role="note"></div>
         </div>
         <div class="panel">
-          <div class="section-heading compact"><div><h2>تسجيل قراءة اليوم</h2><p>حدّث مقدار ما قرأته اليوم.</p></div><span class="today-chip">اليوم</span></div>
-          <div class="daily-reading"><button class="round-step" data-action="quran-minus" aria-label="إنقاص صفحة">−</button><div class="reading-count"><strong id="quranTodayRead">0</strong><span>صفحة اليوم</span></div><button class="round-step primary" data-action="quran-plus" aria-label="إضافة صفحة">+</button></div>
-          <div class="field-row"><label for="quranCustomPages">أدخل عدد الصفحات التي قرأتها</label><div class="inline-form"><input type="number" min="0" max="2000" id="quranCustomPages" inputmode="numeric" placeholder="مثلاً 5"><button class="btn btn-primary" id="quranSavePages">حفظ</button></div></div>
-          <div id="quranTodayMessage" class="helper-text">ابدأ بما تيسر، وسجّل إنجازك.</div>
+          <h2>ضابط اعتماد النص</h2>
+          <p class="helper-text">يحفظ وِرد اختيارك فقط، ويفتح نص المصدر المختار. لا يدمج الكتابين ولا يختصرهما ولا يغيّر ألفاظهما. تضمين النص كاملًا داخل التطبيق مؤجل حتى تُحدد طبعة معتمدة وتُقابل الألفاظ والأعداد على صفحاتها.</p>
         </div>
-        <div class="panel plan-panel">
-          <div class="section-heading compact"><div><h2>إعداد الخطة</h2><p>تتكيّف الخطة مع وقتك.</p></div><button class="text-btn" id="resetQuranPlan">إعادة ضبط الخطة</button></div>
-          <div class="form-grid">
-            <label class="field">عدد صفحات المصحف<input type="number" id="planPages" min="1" max="2000" value="604"></label>
-            <label class="field">مدة الختمة بالأيام<input type="number" id="planDays" min="1" max="365" value="30"></label>
-          </div>
-          <div class="plan-result" id="planResult">هدفك المقترح: 21 صفحة يوميًا تقريبًا.</div>
-          <button class="btn btn-primary full" id="saveQuranPlan">حفظ الخطة</button>
-        </div>
-        <p class="disclaimer-note">هذا القسم أداة لمتابعة مقدار قراءتك للقرآن فقط، وليس مصحفًا رقميًا ولا ينسب نص القرآن أو أحكامه إلى كتاب الإحياء. استخدم مصحفًا موثوقًا من اختيارك، ثم أدخل عدد صفحاته في إعداد الخطة.</p>
       </section>
 
       <section id="awradView" class="view" aria-labelledby="awradHeading">
@@ -149,7 +155,6 @@
               <label class="field">التصنيف
                 <select name="kind">
                   <option value="dhikr">ذكر</option>
-                  <option value="quran">قراءة قرآنية</option>
                   <option value="dua">دعاء</option>
                   <option value="personal">ورد شخصي</option>
                 </select>
@@ -184,8 +189,8 @@
         <div class="panel settings-panel">
           <h2>التذكير بالأوراد</h2>
           <p class="helper-text">في نسخة Android المبنية عبر Capacitor تُجدول التذكيرات محليًا بواسطة نظام الجهاز، فتستطيع الظهور مع إغلاق واجهة التطبيق بعد منح الإذن. في نسخة المتصفح يقتصر التذكير على وقت بقاء الصفحة نشطة. قد يؤخر النظام الإشعار بسبب توفير الطاقة أو قيود الجهاز.</p>
-          <label class="toggle-row"><span><strong>تفعيل تذكيرات الأوراد</strong><small>موعدان تختارهما للتنبيه إلى أوراد النهار والليل في كتاب الإحياء.</small></span><input type="checkbox" id="reminderEnabled"></label>
-          <div class="form-grid"><label class="field">تذكير أوراد النهار<input type="time" id="morningTime" value="06:00"></label><label class="field">تذكير أوراد الليل<input type="time" id="eveningTime" value="17:00"></label></div>
+          <label class="toggle-row"><span><strong>تفعيل تذكيرات الأوراد</strong><small>موعدان تختارهما للتنبيه إلى أذكار الصباح والمساء من المصدر المحدد.</small></span><input type="checkbox" id="reminderEnabled"></label>
+          <div class="form-grid"><label class="field">تذكير أذكار الصباح<input type="time" id="morningTime" value="06:00"></label><label class="field">تذكير أذكار المساء<input type="time" id="eveningTime" value="17:00"></label></div>
           <button class="btn btn-secondary full" id="saveReminders">حفظ وجدولة التذكيرات</button>
           <button class="btn btn-ghost full" id="testReminder" type="button">اختبار الإشعار</button>
           <div id="reminderStatus" class="helper-text" role="status" aria-live="polite"></div>
@@ -199,9 +204,9 @@
           <h2>المراجع ومنهج المحتوى</h2>
           <ul class="reference-list">
           </ul>
-          <div class="integrity-note"><strong>مبدأ المحتوى:</strong> المرجع التعبدي المعروض في هذا الإصدار هو «إحياء علوم الدين» ضمن المقتطف المتاح فقط. لا نضيف نصًا أو عددًا أو فضلًا أو توقيتًا من مصدر آخر، والأوراد الشخصية التي يكتبها المستخدم لا تُنسب إلى الكتاب.</div>
+          <div class="integrity-note"><strong>مبدأ المحتوى:</strong> أذكار الصباح والمساء من المرجع الذي يختاره المستخدم بين الورد اللطيف وكتاب الأذكار. ويظل قسم الإحياء مستقلًا بمواضعه، ولا تُنسب الأوراد الشخصية إلى أي كتاب.</div>
         </div>
-        <div class="about-line">وِرد · الإصدار 1.5.0 · محور المحتوى: إحياء علوم الدين.</div>
+        <div class="about-line">وِرد · الإصدار 1.5.0 · أذكار من مراجع مختارة وأوراد الإحياء.</div>
       </section>
     <section id="ihyaView" class="view" aria-labelledby="ihyaHeading">
         <div class="page-heading">
@@ -286,7 +291,7 @@
     <nav class="bottom-nav" aria-label="التنقل الرئيسي">
       <button class="nav-item active" data-tab="today" aria-current="page"><span aria-hidden="true">⌂</span><small>اليوم</small></button>
       
-      <button class="nav-item" data-tab="quran"><span aria-hidden="true">۞</span><small>القرآن</small></button>
+      <button class="nav-item" data-tab="daily-adhkar"><span aria-hidden="true">۞</span><small>الأذكار</small></button>
       <button class="nav-item" data-tab="awrad"><span aria-hidden="true">◎</span><small>أورادي</small></button>
       <button class="nav-item" data-tab="ihya"><span aria-hidden="true">۞</span><small>الإحياء</small></button>
       
@@ -295,6 +300,7 @@
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="state-core.js" defer></script>
+  <script src="adhkar-source-core.js" defer></script>
   <script src="ihya-awrad-core.js" defer></script>
   <script src="ihya-awrad-ui.js" defer></script>
   <script src="awrad-core.js" defer></script>

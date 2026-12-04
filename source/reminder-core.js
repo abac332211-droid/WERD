@@ -27,19 +27,19 @@
     return [
       {
         id: MORNING_ID,
-        title: 'حان وقت أوراد النهار من الإحياء',
-        body: 'افتح قسم أوراد الإحياء وتابع ترتيب الوقت كما ورد في الكتاب.',
+        title: 'حان وقت أذكار الصباح',
+        body: 'افتح قسم أذكار الصباح في وِرد لقراءة المرجع الذي اخترته.',
         schedule: { on: morning, allowWhileIdle: true },
         channelId: CHANNEL_ID,
-        extra: { app: 'wird', reminder: 'morning', tab: 'ihya' }
+        extra: { app: 'wird', reminder: 'morning', tab: 'daily-adhkar' }
       },
       {
         id: EVENING_ID,
-        title: 'حان وقت أوراد الليل من الإحياء',
-        body: 'افتح قسم أوراد الإحياء وتابع ترتيب الوقت كما ورد في الكتاب.',
+        title: 'حان وقت أذكار المساء',
+        body: 'افتح قسم أذكار المساء في وِرد لقراءة المرجع الذي اخترته.',
         schedule: { on: evening, allowWhileIdle: true },
         channelId: CHANNEL_ID,
-        extra: { app: 'wird', reminder: 'evening', tab: 'ihya' }
+        extra: { app: 'wird', reminder: 'evening', tab: 'daily-adhkar' }
       }
     ];
   }
@@ -79,8 +79,8 @@
       if (opts.platform === 'android' && typeof plugin.createChannel === 'function') {
         await plugin.createChannel({
           id: CHANNEL_ID,
-          name: 'تذكيرات أوراد الإحياء',
-          description: 'تنبيه إلى أوراد النهار والليل في إحياء علوم الدين',
+          name: 'تذكيرات أذكار الصباح والمساء',
+          description: 'تنبيه إلى أذكار الصباح والمساء من المصدر المختار',
           importance: 4,
           visibility: 0,
           vibration: true,
@@ -116,8 +116,8 @@
     if (platform === 'android' && typeof plugin.createChannel === 'function') {
       await plugin.createChannel({
         id: CHANNEL_ID,
-        name: 'تذكيرات أوراد الإحياء',
-        description: 'تنبيه إلى أوراد النهار والليل في إحياء علوم الدين',
+        name: 'تذكيرات أذكار الصباح والمساء',
+        description: 'تنبيه إلى أذكار الصباح والمساء من المصدر المختار',
         importance: 4,
         visibility: 0,
         vibration: true,

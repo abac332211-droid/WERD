@@ -2,12 +2,13 @@
  * Cache ownership is namespaced so this PWA never deletes caches belonging
  * to other applications hosted on the same origin.
  */
-const CACHE_NAME = 'wird-shell-v1.5.0-audit1';
+const CACHE_NAME = 'wird-shell-v1.5.0-audit2';
 const CACHE_PREFIX = 'wird-shell-';
 const REQUIRED_APP_SHELL = [
   './index.html',
   './styles.css',
   './state-core.js',
+  './adhkar-source-core.js',
   './ihya-awrad-core.js',
   './ihya-awrad-ui.js',
   './awrad-core.js',

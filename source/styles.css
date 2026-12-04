@@ -221,3 +221,5 @@ body.dark .ihya-guidance{background:var(--surface-2)}
   .ihya-intro .wird-period-totals{gap:5px}
   .ihya-intro .wird-period-totals span{padding:5px 8px}
 }
+
+.adhkar-source-links a{text-decoration:none}.adhkar-source-links{align-items:stretch}.adhkar-source-links a{flex:1;text-align:center;min-width:135px}
