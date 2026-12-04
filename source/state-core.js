@@ -376,22 +376,63 @@
     const keys = Object.assign({}, DEFAULT_KEYS, options && options.keys ? options.keys : {});
     let lastKnownState = null;
     let persistenceAvailable = true;
+    let blockedSnapshot = null;
 
     function get(key) { return storage.getItem(key); }
     function put(key, value) {
       if (value === null || value === undefined) storage.removeItem(key);
-      else storage.setItem(key, value);
-      return get(key) === (value === null || value === undefined ? null : String(value));
+      else storage.setItem(key, String(value));
+      const expected = value === null || value === undefined ? null : String(value);
+      return get(key) === expected;
     }
     function remove(key) { storage.removeItem(key); return get(key) === null; }
-    function stateRaw(state) { return JSON.stringify(normalizeState(state)); }
 
+    // A rollback is proved only by comparing a fresh read of both keys with
+    // the exact bytes captured before the transaction (including null).
     function restoreSnapshot(snapshot) {
+      const expectedMain = snapshot.main === null ? null : String(snapshot.main);
+      const expectedBackup = snapshot.backup === null ? null : String(snapshot.backup);
+      const write = (key, value) => {
+        try {
+          if (value === null) storage.removeItem(key);
+          else storage.setItem(key, value);
+        } catch (_) {
+          // A failed write may still have changed storage; read-back is authoritative.
+        }
+      };
+      write(keys.main, expectedMain);
+      write(keys.backup, expectedBackup);
+      let actualMain, actualBackup;
       try {
-        const okMain = put(keys.main, snapshot.main);
-        const okBackup = put(keys.backup, snapshot.backup);
-        return okMain && okBackup;
-      } catch (_) { return false; }
+        actualMain = get(keys.main);
+        actualBackup = get(keys.backup);
+      } catch (_) {
+        return { ok: false, mainVerified: false, backupVerified: false };
+      }
+      const mainVerified = actualMain === expectedMain;
+      const backupVerified = actualBackup === expectedBackup;
+      return { ok: mainVerified && backupVerified, mainVerified, backupVerified };
+    }
+
+    function recoverPersistence() {
+      if (persistenceAvailable) return { ok: true, recovered: false, state: lastKnownState };
+      if (!blockedSnapshot) {
+        return { ok: false, blocked: true, error: 'No verified transaction snapshot is available for recovery.' };
+      }
+      const restored = restoreSnapshot(blockedSnapshot);
+      if (!restored.ok) {
+        return { ok: false, blocked: true, error: 'Previous storage values could not be restored and verified.' };
+      }
+      const baseline = blockedSnapshot.main === null
+        ? validateState(lastKnownState)
+        : parseStored(blockedSnapshot.main);
+      if (!baseline.valid) {
+        return { ok: false, blocked: true, error: 'Restored main state did not validate.' };
+      }
+      lastKnownState = baseline.state;
+      persistenceAvailable = true;
+      blockedSnapshot = null;
+      return { ok: true, recovered: true, state: lastKnownState };
     }
 
     function recoverInterruptedImport() {
@@ -403,13 +444,22 @@
       if (!snapshot || !Object.prototype.hasOwnProperty.call(snapshot, 'main') || !Object.prototype.hasOwnProperty.call(snapshot, 'backup')) {
         return { recovered: false, blocked: true, notice: 'ملف التراجع غير مكتمل؛ لم تُجرَ تغييرات تلقائية على بياناتك.' };
       }
-      if (!restoreSnapshot(snapshot)) return { recovered: false, blocked: true, notice: 'فشل التحقق من استرجاع الحالة السابقة؛ بقيت بيانات الاسترداد محفوظة.' };
+      if (!restoreSnapshot(snapshot).ok) return { recovered: false, blocked: true, notice: 'فشل التحقق من استرجاع الحالة السابقة؛ بقيت بيانات الاسترداد محفوظة.' };
       try { remove(keys.importMarker); remove(keys.preImport); } catch (_) { /* safe orphan snapshot */ }
       return { recovered: true, blocked: false, notice: 'اكتُشفت عملية استيراد غير مكتملة، وأُعيدت الحالة السابقة.' };
     }
 
     function load(defaultFactory) {
       const defaults = typeof defaultFactory === 'function' ? defaultFactory() : (defaultFactory || {});
+      if (blockedSnapshot) {
+        return {
+          state: lastKnownState || normalizeState(defaults),
+          notice: 'الحفظ متوقف بعد تعذر إثبات التراجع؛ استخدم مسار الاسترداد المخصص أو أعد تشغيل التطبيق بعد حفظ نسخة البيانات.',
+          persistent: false,
+          blocked: true,
+          recovered: false
+        };
+      }
       try {
         const recovery = recoverInterruptedImport();
         if (recovery.blocked) {
@@ -494,18 +544,34 @@
         persistenceAvailable = true;
         return { ok: true, state: lastKnownState, rolledBack: false };
       } catch (error) {
-        let rolledBack = false;
-        try {
-          const mainOk = put(keys.main, previousMain);
-          const backupOk = put(keys.backup, previousBackup);
-          rolledBack = mainOk && backupOk;
-        } catch (_) { rolledBack = false; }
-        if (!rolledBack) persistenceAvailable = false;
-        return { ok: false, error: error.message, state: lastKnownState, rolledBack, blocked: !rolledBack };
+        const rollback = restoreSnapshot({ main: previousMain, backup: previousBackup });
+        if (!rollback.ok) {
+          persistenceAvailable = false;
+          blockedSnapshot = { main: previousMain, backup: previousBackup };
+        }
+        return {
+          ok: false,
+          error: error.message,
+          state: lastKnownState,
+          rolledBack: rollback.ok,
+          rollbackVerified: rollback.ok,
+          rollbackDetails: { main: rollback.mainVerified, backup: rollback.backupVerified },
+          status: rollback.ok ? 'save_failed_rolled_back' : 'save_failed_rollback_unverified',
+          blocked: !rollback.ok
+        };
       }
     }
 
     function importState(input) {
+      if (blockedSnapshot) {
+        return {
+          ok: false,
+          error: 'Import is blocked because a previous rollback could not be verified. Use recoverPersistence first.',
+          rolledBack: false,
+          blocked: true,
+          status: 'persistence_blocked'
+        };
+      }
       let next;
       try { next = normalizeState(input); }
       catch (error) { return { ok: false, error: `validation: ${error.message}`, rolledBack: true }; }
@@ -529,21 +595,31 @@
         persistenceAvailable = true;
         return { ok: true, state: checked.state, rolledBack: false };
       } catch (error) {
-        let rolledBack = false;
-        if (snapshot) rolledBack = restoreSnapshot(snapshot);
-        if (rolledBack) {
-          try { remove(keys.importMarker); remove(keys.preImport); } catch (_) { /* recovery can clean later */ }
-          lastKnownState = snapshot.main === null ? null : parseStored(snapshot.main).state || lastKnownState;
+        const rollback = snapshot
+          ? restoreSnapshot(snapshot)
+          : { ok: false, mainVerified: false, backupVerified: false };
+        if (rollback.ok) {
+          try { remove(keys.importMarker); remove(keys.preImport); } catch (_) { /* safe orphan snapshot */ }
+          lastKnownState = snapshot.main === null ? lastKnownState : (parseStored(snapshot.main).state || lastKnownState);
         } else {
           persistenceAvailable = false;
+          if (snapshot) blockedSnapshot = snapshot;
         }
-        return { ok: false, error: error.message, rolledBack, blocked: !rolledBack };
+        return {
+          ok: false,
+          error: error.message,
+          rolledBack: rollback.ok,
+          rollbackVerified: rollback.ok,
+          rollbackDetails: { main: rollback.mainVerified, backup: rollback.backupVerified },
+          blocked: !rollback.ok,
+          status: rollback.ok ? 'import_failed_rolled_back' : 'import_failed_rollback_unverified'
+        };
       }
     }
 
-    function getStatus() { return { persistent: persistenceAvailable, keys: Object.assign({}, keys) }; }
+    function getStatus() { return { persistent: persistenceAvailable, blocked: !!blockedSnapshot || !persistenceAvailable, keys: Object.assign({}, keys) }; }
 
-    return Object.freeze({ load, save, importState, getStatus, keys: Object.assign({}, keys) });
+    return Object.freeze({ load, save, importState, recoverPersistence, getStatus, keys: Object.assign({}, keys) });
   }
 
   return Object.freeze({

@@ -615,7 +615,7 @@ function savePlan(){
     showToast('الخطة لم تتغير؛ احتفظنا بسجل القراءة الحالي.');
     return;
   }
-  if(!confirm('تغيير الخطة سيبدأ ختمة جديدة ويصفّر سجل الخطة الحالي. هل تتابع؟'))return;
+  if(!confirm('تغيير الخطة سيبدأ خطة جديدة؛ لن ينتقل سجل القراءة السابق إلى الخطة الجديدة. هل تتابع؟'))return;
   state.quran=change.plan;
   if(!saveState()){renderQuran();renderToday();return;}
   renderQuran();renderToday();showToast('حُفظت خطة الختمة الجديدة.');

@@ -784,3 +784,161 @@ test('manual count edit accepts ordinary numeric digits', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.ok(app.includes(String.raw`if (!/^\d+$/.test(clean)) {`));
 });
+
+
+test('Quran plan no-op preserves the exact plan, logs and start date', () => {
+  const current = sampleState().quran;
+  const same = WirdCore.createQuranPlan(current, current.pages, current.days, '2026-12-04');
+  assert.equal(same.changed, false);
+  assert.equal(same.plan, current);
+  assert.deepEqual(same.plan.logs, current.logs);
+  assert.equal(same.plan.start, today);
+
+  const changed = WirdCore.createQuranPlan(current, current.pages + 1, current.days, '2026-12-04');
+  assert.equal(changed.changed, true);
+  assert.equal(changed.plan.start, '2026-12-04');
+  assert.deepEqual(changed.plan.logs, {});
+});
+
+function transactionalFaultStorage(initial, fault = {}) {
+  const map = new Map(Object.entries(initial || {}));
+  const writes = [];
+  let mainReadMismatchUsed = false;
+  const storage = {
+    writes,
+    getItem(key) {
+      if (fault.mismatchMainReadOnce && key === WirdCore.DEFAULT_KEYS.main &&
+          writes.some(item => item.key === key) && !mainReadMismatchUsed) {
+        mainReadMismatchUsed = true;
+        return '{"not":"the stored main value"}';
+      }
+      return map.has(key) ? map.get(key) : null;
+    },
+    setItem(key, value) {
+      const count = writes.filter(item => item.key === key).length + 1;
+      const rule = (fault.failWrites || []).find(item => item.key === key && item.count === count);
+      writes.push({ key, value: String(value), count });
+      if (rule && rule.mode === 'mutate-then-throw') {
+        map.set(key, String(value));
+        throw new Error('simulated write failure after mutation');
+      }
+      if (rule && rule.mode === 'throw') throw new Error('simulated write failure');
+      map.set(key, String(value));
+    },
+    removeItem(key) {
+      const count = writes.filter(item => item.key === key).length + 1;
+      writes.push({ key, value: null, count });
+      const rule = (fault.failRemoves || []).find(item => item.key === key && item.count === count);
+      if (rule) throw new Error('simulated remove failure');
+      map.delete(key);
+    },
+    peek(key) { return map.has(key) ? map.get(key) : null; }
+  };
+  return storage;
+}
+
+function seededTransactionStore(fault) {
+  const main = JSON.stringify(sampleState());
+  const backup = JSON.stringify(sampleState({ theme: 'dark' }));
+  const storage = transactionalFaultStorage({
+    [WirdCore.DEFAULT_KEYS.main]: main,
+    [WirdCore.DEFAULT_KEYS.backup]: backup
+  }, fault);
+  const store = storeFor(storage);
+  const loaded = store.load(() => sampleState());
+  assert.equal(loaded.persistent, true);
+  return { storage, store, main, backup };
+}
+
+test('save failure with successful rollback verifies exact main and backup bytes', () => {
+  const setup = seededTransactionStore({
+    failWrites: [{ key: WirdCore.DEFAULT_KEYS.main, count: 1, mode: 'mutate-then-throw' }]
+  });
+  const result = setup.store.save(sampleState({ theme: 'dark' }));
+  assert.equal(result.ok, false);
+  assert.equal(result.status, 'save_failed_rolled_back');
+  assert.equal(result.rolledBack, true);
+  assert.equal(result.rollbackVerified, true);
+  assert.equal(setup.storage.peek(WirdCore.DEFAULT_KEYS.main), setup.main);
+  assert.equal(setup.storage.peek(WirdCore.DEFAULT_KEYS.backup), setup.backup);
+  assert.equal(setup.store.getStatus().persistent, true);
+});
+
+test('save failure with unverifiable main restore permanently blocks save and import', () => {
+  const setup = seededTransactionStore({
+    failWrites: [
+      { key: WirdCore.DEFAULT_KEYS.main, count: 1, mode: 'mutate-then-throw' },
+      { key: WirdCore.DEFAULT_KEYS.main, count: 2, mode: 'throw' }
+    ]
+  });
+  const result = setup.store.save(sampleState({ theme: 'dark' }));
+  assert.equal(result.ok, false);
+  assert.equal(result.status, 'save_failed_rollback_unverified');
+  assert.equal(result.rollbackVerified, false);
+  assert.equal(result.blocked, true);
+  assert.equal(setup.store.getStatus().persistent, false);
+  const writesBefore = setup.storage.writes.length;
+  assert.equal(setup.store.save(sampleState({ theme: 'dark' })).blocked, true);
+  assert.equal(setup.store.importState(sampleState({ theme: 'dark' })).blocked, true);
+  assert.equal(setup.storage.writes.length, writesBefore);
+  assert.equal(setup.storage.peek(WirdCore.DEFAULT_KEYS.backup), setup.backup);
+});
+
+test('save failure with unverifiable backup restore blocks all later writes', () => {
+  const setup = seededTransactionStore({
+    failWrites: [
+      { key: WirdCore.DEFAULT_KEYS.main, count: 1, mode: 'mutate-then-throw' },
+      { key: WirdCore.DEFAULT_KEYS.backup, count: 2, mode: 'throw' }
+    ]
+  });
+  const result = setup.store.save(sampleState({ theme: 'dark' }));
+  assert.equal(result.ok, false);
+  assert.equal(result.status, 'save_failed_rollback_unverified');
+  assert.equal(result.rollbackDetails.main, true);
+  assert.equal(result.rollbackDetails.backup, false);
+  assert.equal(setup.store.getStatus().persistent, false);
+  const writesBefore = setup.storage.writes.length;
+  assert.equal(setup.store.save(sampleState()).blocked, true);
+  assert.equal(setup.storage.writes.length, writesBefore);
+});
+
+test('apparent successful write with failed read-back is reported as a verified rollback', () => {
+  const setup = seededTransactionStore({ mismatchMainReadOnce: true });
+  const result = setup.store.save(sampleState({ theme: 'dark' }));
+  assert.equal(result.ok, false);
+  assert.equal(result.status, 'save_failed_rolled_back');
+  assert.equal(result.rollbackVerified, true);
+  assert.equal(setup.storage.peek(WirdCore.DEFAULT_KEYS.main), setup.main);
+  assert.equal(setup.storage.peek(WirdCore.DEFAULT_KEYS.backup), setup.backup);
+});
+
+test('rollback verifies absent keys as null and keeps first-run storage empty after failure', () => {
+  const storage = transactionalFaultStorage({}, {
+    failWrites: [{ key: WirdCore.DEFAULT_KEYS.main, count: 1, mode: 'mutate-then-throw' }]
+  });
+  const store = storeFor(storage);
+  store.load(() => sampleState());
+  const result = store.save(sampleState({ theme: 'dark' }));
+  assert.equal(result.status, 'save_failed_rolled_back');
+  assert.equal(result.rollbackVerified, true);
+  assert.equal(storage.peek(WirdCore.DEFAULT_KEYS.main), null);
+  assert.equal(storage.peek(WirdCore.DEFAULT_KEYS.backup), null);
+});
+
+test('explicit recovery restores and verifies the exact pre-failure snapshot before lifting block', () => {
+  const setup = seededTransactionStore({
+    failWrites: [
+      { key: WirdCore.DEFAULT_KEYS.main, count: 1, mode: 'mutate-then-throw' },
+      { key: WirdCore.DEFAULT_KEYS.main, count: 2, mode: 'throw' }
+    ]
+  });
+  setup.store.save(sampleState({ theme: 'dark' }));
+  assert.equal(setup.store.getStatus().persistent, false);
+  const recovered = setup.store.recoverPersistence();
+  assert.equal(recovered.ok, true);
+  assert.equal(recovered.recovered, true);
+  assert.equal(setup.store.getStatus().persistent, true);
+  assert.equal(setup.storage.peek(WirdCore.DEFAULT_KEYS.main), setup.main);
+  assert.equal(setup.storage.peek(WirdCore.DEFAULT_KEYS.backup), setup.backup);
+  assert.equal(setup.store.save(sampleState({ theme: 'dark' })).ok, true);
+});
