@@ -303,13 +303,66 @@ test('startup recovers an interrupted import before loading state', () => {
   assert.equal(storage.getItem(WirdCore.DEFAULT_KEYS.preImport), null);
 });
 
-test('service worker deletes only caches belonging to Wird and skips missing precache assets', () => {
+test('service worker requires core assets, skips optional failures and preserves the previous shell on failed install', async () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("const CACHE_NAME = 'wird-shell-v1.5.0'"));
-  assert.match(sw, /key\.startsWith\(CACHE_PREFIX\)/);
-  assert.doesNotMatch(sw, /keys\.filter\(k\s*=>\s*k\s*!==\s*CACHE_NAME\)/);
-  assert.match(sw, /cache\.add\(asset\)\.catch/);
-  assert.match(sw, /request\.method !== 'GET'/);
+  assert.match(sw, /const REQUIRED_APP_SHELL = \\[/);
+  assert.match(sw, /const OPTIONAL_APP_SHELL = \\[/);
+  assert.match(sw, /key\\.startsWith\\(CACHE_PREFIX\\)/);
+  assert.match(sw, /request\\.method !== 'GET'/);
+  for (const asset of ['./index.html', './app.js', './state-core.js', './ihya-awrad-core.js', './ihya-awrad-ui.js']) {
+    assert.ok(sw.includes(asset), 'app shell names required asset ' + asset);
+  }
+
+  async function runInstall(failRequired, failOptional) {
+    const handlers = Object.create(null);
+    const cacheName = (sw.match(/const CACHE_NAME = '([^']+)'/) || [])[1];
+    const names = new Set(['wird-shell-v1.4.9-good']);
+    const removed = [];
+    let requiredAssets = [];
+    const cache = {
+      async addAll(assets) {
+        requiredAssets = assets.slice();
+        if (failRequired && assets.includes(failRequired)) throw new Error('required asset unavailable: ' + failRequired);
+        names.add(cacheName);
+      },
+      async add(asset) {
+        if (failOptional && asset === failOptional) throw new Error('optional asset unavailable: ' + asset);
+      }
+    };
+    const caches = {
+      async open(name) { names.add(name); return cache; },
+      async delete(name) { removed.push(name); names.delete(name); return true; },
+      async keys() { return Array.from(names); }
+    };
+    const self = {
+      location: { origin: 'https://werd.test' },
+      clients: { async claim() {} },
+      async skipWaiting() {}
+    };
+    self.addEventListener = (name, handler) => { handlers[name] = handler; };
+    vm.runInNewContext(sw, { self, caches, console });
+    let pending;
+    handlers.install({ waitUntil(promise) { pending = promise; } });
+    try {
+      await pending;
+      return { ok: true, names, removed, requiredAssets, cacheName };
+    } catch (error) {
+      return { ok: false, error, names, removed, requiredAssets, cacheName };
+    }
+  }
+
+  const optionalFailure = await runInstall(null, './icon-512.png');
+  assert.equal(optionalFailure.ok, true, 'an optional image failure must not prevent installation');
+  assert.ok(optionalFailure.requiredAssets.includes('./app.js'));
+  assert.ok(optionalFailure.requiredAssets.includes('./state-core.js'));
+  assert.ok(optionalFailure.names.has(optionalFailure.cacheName));
+
+  for (const required of ['./app.js', './state-core.js']) {
+    const failed = await runInstall(required, null);
+    assert.equal(failed.ok, false, 'installation must fail when ' + required + ' is missing');
+    assert.ok(failed.removed.includes(failed.cacheName), 'the incomplete new cache is removed');
+    assert.ok(failed.names.has('wird-shell-v1.4.9-good'), 'previous good cache remains untouched');
+  }
 });
 
 test('PWA packages the Ihya-centered app without legacy Hisn or Muhasabah screens', () => {
