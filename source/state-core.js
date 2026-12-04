@@ -61,6 +61,41 @@
     return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d;
   }
 
+  function localDateKey(date) {
+    const value = date || new Date();
+    return value.getFullYear() + '-' + String(value.getMonth() + 1).padStart(2, '0') + '-' +
+      String(value.getDate()).padStart(2, '0');
+  }
+
+  function dateOrdinal(key) {
+    const parts = key.split('-').map(Number);
+    return Math.floor(Date.UTC(parts[0], parts[1] - 1, parts[2]) / 86400000);
+  }
+
+  function createQuranPlan(current, pages, days, startDate) {
+    const start = startDate || localDateKey();
+    if (!Number.isSafeInteger(pages) || pages < 1 || pages > 2000 ||
+        !Number.isSafeInteger(days) || days < 1 || days > 365 || !isDateKey(start)) {
+      throw new WirdValidationError('Invalid Quran plan values', 'quran.plan');
+    }
+    const changed = pages !== current.pages || days !== current.days;
+    return { changed, plan: changed ? { pages, days, start, logs: {} } : current };
+  }
+
+  function getQuranSummary(quran, today) {
+    const currentDate = today || localDateKey();
+    if (!isDateKey(currentDate)) throw new WirdValidationError('Invalid summary date', 'quran.today');
+    const logs = quran && isPlainObject(quran.logs) ? quran.logs : {};
+    let total = 0;
+    for (const [date, count] of Object.entries(logs)) {
+      if (isDateKey(date) && date <= currentDate && Number.isSafeInteger(count) && count >= 0) total += count;
+    }
+    const start = quran && isDateKey(quran.start) ? quran.start : currentDate;
+    const elapsedDays = Math.max(0, dateOrdinal(currentDate) - dateOrdinal(start));
+    const todayCount = Number.isSafeInteger(logs[currentDate]) && logs[currentDate] >= 0 ? logs[currentDate] : 0;
+    return { total, today: todayCount, elapsedDays };
+  }
+
   function isTime(value) {
     if (typeof value !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return false;
     return true;
@@ -254,6 +289,7 @@
     const logs = Object.create(null);
     for (const [date, count] of ownEntries(q.logs === undefined ? {} : q.logs, 'quran.logs', 5000)) {
       if (!isDateKey(date)) throw new WirdValidationError('Invalid Quran log date', `quran.logs.${date}`);
+      if (date > localDateKey()) throw new WirdValidationError('Future Quran log date is not allowed', `quran.logs.${date}`);
       logs[date] = finiteInt(count, 0, 2000, `quran.logs.${date}`);
     }
 
@@ -429,6 +465,15 @@
     }
 
     function save(input) {
+      if (!persistenceAvailable) {
+        return {
+          ok: false,
+          error: 'Persistence is blocked because a prior rollback or recovery could not be verified.',
+          state: lastKnownState,
+          rolledBack: false,
+          blocked: true
+        };
+      }
       let next;
       try { next = normalizeState(input); }
       catch (error) { return { ok: false, error: `validation: ${error.message}`, state: lastKnownState, rolledBack: true }; }
@@ -455,7 +500,8 @@
           const backupOk = put(keys.backup, previousBackup);
           rolledBack = mainOk && backupOk;
         } catch (_) { rolledBack = false; }
-        return { ok: false, error: error.message, state: lastKnownState, rolledBack };
+        if (!rolledBack) persistenceAvailable = false;
+        return { ok: false, error: error.message, state: lastKnownState, rolledBack, blocked: !rolledBack };
       }
     }
 
@@ -488,8 +534,10 @@
         if (rolledBack) {
           try { remove(keys.importMarker); remove(keys.preImport); } catch (_) { /* recovery can clean later */ }
           lastKnownState = snapshot.main === null ? null : parseStored(snapshot.main).state || lastKnownState;
+        } else {
+          persistenceAvailable = false;
         }
-        return { ok: false, error: error.message, rolledBack };
+        return { ok: false, error: error.message, rolledBack, blocked: !rolledBack };
       }
     }
 
@@ -505,6 +553,8 @@
     WirdValidationError,
     isDateKey,
     isTime,
+    createQuranPlan,
+    getQuranSummary,
     normalizeState,
     normalizeMuhasabah,
     validateState,

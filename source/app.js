@@ -38,14 +38,21 @@ let awradFilter = 'all';
 let awradShowArchived = false;
 
 function saveState(){
-  if(startupBlocked || startupCorrupt){
-    showToast('الحفظ متوقف حفاظًا على بيانات الاسترداد؛ استورد نسخة سليمة من إعدادات التطبيق.');
+  if(startupBlocked || startupCorrupt || !stateStore.getStatus().persistent){
+    showToast('الحفظ متوقف حفاظًا على بيانات الاسترداد؛ احتفظ ببيانات المتصفح ولا تمسحها.');
     return false;
   }
   const result=stateStore.save(state);
   if(!result.ok){
     if(result.state) state=result.state;
-    showToast('تعذّر التحقق من الحفظ؛ أُبقيت آخر حالة سليمة. صدّر نسخة احتياطية.');
+    if(result.rolledBack===false || result.blocked){
+      startupBlocked=true;
+      startupNotice='فشل التحقق من استعادة الحالة السابقة بعد تعذر الحفظ؛ أُوقفت الكتابة في هذه الجلسة حفاظًا على البيانات. احتفظ ببيانات المتصفح ولا تمسحها.';
+      renderSettings();
+    }
+    showToast(result.rolledBack===false
+      ? 'تعذّر تأكيد التراجع؛ أُوقفت الكتابة حفاظًا على بياناتك.'
+      : 'تعذّر التحقق من الحفظ؛ أُبقيت آخر حالة سليمة.');
     return false;
   }
   state=result.state;
@@ -102,8 +109,9 @@ function renderToday(){
   if(window.WirdIhyaAwrad)window.WirdIhyaAwrad.updateDashboard();
 }
 function renderQuran(){
-  const q=state.quran; const total=Object.values(q.logs||{}).reduce((a,b)=>a+Math.max(0,Number(b)||0),0); const today=q.logs[todayKey()]||0;
-  const elapsed=Math.max(0,Math.floor((new Date(todayKey()+'T00:00:00')-new Date((q.start||todayKey())+'T00:00:00'))/86400000));
+  const q=state.quran;
+  const summary=window.WirdCore.getQuranSummary(q,todayKey());
+  const total=summary.total, today=summary.today, elapsed=summary.elapsedDays;
   const daysLeft=Math.max(0,q.days-elapsed); const target=Math.ceil(q.pages/Math.max(1,q.days));
   document.getElementById('quranTotalRead').textContent=total;
   document.getElementById('quranTotalPages').textContent=q.pages;
@@ -503,7 +511,7 @@ function syncSessionTimerTicker() {
   } else if (sessionTimerInterval) { clearInterval(sessionTimerInterval); sessionTimerInterval = null; }
 }
 function renderSessionTimer(snapshot) {
-  const view = snapshot || SessionCore.snapshot(sessionTimerState, Date.now()), current = view.state;
+  const view = snapshot || SessionCore.snapshot(sessionTimerState, SessionCore.now()), current = view.state;
   const runningOrPaused = current.status === 'running' || current.status === 'paused';
   const display = document.getElementById('sessionTimerDisplay'), status = document.getElementById('sessionTimerStatus');
   const start = document.getElementById('sessionTimerStart'), pause = document.getElementById('sessionTimerPause');
@@ -540,7 +548,7 @@ function commitSessionTimer(next, notice) {
   renderSessionTimer(); syncSessionTimerTicker(); return true;
 }
 function tickSessionTimer(announce) {
-  const view = SessionCore.snapshot(sessionTimerState, Date.now());
+  const view = SessionCore.snapshot(sessionTimerState, SessionCore.now());
   if (view.state.status !== sessionTimerState.status) {
     const wasRunning = sessionTimerState.status === 'running';
     sessionTimerState = view.state;
@@ -552,16 +560,16 @@ function tickSessionTimer(announce) {
   renderSessionTimer(view);
 }
 function startSessionTimer() {
-  const next = SessionCore.start(sessionTimerState, Date.now());
+  const next = SessionCore.start(sessionTimerState, SessionCore.now());
   if (!next) return showToast('أعد ضبط الجلسة المنتهية قبل البدء من جديد.');
   commitSessionTimer(next, '');
 }
 function pauseSessionTimer() {
-  const next = SessionCore.pause(sessionTimerState, Date.now());
+  const next = SessionCore.pause(sessionTimerState, SessionCore.now());
   if (next) commitSessionTimer(next, 'المؤقت متوقف مؤقتًا. يمكنك استئنافه.');
 }
 function finishSessionTimer() {
-  const next = SessionCore.finish(sessionTimerState, Date.now());
+  const next = SessionCore.finish(sessionTimerState, SessionCore.now());
   if (next && commitSessionTimer(next, 'أُنهِيت الجلسة. لا تُسجل مدتها تلقائيًا.')) showToast('تم إنهاء الجلسة.');
 }
 function resetSessionTimer() { commitSessionTimer(SessionCore.reset(sessionTimerState), ''); }
@@ -590,18 +598,27 @@ function renderSettings(){
 }
 function addPages(amount){
   const q=state.quran; const current=q.logs[todayKey()]||0; q.logs[todayKey()]=Math.max(0,Math.min(2000,current+amount));
-  saveState();renderQuran();renderToday();
+  if(!saveState()){renderQuran();renderToday();return;}
+  renderQuran();renderToday();
 }
 function savePages(value){
   const n=Number(value); if(!Number.isInteger(n)||n<0||n>2000){showToast('أدخل عددًا صحيحًا بين 0 و2000.');return;}
-  state.quran.logs[todayKey()]=n;saveState();renderQuran();renderToday();showToast('تم حفظ قراءة اليوم.');
+  state.quran.logs[todayKey()]=n;
+  if(!saveState()){renderQuran();renderToday();return;}
+  renderQuran();renderToday();showToast('تم حفظ قراءة اليوم.');
 }
 function savePlan(){
   const pages=Number(document.getElementById('planPages').value), days=Number(document.getElementById('planDays').value);
   if(!Number.isInteger(pages)||pages<1||pages>2000||!Number.isInteger(days)||days<1||days>365){showToast('تحقق من عدد الصفحات والأيام.');return;}
-  const changed=pages!==state.quran.pages||days!==state.quran.days;
-  if(changed && !confirm('تغيير الخطة سيبدأ ختمة جديدة ويصفّر سجل الخطة الحالي. هل تتابع؟'))return;
-  state.quran={pages,days,start:todayKey(),logs:{}};saveState();renderQuran();renderToday();showToast('حُفظت خطة الختمة الجديدة.');
+  const change=window.WirdCore.createQuranPlan(state.quran,pages,days,todayKey());
+  if(!change.changed){
+    showToast('الخطة لم تتغير؛ احتفظنا بسجل القراءة الحالي.');
+    return;
+  }
+  if(!confirm('تغيير الخطة سيبدأ ختمة جديدة ويصفّر سجل الخطة الحالي. هل تتابع؟'))return;
+  state.quran=change.plan;
+  if(!saveState()){renderQuran();renderToday();return;}
+  renderQuran();renderToday();showToast('حُفظت خطة الختمة الجديدة.');
 }
 function maybeRemind(){
   // Native Android/iOS reminders are scheduled by the operating system.
@@ -870,7 +887,12 @@ document.getElementById('awradSelectedDate').addEventListener('change',event=>{
 document.getElementById('quranSavePages').addEventListener('click',()=>{const v=document.getElementById('quranCustomPages').value;if(v.trim()===''){showToast('أدخل عدد الصفحات أولًا.');return;}savePages(v);});
 document.getElementById('quranCustomPages').addEventListener('keydown',e=>{if(e.key==='Enter'){if(e.currentTarget.value.trim()===''){showToast('أدخل عدد الصفحات أولًا.');return;}savePages(e.currentTarget.value);}});
 document.getElementById('saveQuranPlan').addEventListener('click',savePlan);
-document.getElementById('resetQuranPlan').addEventListener('click',()=>{if(!confirm('ستبدأ خطة جديدة من 604 صفحات خلال 30 يومًا وسيُصفّر سجل الختمة الحالي. هل تتابع؟'))return;state.quran={pages:604,days:30,start:todayKey(),logs:{}};saveState();renderQuran();renderToday();showToast('تمت إعادة ضبط الخطة.');});
+document.getElementById('resetQuranPlan').addEventListener('click',()=>{
+  if(!confirm('ستبدأ خطة جديدة من 604 صفحات خلال 30 يومًا وسيُصفّر سجل الختمة الحالي. هل تتابع؟'))return;
+  state.quran={pages:604,days:30,start:todayKey(),logs:{}};
+  if(!saveState()){renderQuran();renderToday();return;}
+  renderQuran();renderToday();showToast('تمت إعادة ضبط الخطة.');
+});
 document.getElementById('saveReminders').addEventListener('click',saveReminders);
 document.querySelectorAll('[data-session-timer-mode]').forEach(button => button.addEventListener('click', () => changeSessionTimerMode(button.dataset.sessionTimerMode)));
 document.getElementById('sessionTimerDuration').addEventListener('change', event => changeSessionTimerDuration(event.target.value));
