@@ -20,11 +20,11 @@
       id: 'nawawi',
       title: 'كتاب الأذكار للإمام يحيى بن شرف النووي',
       summary: 'باب ما يقال عند الصباح وعند المساء من كتاب الأذكار.',
-      morningUrl: 'https://www.ibnalarabi.com/books/nawawi-athkar.php?id=7',
-      eveningUrl: 'https://www.ibnalarabi.com/books/nawawi-athkar.php?id=7',
+      morningUrl: 'https://d1.islamhouse.com/data/ar/ih_books/single_01/ar_AnNawawia_Supplications.pdf#page=176',
+      eveningUrl: 'https://d1.islamhouse.com/data/ar/ih_books/single_01/ar_AnNawawia_Supplications.pdf#page=176',
       bookUrl: 'https://islamhouse.com/ar/books/2431/',
-      bookLabel: 'فتح كتاب الأذكار ونسخته PDF',
-      note: 'يعرض الرابط باب أذكار الصباح والمساء، ويتاح رابط آخر لنسخة عربية من الكتاب. ينبغي تثبيت الطبعة المعتمدة ومقابلة ألفاظ الباب عليها قبل تضمين النص داخل التطبيق.'
+      bookLabel: 'صفحة الكتاب وبيانات الطبعة',
+      note: 'صفحة IslamHouse تعرّف بالكتاب للإمام النووي، وتعرض المراجع والناشر وفهرس باب أذكار الصباح والمساء. رابط PDF يفتح عند الصفحة المطبوعة 176؛ تبقى مقابلة النص على طبعة يعتمدها المشروع مطلوبة قبل تضمينه داخل التطبيق.'
     })
   });
   function isSourceId(value) {

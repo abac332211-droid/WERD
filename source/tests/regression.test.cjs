@@ -105,6 +105,8 @@ test('morning/evening adhkar source defaults to Haddad and persists either appro
   assert.equal(sources.DEFAULT_SOURCE, 'haddad');
   assert.equal(sources.getSource('haddad').id, 'haddad');
   assert.equal(sources.getSource('nawawi').id, 'nawawi');
+  assert.match(sources.getSource('nawawi').morningUrl, /^https:\/\/d1\.islamhouse\.com\//);
+  assert.match(sources.getSource('nawawi').bookUrl, /^https:\/\/islamhouse\.com\/ar\/books\/2431\//);
   assert.equal(sources.getSource('unknown').id, 'haddad');
   assert.match(sources.getReminder('morning', 'nawawi').title, /الصباح/);
   assert.match(sources.getReminder('evening', 'haddad').title, /المساء/);
