@@ -1181,7 +1181,8 @@ function extractAppFunction(name) {
 }
 
 function createQuranUiHarness(storage, confirmResult = true) {
-  const loaded = storeFor(storage).load(() => sampleState());
+  const stateStore = storeFor(storage);
+  const loaded = stateStore.load(() => sampleState());
   assert.equal(loaded.persistent, true);
   const original = JSON.parse(JSON.stringify(loaded.state));
   let state = JSON.parse(JSON.stringify(loaded.state));
@@ -1191,7 +1192,7 @@ function createQuranUiHarness(storage, confirmResult = true) {
   const planDays = { value: state.quran.days };
   const context = {
     state,
-    stateStore: storeFor(storage),
+    stateStore,
     startupBlocked: false,
     startupCorrupt: false,
     todayKey: () => '2026-12-04',
