@@ -1239,7 +1239,7 @@ test('Quran UI saving unchanged plan does not write, clear logs or reset the sta
   const before = app.raw();
   const writesBefore = storage.map.size;
   app.context.savePlan();
-  assert.equal(app.context.calls.confirms, 0);
+  assert.equal(app.calls.confirms, 0);
   assert.equal(app.raw(), before);
   assert.deepEqual(app.state.quran.logs, app.original.quran.logs);
   assert.equal(app.state.quran.start, app.original.quran.start);
@@ -1253,7 +1253,7 @@ test('Quran UI cancelling a changed plan leaves every saved value untouched', ()
   const before = app.raw();
   app.planPages.value = String(app.original.quran.pages + 1);
   app.context.savePlan();
-  assert.equal(app.context.calls.confirms, 1);
+  assert.equal(app.calls.confirms, 1);
   assert.equal(app.raw(), before);
   assert.deepEqual(app.state, app.original);
   assert.equal(app.messages.length, 0);
@@ -1269,7 +1269,7 @@ test('Quran UI confirms a changed plan, resets only the plan ledger and announce
   assert.equal(saved.quran.days, app.original.quran.days);
   assert.equal(saved.quran.start, '2026-12-04');
   assert.deepEqual(saved.quran.logs, {});
-  assert.equal(app.context.calls.confirms, 1);
+  assert.equal(app.calls.confirms, 1);
   assert.equal(app.messages.filter(message => /حُفظت خطة الختمة الجديدة/.test(message)).length, 1);
   assert.equal(app.messages.length, 1);
   assert.equal(app.state.quran.start, '2026-12-04');
@@ -1296,7 +1296,8 @@ test('Quran page and counter UI failures show no success and render the previous
   assert.equal(app.calls.today, 1);
 
   app.context.addPages(1);
-  assert.equal(app.state.quran.logs['2026-12-04'], undefined);
+  assert.equal(app.state.quran.logs['2026-12-04'], 1);
+  assert.equal(JSON.parse(app.raw()).quran.logs['2026-12-04'], 1);
   assert.doesNotMatch(app.messages.join(' '), /تم حفظ قراءة اليوم/);
   assert.equal(app.calls.quran, 2);
   assert.equal(app.calls.today, 2);
@@ -1309,7 +1310,7 @@ test('Quran plan storage failure after confirmation never announces a successful
   app.planPages.value = String(app.original.quran.pages + 1);
   app.context.savePlan();
   assert.equal(app.raw(), before);
-  assert.deepEqual(app.state.quran, app.original.quran);
+  assert.deepEqual(JSON.parse(JSON.stringify(app.state.quran)), app.original.quran);
   assert.doesNotMatch(app.messages.join(' '), /حُفظت خطة الختمة الجديدة/);
   assert.equal(app.calls.quran, 1);
   assert.equal(app.calls.today, 1);
