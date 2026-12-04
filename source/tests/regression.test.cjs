@@ -935,10 +935,16 @@ test('Quran plan no-op preserves the exact plan, logs and start date', () => {
 function transactionalFaultStorage(initial, fault = {}) {
   const map = new Map(Object.entries(initial || {}));
   const writes = [];
+  const reads = [];
   let mainReadMismatchUsed = false;
   const storage = {
     writes,
+    reads,
     getItem(key) {
+      const count = reads.filter(item => item.key === key).length + 1;
+      reads.push({ key, count });
+      const readFault = (fault.failReads || []).find(item => item.key === key && item.count === count);
+      if (readFault) throw new Error('simulated read failure');
       if (fault.mismatchMainReadOnce && key === WirdCore.DEFAULT_KEYS.main &&
           writes.some(item => item.key === key) && !mainReadMismatchUsed) {
         mainReadMismatchUsed = true;
@@ -1337,4 +1343,25 @@ test('Quran UI displays a durable warning and blocks writes after an unverified 
   app.context.addPages(1);
   assert.equal(storage.writes.length, before);
   assert.equal(app.context.startupBlocked, true);
+});
+
+
+test('failed snapshot read does not delete prior keys and locks future save/import attempts', () => {
+  const setup = seededTransactionStore({
+    failReads: [{ key: WirdCore.DEFAULT_KEYS.backup, count: 1 }]
+  });
+  const beforeMain = setup.storage.peek(WirdCore.DEFAULT_KEYS.main);
+  const beforeBackup = setup.storage.peek(WirdCore.DEFAULT_KEYS.backup);
+  const writesBefore = setup.storage.writes.length;
+  const result = setup.store.save(sampleState({ theme: 'dark' }));
+  assert.equal(result.ok, false);
+  assert.equal(result.status, 'save_failed_rollback_unverified');
+  assert.equal(result.rollbackVerified, false);
+  assert.equal(result.blocked, true);
+  assert.equal(setup.storage.peek(WirdCore.DEFAULT_KEYS.main), beforeMain);
+  assert.equal(setup.storage.peek(WirdCore.DEFAULT_KEYS.backup), beforeBackup);
+  assert.equal(setup.storage.writes.length, writesBefore);
+  assert.equal(setup.store.getStatus().blocked, true);
+  assert.equal(setup.store.save(sampleState()).blocked, true);
+  assert.equal(setup.store.importState(sampleState()).blocked, true);
 });

@@ -383,6 +383,7 @@
     let lastKnownState = null;
     let persistenceAvailable = true;
     let blockedSnapshot = null;
+    let recoveryLocked = false;
 
     function get(key) { return storage.getItem(key); }
     function put(key, value) {
@@ -423,7 +424,7 @@
     function recoverPersistence() {
       if (persistenceAvailable) return { ok: true, recovered: false, state: lastKnownState };
       if (!blockedSnapshot) {
-        return { ok: false, blocked: true, error: 'No verified transaction snapshot is available for recovery.' };
+        return { ok: false, blocked: true, error: 'No verified transaction snapshot is available for recovery; reload only after preserving the browser data.' };
       }
       const restored = restoreSnapshot(blockedSnapshot);
       if (!restored.ok) {
@@ -437,6 +438,7 @@
       }
       lastKnownState = baseline.state;
       persistenceAvailable = true;
+      recoveryLocked = false;
       blockedSnapshot = null;
       return { ok: true, recovered: true, state: lastKnownState };
     }
@@ -446,11 +448,22 @@
       if (marker !== '1') return { recovered: false, blocked: false };
       let snapshot;
       try { snapshot = JSON.parse(get(keys.preImport) || 'null'); }
-      catch (_) { return { recovered: false, blocked: true, notice: 'تعذر استرداد عملية استيراد متوقفة؛ احتفظ بملفات المتصفح ولا تمسح بياناته.' }; }
+      catch (_) {
+        persistenceAvailable = false;
+        recoveryLocked = true;
+        return { recovered: false, blocked: true, notice: 'تعذر استرداد عملية استيراد متوقفة؛ احتفظ بملفات المتصفح ولا تمسح بياناته.' };
+      }
       if (!snapshot || !Object.prototype.hasOwnProperty.call(snapshot, 'main') || !Object.prototype.hasOwnProperty.call(snapshot, 'backup')) {
+        persistenceAvailable = false;
+        recoveryLocked = true;
         return { recovered: false, blocked: true, notice: 'ملف التراجع غير مكتمل؛ لم تُجرَ تغييرات تلقائية على بياناتك.' };
       }
-      if (!restoreSnapshot(snapshot).ok) return { recovered: false, blocked: true, notice: 'فشل التحقق من استرجاع الحالة السابقة؛ بقيت بيانات الاسترداد محفوظة.' };
+      if (!restoreSnapshot(snapshot).ok) {
+        persistenceAvailable = false;
+        recoveryLocked = true;
+        blockedSnapshot = snapshot;
+        return { recovered: false, blocked: true, notice: 'فشل التحقق من استرجاع الحالة السابقة؛ بقيت بيانات الاسترداد محفوظة.' };
+      }
       try { remove(keys.importMarker); remove(keys.preImport); } catch (_) { /* safe orphan snapshot */ }
       return { recovered: true, blocked: false, notice: 'اكتُشفت عملية استيراد غير مكتملة، وأُعيدت الحالة السابقة.' };
     }
@@ -535,9 +548,11 @@
       catch (error) { return { ok: false, error: `validation: ${error.message}`, state: lastKnownState, rolledBack: true }; }
       let previousMain = null;
       let previousBackup = null;
+      let snapshotCaptured = false;
       try {
         previousMain = get(keys.main);
         previousBackup = get(keys.backup);
+        snapshotCaptured = true;
         if (previousMain !== null) {
           const oldCheck = parseStored(previousMain);
           if (oldCheck.valid && !put(keys.backup, previousMain)) throw new Error('backup read-back failed');
@@ -550,10 +565,13 @@
         persistenceAvailable = true;
         return { ok: true, state: lastKnownState, rolledBack: false };
       } catch (error) {
-        const rollback = restoreSnapshot({ main: previousMain, backup: previousBackup });
+        const rollback = snapshotCaptured
+          ? restoreSnapshot({ main: previousMain, backup: previousBackup })
+          : { ok: false, mainVerified: false, backupVerified: false };
         if (!rollback.ok) {
           persistenceAvailable = false;
-          blockedSnapshot = { main: previousMain, backup: previousBackup };
+          recoveryLocked = true;
+          if (snapshotCaptured) blockedSnapshot = { main: previousMain, backup: previousBackup };
         }
         return {
           ok: false,
@@ -569,10 +587,10 @@
     }
 
     function importState(input) {
-      if (blockedSnapshot) {
+      if (recoveryLocked || blockedSnapshot) {
         return {
           ok: false,
-          error: 'Import is blocked because a previous rollback could not be verified. Use recoverPersistence first.',
+          error: 'Import is blocked because a previous rollback or recovery could not be verified. Use the explicit recovery path first.',
           rolledBack: false,
           blocked: true,
           status: 'persistence_blocked'
@@ -609,6 +627,7 @@
           lastKnownState = snapshot.main === null ? lastKnownState : (parseStored(snapshot.main).state || lastKnownState);
         } else {
           persistenceAvailable = false;
+          recoveryLocked = true;
           if (snapshot) blockedSnapshot = snapshot;
         }
         return {
@@ -623,7 +642,7 @@
       }
     }
 
-    function getStatus() { return { persistent: persistenceAvailable, blocked: !!blockedSnapshot || !persistenceAvailable, keys: Object.assign({}, keys) }; }
+    function getStatus() { return { persistent: persistenceAvailable, blocked: recoveryLocked || !!blockedSnapshot || !persistenceAvailable, keys: Object.assign({}, keys) }; }
 
     return Object.freeze({ load, save, importState, recoverPersistence, getStatus, keys: Object.assign({}, keys) });
   }
