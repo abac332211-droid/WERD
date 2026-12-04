@@ -8,7 +8,10 @@
   const VERSION = 1;
   const MAX_COUNT = 100000;
   const MAX_DAY_RECORDS = 10000;
-  const MAX_IMPORT_BYTES = 512 * 1024;
+  // 8 MiB bounds browser memory/localStorage use while accommodating the full
+  // 10,000-day schema. Export and import enforce this same actual-byte limit.
+  const MAX_PROGRESS_FILE_BYTES = 8 * 1024 * 1024;
+  const PRE_IMPORT_KEY = 'wird.ihya-awrad.preImport.v1';
   let memoryState = { version: VERSION, days: Object.create(null) };
   let storageAvailable = true;
   let persistenceBlocked = false;
@@ -58,8 +61,9 @@
 
     const keys = Object.keys(input.days);
     if (keys.length > MAX_DAY_RECORDS) throw new Error('يحتوي الملف على أكثر من 10000 سجل يومي؛ لم تُحذف أي سجلات.');
-    if (keys.some(function (key) { return !isValidDateKey(key); })) {
-      throw new Error('يحتوي الملف على تاريخ غير صحيح.');
+    const today = dateKey();
+    if (keys.some(function (key) { return !isValidDateKey(key) || key > today; })) {
+      throw new Error('يحتوي الملف على تاريخ غير صحيح أو سجل إنجاز بتاريخ مستقبلي.');
     }
 
     const validWirds = allowedWirdIds();
@@ -114,15 +118,126 @@
   function loadState() {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
+      if (raw === null) {
+        // A missing key is a normal first run; an empty string is corrupt data.
+        memoryState = { version: VERSION, days: Object.create(null) };
+        storageAvailable = true;
+        return;
+      }
+      if (typeof raw !== 'string' || raw.length === 0) {
+        throw new Error('قيمة التخزين فارغة وليست حالة أول تشغيل.');
+      }
       memoryState = normalizeState(JSON.parse(raw));
+      storageAvailable = true;
+      persistenceBlocked = false;
     } catch (error) {
       storageAvailable = false;
       persistenceBlocked = true;
       // Never overwrite unreadable data automatically, even after a user action.
       memoryState = { version: VERSION, days: Object.create(null) };
-      setStatus('تعذر قراءة تقدم الإحياء المحفوظ؛ أُوقف الحفظ والاستيراد حتى لا تُستبدل البيانات غير المقروءة.');
+      setStatus('تعذر قراءة تقدم الإحياء المحفوظ؛ أُوقف الحفظ والاستيراد والتصدير حتى لا تُستبدل البيانات غير المقروءة.');
     }
+  }
+
+  function statesEqual(left, right) {
+    return JSON.stringify(normalizeState(left)) === JSON.stringify(normalizeState(right));
+  }
+
+  function readVerifiedCurrentProgress() {
+    const storage = window.localStorage;
+    const raw = storage.getItem(STORAGE_KEY);
+    if (raw === null) {
+      if (Object.keys(memoryState.days).length !== 0) {
+        throw new Error('المفتاح المحفوظ مفقود بينما توجد بيانات في الذاكرة؛ لم نعتمد هذه الحالة.');
+      }
+      return { raw: null, state: normalizeState(memoryState) };
+    }
+    if (typeof raw !== 'string' || raw.length === 0) {
+      throw new Error('بيانات التقدم المحفوظة فارغة أو تالفة.');
+    }
+    const saved = normalizeState(JSON.parse(raw));
+    if (!statesEqual(saved, memoryState)) {
+      throw new Error('تختلف البيانات المحفوظة عن آخر حالة موثوقة في الذاكرة.');
+    }
+    return { raw: raw, state: saved };
+  }
+
+  function readPreviousImportSnapshot() {
+    const raw = window.localStorage.getItem(PRE_IMPORT_KEY);
+    if (raw === null) return null;
+    if (raw.length === 0) throw new Error('نسخة ما قبل الاستيراد فارغة ولا يمكن التحقق منها.');
+    const snapshot = JSON.parse(raw);
+    if (!snapshot || snapshot.app !== 'wird-ihya-awrad-pre-import' || snapshot.version !== 1 ||
+        !(snapshot.previousRaw === null || typeof snapshot.previousRaw === 'string')) {
+      throw new Error('بنية نسخة ما قبل الاستيراد غير صحيحة.');
+    }
+    const previousState = normalizeState(snapshot.previousProgress);
+    if (snapshot.previousRaw === null) {
+      if (Object.keys(previousState.days).length !== 0) {
+        throw new Error('نسخة ما قبل الاستيراد لا تطابق غياب مفتاح التخزين.');
+      }
+    } else {
+      if (snapshot.previousRaw.length === 0) throw new Error('الحالة السابقة فارغة وغير قابلة للتحقق.');
+      const parsedPrevious = normalizeState(JSON.parse(snapshot.previousRaw));
+      if (!statesEqual(parsedPrevious, previousState)) {
+        throw new Error('فشل مطابقة نسخة التراجع المستقلة مع بياناتها الأصلية.');
+      }
+    }
+    return { raw: raw, snapshot: snapshot, previousState: previousState };
+  }
+
+  function writeAndVerifyRaw(storage, raw) {
+    try {
+      if (raw === null) storage.removeItem(STORAGE_KEY);
+      else storage.setItem(STORAGE_KEY, raw);
+    } catch (_) {
+      // A throwing write can still have changed storage; the read-back decides.
+    }
+    try { return storage.getItem(STORAGE_KEY) === raw; }
+    catch (_) { return false; }
+  }
+
+  function rollbackImportedProgress() {
+    if (persistenceBlocked) {
+      setStatus('التراجع متوقف لأن سلامة التخزين لم تعد مؤكدة؛ احتفظ ببيانات المتصفح ولا تمسحها.');
+      return false;
+    }
+    if (!window.confirm('سيُستبدل التقدم الحالي بالنسخة التي سبقت آخر استيراد، وستفقد أي تعديلات أُجريت بعده. هل تتابع؟')) {
+      setStatus('أُلغي التراجع؛ لم تتغير البيانات.');
+      return false;
+    }
+    let current;
+    let previous;
+    try {
+      current = readVerifiedCurrentProgress();
+      previous = readPreviousImportSnapshot();
+      if (!previous) throw new Error('لا توجد نسخة سابقة محفوظة لآخر استيراد.');
+    } catch (error) {
+      setStatus('تعذر التراجع: ' + error.message);
+      return false;
+    }
+    if (!writeAndVerifyRaw(window.localStorage, previous.snapshot.previousRaw)) {
+      persistenceBlocked = true;
+      storageAvailable = false;
+      setStatus('فشل التراجع ولم يمكن إثبات استعادة البيانات السابقة؛ أُوقف الحفظ والاستيراد والتصدير حفاظًا على البيانات.');
+      return false;
+    }
+    memoryState = previous.previousState;
+    storageAvailable = true;
+    setStatus('أُعيدت نسخة التقدم السابقة كاملة وتحققنا من قراءتها بعد الكتابة.');
+    render();
+    return true;
+  }
+
+  function updateRollbackButton() {
+    const button = document.getElementById('ihyaRollbackImport');
+    if (!button) return;
+    if (persistenceBlocked) {
+      button.hidden = true;
+      return;
+    }
+    try { button.hidden = !readPreviousImportSnapshot(); }
+    catch (_) { button.hidden = true; }
   }
 
   function persistCandidate(candidate) {
@@ -346,6 +461,7 @@
     } else {
       setStatus('تعذر تثبيت آخر تعديل؛ بقيت آخر حالة موثوقة في الذاكرة ولم يُؤكد حفظ التغيير.');
     }
+    updateRollbackButton();
   }
 
   function changeCount(group, id, delta) {
@@ -419,13 +535,31 @@
       setStatus('تعذر تصدير نسخة موثوقة: تعذرت قراءة التقدم المحفوظ أو استعادته؛ لم يُنشأ ملف قد يبدو نسخة احتياطية وهو فارغ أو ناقص. لا تمسح بيانات المتصفح.');
       return false;
     }
+    let verified;
+    try {
+      verified = readVerifiedCurrentProgress();
+      if (verified.raw === null && Object.keys(verified.state.days).length === 0) {
+        setStatus('لا يوجد تقدم محفوظ في قسم الإحياء لتصديره بعد؛ لم يُنشأ ملف فارغ.');
+        return false;
+      }
+    } catch (error) {
+      persistenceBlocked = true;
+      storageAvailable = false;
+      setStatus('تعذر تصدير نسخة موثوقة: ' + error.message + ' لا تمسح بيانات المتصفح.');
+      return false;
+    }
     const payload = {
       app: 'wird-ihya-awrad',
       version: VERSION,
       exportedAt: new Date().toISOString(),
-      progress: memoryState
+      progress: verified.state
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+    const serialized = JSON.stringify(payload);
+    const blob = new Blob([serialized], { type: 'application/json;charset=utf-8' });
+    if (!Number.isFinite(blob.size) || blob.size <= 0 || blob.size > MAX_PROGRESS_FILE_BYTES) {
+      setStatus('تعذر التصدير: حجم النسخة الفعلي يتجاوز الحد الموحد 8 ميبيبايت؛ لم تُحذف أي سجلات.');
+      return false;
+    }
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
@@ -434,37 +568,81 @@
     anchor.click();
     anchor.remove();
     URL.revokeObjectURL(url);
-    setStatus('جهّز التطبيق ملف تقدم أوراد الإحياء للتصدير.');
+    setStatus('جهّز التطبيق ملف تقدم أوراد الإحياء؛ حجم الملف الفعلي ضمن الحد القابل للاستيراد.');
     return true;
   }
 
   function importProgress(file) {
-    if (!file) return;
-    if (!Number.isFinite(file.size) || file.size <= 0 || file.size > MAX_IMPORT_BYTES) {
-      setStatus('تعذر الاستيراد: يجب أن يكون حجم الملف أكبر من صفر ولا يتجاوز 512 كيلوبايت.');
-      return;
+    if (!file) return false;
+    if (persistenceBlocked) {
+      setStatus('تعذر الاستيراد: التخزين في وضع الحماية بسبب بيانات غير مقروءة أو تراجع غير متحقق.');
+      return false;
+    }
+    if (!Number.isFinite(file.size) || file.size <= 0 || file.size > MAX_PROGRESS_FILE_BYTES) {
+      setStatus('تعذر الاستيراد: يجب أن يكون حجم الملف الفعلي أكبر من صفر ولا يتجاوز 8 ميبيبايت.');
+      return false;
+    }
+    if (!window.confirm('سيستبدل هذا الملف تقدم أوراد الإحياء المحفوظ حاليًا. سنحتفظ بنسخة مستقلة قابلة للتحقق للرجوع إلى الحالة السابقة بعد الاستيراد. هل تتابع؟')) {
+      setStatus('أُلغي الاستيراد؛ لم تتغير أي بيانات.');
+      return false;
     }
 
     let reader;
     try {
       reader = new FileReader();
       reader.onload = function () {
+        let current;
+        let snapshotText;
         try {
-          const input = JSON.parse(String(reader.result || ''));
+          const text = String(reader.result == null ? '' : reader.result);
+          const actualSize = new Blob([text]).size;
+          if (!Number.isFinite(actualSize) || actualSize <= 0 || actualSize > MAX_PROGRESS_FILE_BYTES ||
+              actualSize !== file.size) {
+            throw new Error('حجم محتوى الملف المقروء لا يطابق حجمه الفعلي أو يتجاوز 8 ميبيبايت.');
+          }
+          const input = JSON.parse(text);
           if (!input || input.app !== 'wird-ihya-awrad' || input.version !== VERSION) {
             throw new Error('ملف النسخة ليس نسخة تقدم أوراد الإحياء.');
           }
-
           const candidate = normalizeState(input.progress);
-          const persisted = persistCandidate(candidate);
-          if (!persisted) {
-            throw new Error('لم يثبت الحفظ الدائم؛ أُبقي التقدم السابق ولم يُعلن نجاح الاستيراد.');
+          current = readVerifiedCurrentProgress();
+          const snapshot = {
+            app: 'wird-ihya-awrad-pre-import',
+            version: 1,
+            createdAt: new Date().toISOString(),
+            previousRaw: current.raw,
+            previousProgress: current.state
+          };
+          snapshotText = JSON.stringify(snapshot);
+          const storage = window.localStorage;
+          storage.setItem(PRE_IMPORT_KEY, snapshotText);
+          if (storage.getItem(PRE_IMPORT_KEY) !== snapshotText) {
+            throw new Error('تعذر تثبيت نسخة التراجع المستقلة أو التحقق من قراءتها.');
           }
+          readPreviousImportSnapshot();
 
-          memoryState = persisted;
-          storageAvailable = true;
-          render();
-          setStatus('تم استيراد تقدم أوراد الإحياء والتحقق من حفظه محليًا.');
+          const serialized = JSON.stringify(candidate);
+          try {
+            storage.setItem(STORAGE_KEY, serialized);
+            const readBack = storage.getItem(STORAGE_KEY);
+            if (readBack !== serialized) throw new Error('تعذر مطابقة التقدم بعد كتابة الاستيراد.');
+            const verified = normalizeState(JSON.parse(readBack));
+            if (!statesEqual(verified, candidate)) throw new Error('فشل التحقق الكامل من التقدم المستورد.');
+            memoryState = verified;
+            storageAvailable = true;
+            persistenceBlocked = false;
+            render();
+            setStatus('تم استيراد تقدم أوراد الإحياء؛ تحققنا من نسخة التراجع المستقلة ومن مطابقة البيانات بعد الحفظ. يمكنك التراجع عن آخر استيراد.');
+          } catch (writeError) {
+            if (!writeAndVerifyRaw(storage, current.raw)) {
+              persistenceBlocked = true;
+              storageAvailable = false;
+              throw new Error('فشل حفظ الاستيراد وفشل التحقق من استعادة التقدم السابق؛ أُوقف الحفظ والاستيراد والتصدير حمايةً للبيانات.');
+            }
+            memoryState = current.state;
+            storageAvailable = true;
+            throw new Error('تعذر تثبيت التقدم المستورد؛ أُعيدت الحالة السابقة والتحقق منها. ' + writeError.message);
+          }
         } catch (error) {
           setStatus('تعذر الاستيراد: ' + error.message);
         }
@@ -474,6 +652,7 @@
     } catch (error) {
       setStatus('تعذرت قراءة ملف التقدم: ' + error.message);
     }
+    return true;
   }
   function init() {
     loadState();
@@ -481,12 +660,14 @@
       const button = event.target.closest('[data-ihya-action]');
       if (button) handleAction(button);
       if (event.target.closest('#ihyaExportProgress')) exportProgress();
+      if (event.target.closest('#ihyaRollbackImport')) rollbackImportedProgress();
     });
     const input = document.getElementById('ihyaImportProgressFile');
     if (input) input.addEventListener('change', function (event) {
       importProgress(event.target.files && event.target.files[0]);
       event.target.value = '';
     });
+    updateRollbackButton();
     render();
   }
 
