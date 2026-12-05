@@ -596,7 +596,7 @@ test('test notification is not reported successful if its pending ID cannot be r
 });
 
 test('Android alert assets and CI wiring include the monochrome icon and bundled chime', () => {
-  const workflow = fs.readFileSync(path.join(root, '.github/workflows/build-apk.yml'), 'utf8');
+  const workflow = fs.readFileSync(path.join(root, '..', '.github/workflows/build-android.yml'), 'utf8');
   const sound = fs.readFileSync(path.join(root, 'resources/android/raw/wird_chime.wav'));
   assert.equal(sound.toString('ascii', 0, 4), 'RIFF');
   assert.equal(sound.toString('ascii', 8, 12), 'WAVE');
@@ -609,7 +609,7 @@ test('app exposes native and browser reminder paths without requesting exact-ala
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  const workflow = fs.readFileSync(path.join(root, '.github/workflows/build-apk.yml'), 'utf8');
+  const workflow = fs.readFileSync(path.join(root, '..', '.github/workflows/build-android.yml'), 'utf8');
   assert.ok(pkg.dependencies['@capacitor/local-notifications'].startsWith('^6.'));
   assert.ok(pkg.devDependencies.esbuild);
   assert.match(html, /native-bridge\.bundle\.js/);
