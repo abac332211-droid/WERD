@@ -399,7 +399,10 @@ test('PWA manifest references all app shell files and browser loads the core bef
   assert.ok(html.indexOf('native-bridge.bundle.js') < html.indexOf('native-reminders.js'));
   assert.ok(html.indexOf('native-reminders.js') < html.indexOf('app.js'));
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const lock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'));
   assert.equal(pkg.version, '1.4.0');
+  assert.equal(lock.version, pkg.version);
+  assert.equal(lock.packages[''].version, pkg.version);
   assert.ok(sw.includes(`wird-shell-v${pkg.version}`));
   assert.equal(manifest.lang, 'ar');
   assert.equal(manifest.dir, 'rtl');
@@ -585,6 +588,8 @@ test('app exposes native and browser reminder paths without requesting exact-ala
   const workflow = fs.readFileSync(path.join(root, '.github/workflows/build-apk.yml'), 'utf8');
   assert.ok(pkg.dependencies['@capacitor/local-notifications'].startsWith('^6.'));
   assert.ok(pkg.devDependencies.esbuild);
+  const rootAndroidWorkflow = fs.readFileSync(path.join(root, '..', '.github/workflows/build-android.yml'), 'utf8');
+  assert.ok(rootAndroidWorkflow.includes('daily-wird-core.js'), 'Android bundle must include the daily Wird core');
   assert.match(html, /native-bridge\.bundle\.js/);
   assert.match(app, /restoreNativeReminderSchedules/);
   assert.match(app, /scheduleTest/);
