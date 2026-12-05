@@ -235,7 +235,7 @@ function renderPersonal(){
       '<button class="delete-btn" data-action="delete-personal" data-id="'+escapeHTML(item.id)+'" type="button">حذف</button></div></div>'+
       '<p>'+escapeHTML(item.text)+'</p>'+
       '<div class="daily-wird-item-progress" role="progressbar" aria-label="تقدم '+escapeHTML(item.title)+' اليوم" aria-valuemin="0" aria-valuemax="'+target+'" aria-valuenow="'+count+'"><span style="width:'+progress+'%"></span></div>'+
-      '<div class="card-bottom"><span class="helper-text">'+(complete?'اكتمل ورد اليوم ✓':'بقي '+Math.max(0,target-count)+' لإكمال هدف اليوم)+'</span>'+
+      '<div class="card-bottom"><span class="helper-text">'+(complete?'اكتمل ورد اليوم ✓':'بقي '+Math.max(0,target-count)+' لإكمال هدف اليوم')+'</span>'+
       '<div class="counter-area"><span class="counter-value '+(complete?'done':'')+'" aria-live="polite">'+count+' / '+target+'</span>'+
       '<button class="counter-btn" data-action="personal-add" data-id="'+escapeHTML(item.id)+'" type="button" aria-label="زيادة '+escapeHTML(item.title)+'" '+(complete?'disabled':'')+'>＋</button>'+
       '<button class="counter-btn daily-wird-minus" data-action="personal-minus" data-id="'+escapeHTML(item.id)+'" type="button" aria-label="إنقاص '+escapeHTML(item.title)+'" '+(count===0?'disabled':'')+'>−</button>'+
