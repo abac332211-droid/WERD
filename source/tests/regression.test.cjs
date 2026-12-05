@@ -513,6 +513,13 @@ test('daily reminder schedule accepts only valid local HH:MM times', () => {
   }
 });
 
+test('failed reminder and theme saves restore the previous in-memory setting', () => {
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.match(app, /if\(!saveState\(\)\)\{\s*state\.reminders=previous;renderSettings\(\);return;/);
+  assert.match(app, /if\(!saveState\(\)\)\{\s*state\.reminders=previous;/);
+  assert.match(app, /const previous=state\.theme;state\.theme=state\.theme==='dark'\?'light':'dark';if\(!saveState\(\)\)state\.theme=previous/);
+});
+
 test('browser reminders tolerate a short polling delay but never fire early or late', () => {
   const scheduled = new Date(2026, 11, 5, 6, 0, 0, 0);
   assert.equal(ReminderCore.isWithinReminderWindow(scheduled, '06:00'), true);

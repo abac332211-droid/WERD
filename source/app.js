@@ -676,6 +676,7 @@ async function saveReminders(){
     }
     state.reminders=next;
     if(!saveState()){
+      state.reminders=previous;
       try{await window.WirdNativeReminders.sync(previous,{requestPermission:false});}catch(_){}
       nativeReminderStatus='تعذّر حفظ الإعدادات محليًا؛ أُعيدت جدولة الإعداد السابق قدر الإمكان.';renderSettings();return;
     }
@@ -693,7 +694,7 @@ async function saveReminders(){
     if(permission!=='granted'){showToast('لم يتم السماح بالإشعارات؛ لم يُفعّل التذكير.');return;}
   }
   state.reminders=next;
-  if(!saveState())return;
+  if(!saveState()){state.reminders=previous;renderSettings();return;}
   clearInterval(reminderCheck);
   if(enabled){maybeRemind();reminderCheck=setInterval(maybeRemind,15000);}
   renderSettings();
@@ -821,7 +822,7 @@ document.addEventListener('click',event=>{
   }
 });
 
-document.getElementById('themeToggle').addEventListener('click',()=>{state.theme=state.theme==='dark'?'light':'dark';saveState();document.body.classList.toggle('dark',state.theme==='dark');});
+document.getElementById('themeToggle').addEventListener('click',()=>{const previous=state.theme;state.theme=state.theme==='dark'?'light':'dark';if(!saveState())state.theme=previous;document.body.classList.toggle('dark',state.theme==='dark');});
 function revealAddedWird(id) {
   const card = Array.from(document.querySelectorAll('.awrad-card'))
     .find(item => item.dataset.wirdId === id);

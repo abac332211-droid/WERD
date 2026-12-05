@@ -59,7 +59,7 @@ const SECTIONS=[
 {id:'witness',title:'الاستعاذة والشهادة',from:10,to:18},
 {id:'dua',title:'الدعاء وسؤال الخير',from:19,to:30},
 {id:'time',title:'أذكار الصباح والمساء',from:31,to:36},
-{id:'tasbih',title:'التسبيح والتهليل',from:37,to:40}
+{id:'tasbih',title:'التسبيح والتهليل والصلاة على النبي ﷺ',from:37,to:40}
 ];
 function isSourceId(value){return value===DEFAULT_SOURCE;}
 function getSource(){return SOURCE;}
