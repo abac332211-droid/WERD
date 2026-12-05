@@ -36,4 +36,4 @@ bcd02ea19ae551463a65256983c389478fe37fec6e305aaed52abe315f4ed56d  ./state-core.j
 5f9cbead4d4fa6bd78188e632360ebba4b5e1e46cc70c2beec430bc38c5b4972  ./styles.css
 b091df34f21888aa5e69e1987a250e22a28906b6b4d8478622b87dcd3e7d8600  ./sw.js
 4eb98dac9a876a22ee1529368485d8825a5c4db43ef0d80e44ccb71bfcc84b75  ./tests/ihya-awrad-ui.test.cjs
-658539ecae83f8afacc53744691a87ac2162cf02cec3c51131553cd7075400cf  ./tests/regression.test.cjs
+fd5b190237af1184c3ced04b606061cf318a93d8803f823a33233da40abe92a6  ./tests/regression.test.cjs

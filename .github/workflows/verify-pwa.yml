@@ -55,6 +55,8 @@ jobs:
           rm -rf "$GITHUB_WORKSPACE/release"
           mkdir -p "$PACKAGE_DIR"
           cp source/index.html source/styles.css source/state-core.js source/adhkar-source-core.js source/ihya-awrad-core.js source/ihya-awrad-ui.js source/awrad-core.js source/session-core.js source/reminder-core.js source/native-reminders.js source/native-bridge.bundle.js source/app.js source/sw.js source/manifest.webmanifest source/icon.svg source/icon-192.png source/icon-512.png source/README.md "$PACKAGE_DIR/"
+          mkdir -p "$PACKAGE_DIR/resources"
+          cp source/resources/al-wird-al-latif-alhaddad.pdf "$PACKAGE_DIR/resources/"
           (
             cd "$PACKAGE_DIR"
             zip -9 -q -r "$ZIP_PATH" .
@@ -62,7 +64,7 @@ jobs:
           test -s "$ZIP_PATH"
           unzip -t "$ZIP_PATH"
           ARCHIVE_LIST="$(unzip -Z1 "$ZIP_PATH")"
-          for required in index.html app.js state-core.js adhkar-source-core.js ihya-awrad-core.js ihya-awrad-ui.js session-core.js sw.js manifest.webmanifest; do
+          for required in index.html app.js state-core.js adhkar-source-core.js ihya-awrad-core.js ihya-awrad-ui.js session-core.js sw.js manifest.webmanifest resources/al-wird-al-latif-alhaddad.pdf; do
             printf '%s\n' "$ARCHIVE_LIST" | grep -Fxq "$required" || {
               echo "Required PWA runtime asset missing from ZIP: $required" >&2
               exit 1

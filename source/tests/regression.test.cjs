@@ -427,8 +427,11 @@ test('PWA exposes the embedded Haddad morning/evening text, keeps Ihya separate 
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const pwaWorkflow = fs.readFileSync(path.join(root, '..', '.github/workflows/verify-pwa.yml'), 'utf8');
 
   assert.equal(pkg.version, '1.5.0');
+  assert.match(pwaWorkflow, /cp source\/resources\/al-wird-al-latif-alhaddad\.pdf "\$PACKAGE_DIR\/resources\//);
+  assert.match(pwaWorkflow, /resources\/al-wird-al-latif-alhaddad\.pdf; do/);
   assert.ok(sw.includes(`wird-shell-v${pkg.version}`));
   assert.equal(manifest.lang, 'ar');
   assert.equal(manifest.dir, 'rtl');
@@ -598,6 +601,7 @@ test('Android alert assets and CI wiring include the monochrome icon and bundled
   assert.equal(sound.toString('ascii', 0, 4), 'RIFF');
   assert.equal(sound.toString('ascii', 8, 12), 'WAVE');
   assert.match(workflow, /resources\/android\/raw\/wird_chime\.wav/);
+  assert.match(workflow, /cp resources\/al-wird-al-latif-alhaddad\.pdf web\/resources\//);
   assert.match(fs.readFileSync(path.join(root, 'reminder-core.js'), 'utf8'), /sound: 'wird_chime\.wav'/);
 });
 
