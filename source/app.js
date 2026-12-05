@@ -625,17 +625,18 @@ function maybeRemind(){
   // Do not create a second browser notification for the same reminder.
   if(window.WirdNativeReminders&&window.WirdNativeReminders.isNative())return;
   if(!state.reminders.enabled || document.visibilityState!=='visible' || !('Notification' in window) || Notification.permission!=='granted')return;
-  const now=new Date(); const hh=String(now.getHours()).padStart(2,'0'), mm=String(now.getMinutes()).padStart(2,'0'); const time=`${hh}:${mm}`;
-  const today=todayKey();
+  const now=new Date(), today=todayKey();
   for(const kind of ['morning','evening']){
-    if(time===state.reminders[kind] && state.reminders.lastSent?.[kind]!==today){
+    if(window.WirdReminderCore.isWithinReminderWindow(now,state.reminders[kind]) && state.reminders.lastSent?.[kind]!==today){
+      const reminder=window.WirdAdhkarSourceCore.getReminder(kind,state.adhkarSource);
+      const previous=state;
+      state={...state,reminders:{...state.reminders,lastSent:{...(state.reminders.lastSent||{}),[kind]:today}}};
+      // Persist the sent marker first so a storage failure cannot cause a
+      // notification to repeat every 15 seconds or after a reload.
+      if(!saveState()){state=previous;return;}
       try{
-        const reminder=window.WirdAdhkarSourceCore.getReminder(kind,state.adhkarSource);
         new Notification(reminder.title,{body:reminder.body,icon:'icon.svg'});
-        state.reminders.lastSent=state.reminders.lastSent||{};
-        state.reminders.lastSent[kind]=today;
-        saveState();
-      }catch(error){showToast('تعذّر إظهار الإشعار؛ تحقق من إذن المتصفح.');}
+      }catch(error){showToast('تعذّر إظهار الإشعار؛ سُجلت محاولة اليوم لمنع تكراره.');}
     }
   }
 }

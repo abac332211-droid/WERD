@@ -18,6 +18,16 @@
     return { hour, minute };
   }
 
+  function isWithinReminderWindow(now, value, windowMinutes) {
+    const time = parseTime(value);
+    const width = windowMinutes === undefined ? 2 : windowMinutes;
+    if (!time || !(now instanceof Date) || !Number.isFinite(now.getTime()) ||
+        !Number.isSafeInteger(width) || width < 1 || width > 10) return false;
+    const scheduled = new Date(now.getFullYear(), now.getMonth(), now.getDate(), time.hour, time.minute, 0, 0);
+    const elapsed = now.getTime() - scheduled.getTime();
+    return elapsed >= 0 && elapsed < width * 60 * 1000;
+  }
+
   function buildDailyNotifications(settings) {
     if (!settings || settings.enabled !== true) return [];
     const morning = parseTime(settings.morning);
@@ -141,7 +151,7 @@
 
   return Object.freeze({
     MORNING_ID, EVENING_ID, TEST_ID, CHANNEL_ID, MANAGED_IDS,
-    parseTime, buildDailyNotifications, managedDescriptors,
+    parseTime, isWithinReminderWindow, buildDailyNotifications, managedDescriptors,
     syncNativeReminders, scheduleTestNotification
   });
 });

@@ -489,6 +489,16 @@ test('daily reminder schedule accepts only valid local HH:MM times', () => {
   }
 });
 
+test('browser reminders tolerate a short polling delay but never fire early or late', () => {
+  const scheduled = new Date(2026, 11, 5, 6, 0, 0, 0);
+  assert.equal(ReminderCore.isWithinReminderWindow(scheduled, '06:00'), true);
+  assert.equal(ReminderCore.isWithinReminderWindow(new Date(2026, 11, 5, 6, 1, 59), '06:00'), true);
+  assert.equal(ReminderCore.isWithinReminderWindow(new Date(2026, 11, 5, 6, 2, 0), '06:00'), false);
+  assert.equal(ReminderCore.isWithinReminderWindow(new Date(2026, 11, 5, 5, 59, 59), '06:00'), false);
+  assert.equal(ReminderCore.isWithinReminderWindow(scheduled, '25:00'), false);
+  assert.equal(ReminderCore.isWithinReminderWindow(scheduled, '06:00', 0), false);
+});
+
 test('native schedule builds exactly two daily reminders with stable IDs and local clock fields', () => {
   const items = ReminderCore.buildDailyNotifications({ enabled: true, morning: '05:30', evening: '18:45' });
   assert.equal(items.length, 2);
