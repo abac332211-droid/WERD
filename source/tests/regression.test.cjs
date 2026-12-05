@@ -88,7 +88,7 @@ test('paused Quran tracking migrates its old active tab and preserves plan/logs 
   assert.doesNotMatch(app, /renderQuran|function addPages|function savePages|function savePlan|quran-plus|quran-minus/);
 });
 
-test('al-Wird al-Latif is the only daily adhkar source; legacy source choice migrates safely', () => {
+test('al-Wird al-Latif follows the bundled PDF text and keeps independent morning/evening wording', () => {
   const initial = WirdCore.validateState(sampleState());
   assert.equal(initial.valid, true, initial.error);
   assert.equal(initial.state.adhkarSource, 'haddad');
@@ -104,17 +104,38 @@ test('al-Wird al-Latif is the only daily adhkar source; legacy source choice mig
   assert.equal(sources.DEFAULT_SOURCE, 'haddad');
   assert.equal(sources.getSource('nawawi').id, 'haddad');
   assert.equal(sources.isSourceId('nawawi'), false);
+  assert.equal(sources.SOURCE.pdfUrl, 'resources/al-wird-al-latif-alhaddad.pdf');
   const morning = sources.getReading('morning'), evening = sources.getReading('evening');
   assert.equal(morning.items.length, 40); assert.equal(evening.items.length, 40);
-  assert.match(morning.items[11].text, /أَصْبَحْتُ/); assert.match(evening.items[11].text, /أَمْسَيْتُ/);
-  assert.match(morning.items[12].text, /أَصْبَحْتُ/); assert.match(evening.items[12].text, /أَمْسَيْتُ/);
-  assert.match(morning.items[30].text, /^أَصْبَحْنَا/); assert.match(evening.items[30].text, /^أَمْسَيْنَا/);
-  assert.match(morning.items[31].text, /إِلَيْكَ النُّشُورُ/); assert.match(evening.items[31].text, /إِلَيْكَ الْمَصِيرُ/);
-  assert.match(morning.items[32].text, /أَصْبَحَ الْمُلْكُ/); assert.match(evening.items[32].text, /أَمْسَى الْمُلْكُ/);
-  assert.match(morning.items[33].text, /هَذَا الْيَوْمِ/); assert.match(evening.items[33].text, /هَذِهِ اللَّيْلَةِ/);
-  assert.match(morning.items[34].text, /هَذَا الْيَوْمِ/); assert.match(evening.items[34].text, /هَذِهِ اللَّيْلَةِ/);
-  assert.match(morning.items[35].text, /مَا أَصْبَحَ بِي/); assert.match(evening.items[35].text, /مَا أَمْسَى بِي/);
-  assert.equal(morning.items[39].count, 100); assert.equal(evening.items[39].count, null);
+  const counts = morning.items.filter(item => item.count).map(item => [item.number, item.count]);
+  assert.deepEqual(counts, [[1,3],[2,3],[3,3],[4,3],[7,3],[11,3],[12,3],[13,4],[14,3],[15,3],[16,3],[17,7],[18,10],[37,3],[38,3],[40,3]]);
+  assert.equal(morning.items[9].count, null);
+  assert.match(morning.items[12].text, /وَأَنَّ سَيِّدَنَا مُحَمَّدًا/);
+  assert.match(morning.items[15].text, /وَبِمُحَمَّدٍ/);
+  assert.doesNotMatch(morning.items[15].text, /وَبِسَيِّدِنَا/);
+  assert.match(morning.items[26].text, /أَسْأَلُكَ الْعَافِيَةَ فِي الدُّنْيَا وَالْآخِرَةِ/);
+  assert.match(morning.items[26].text, /الْمُعَافَاةَ الدَّائِمَةَ/);
+  assert.match(morning.items[31].text, /^أَصْبَحْنَا/);
+  assert.match(evening.items[30].text, /^أَمْسَيْنَا/);
+  assert.match(morning.items[31].text, /وَعَلَيْكَ نَتَوَكَّلُ وَإِلَيْكَ النُّشُورُ/);
+  assert.match(evening.items[31].text, /وَعَلَيْكَ نَتَوَكَّلُ وَإِلَيْكَ الْمَصِيرُ/);
+  assert.match(morning.items[32].text, /أَصْبَحَ الْمُلْكُ/);
+  assert.match(evening.items[32].text, /أَمْسَى الْمُلْكُ/);
+  assert.match(morning.items[33].text, /خَيْرَ هَذَا الْيَوْمِ/);
+  assert.match(evening.items[33].text, /خَيْرَ هَذِهِ اللَّيْلَةِ/);
+  assert.match(morning.items[34].text, /خَيْرَ مَا بَعْدَهُ/);
+  assert.match(evening.items[34].text, /خَيْرَ مَا بَعْدَهَا/);
+  assert.match(morning.items[35].text, /مَا أَصْبَحَ بِي/);
+  assert.match(evening.items[35].text, /مَا أَمْسَى بِي/);
+  assert.match(morning.items[36].text, /عَدَدَ خَلْقِهِ/);
+  assert.equal(morning.items[36].count, 3);
+  assert.match(morning.items[37].text, /الْعَظِيمِ وَبِحَمْدِهِ/);
+  assert.equal(morning.items[37].count, 3);
+  assert.match(morning.items[38].text, /لَا حَوْلَ وَلَا قُوَّةَ/);
+  assert.equal(morning.items[38].count, null);
+  assert.match(morning.items[39].text, /عَدَدَ كُلِّ ذَرَّةٍ أَلْفَ مَرَّةٍ/);
+  assert.match(morning.items[39].text, /مِفْتَاحِ بَابِ رَحْمَةِ اللَّهِ/);
+  assert.equal(morning.items[39].count, 3);
   assert.match(sources.getReminder('morning').title, /الصباح/);
   assert.match(sources.getReminder('evening').title, /المساء/);
 });
