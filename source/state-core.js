@@ -1,4 +1,4 @@
-/* Wird state core v3
+/* Wird state core v4
  * Local-first storage with schema validation, migration, recovery snapshots,
  * read-back verification and transactional backup import.
  * Exposes window.WirdCore in browsers and module.exports in Node tests.
@@ -10,8 +10,8 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const SCHEMA_VERSION = 3;
-  const BACKUP_FORMAT_VERSION = 3;
+  const SCHEMA_VERSION = 4;
+  const BACKUP_FORMAT_VERSION = 4;
   const DEFAULT_KEYS = Object.freeze({
     main: 'wird.app.state.v1',
     backup: 'wird.app.state.recovery.v1',
@@ -19,7 +19,10 @@
     importMarker: 'wird.app.importInProgress.v1',
     corrupt: 'wird.app.state.corrupt.v1'
   });
-  const ALLOWED_TABS = new Set(['today', 'adhkar', 'quran', 'awrad', 'muhasabah', 'settings']);
+  // Retired tabs are migration inputs only; Quran progress fields remain preserved and exportable.
+  const LEGACY_TAB_IDS = new Set(['quran', 'adhkar', 'muhasabah']);
+  const ALLOWED_TABS = new Set(['today', 'daily-adhkar', 'awrad', 'ihya', 'settings']);
+  // Retained only to validate and preserve legacy 1.3.x data during backup/import migration; no active 1.5.0 feature uses these records.
   const MUHASABAH_HOUR_STATES = new Set(['worship', 'repair', 'permissible']);
   const MUHASABAH_LIMBS = new Set(['العين', 'الأذن', 'اللسان', 'البطن', 'الفرج', 'اليد', 'الرجل', 'القلب']);
   const MUHASABAH_PERIOD_IDS = new Set([
@@ -58,6 +61,48 @@
     return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d;
   }
 
+  function localDateKey(date) {
+    const value = date || new Date();
+    return value.getFullYear() + '-' + String(value.getMonth() + 1).padStart(2, '0') + '-' +
+      String(value.getDate()).padStart(2, '0');
+  }
+
+  function assertCompletionDate(date, field) {
+    if (!isDateKey(date)) throw new WirdValidationError('Invalid completion date', field);
+    if (date > localDateKey()) {
+      throw new WirdValidationError('Future completion date is not allowed', field);
+    }
+  }
+
+  function dateOrdinal(key) {
+    const parts = key.split('-').map(Number);
+    return Math.floor(Date.UTC(parts[0], parts[1] - 1, parts[2]) / 86400000);
+  }
+
+  function createQuranPlan(current, pages, days, startDate) {
+    const start = startDate || localDateKey();
+    if (!Number.isSafeInteger(pages) || pages < 1 || pages > 2000 ||
+        !Number.isSafeInteger(days) || days < 1 || days > 365 || !isDateKey(start)) {
+      throw new WirdValidationError('Invalid Quran plan values', 'quran.plan');
+    }
+    const changed = pages !== current.pages || days !== current.days;
+    return { changed, plan: changed ? { pages, days, start, logs: {} } : current };
+  }
+
+  function getQuranSummary(quran, today) {
+    const currentDate = today || localDateKey();
+    if (!isDateKey(currentDate)) throw new WirdValidationError('Invalid summary date', 'quran.today');
+    const logs = quran && isPlainObject(quran.logs) ? quran.logs : {};
+    let total = 0;
+    for (const [date, count] of Object.entries(logs)) {
+      if (isDateKey(date) && date <= currentDate && Number.isSafeInteger(count) && count >= 0) total += count;
+    }
+    const start = quran && isDateKey(quran.start) ? quran.start : currentDate;
+    const elapsedDays = Math.max(0, dateOrdinal(currentDate) - dateOrdinal(start));
+    const todayCount = Number.isSafeInteger(logs[currentDate]) && logs[currentDate] >= 0 ? logs[currentDate] : 0;
+    return { total, today: todayCount, elapsedDays };
+  }
+
   function isTime(value) {
     if (typeof value !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return false;
     return true;
@@ -88,7 +133,7 @@
     const out = Object.create(null);
     const source = value === undefined ? {} : value;
     for (const [date, counts] of ownEntries(source, field, maxDates)) {
-      if (!isDateKey(date)) throw new WirdValidationError('Invalid date key', `${field}.${date}`);
+      assertCompletionDate(date, `${field}.${date}`);
       const day = Object.create(null);
       for (const [key, count] of ownEntries(counts, `${field}.${date}`, 500)) {
         boundedString(key, 140, `${field}.${date}.${key}`, false);
@@ -99,13 +144,31 @@
     return out;
   }
 
+  function normalizeBooleanMaps(value, field, maxDates, maxEntries) {
+    const out = Object.create(null);
+    const source = value === undefined ? {} : value;
+    for (const [date, values] of ownEntries(source, field, maxDates)) {
+      assertCompletionDate(date, `${field}.${date}`);
+      const day = Object.create(null);
+      for (const [key, checked] of ownEntries(values, `${field}.${date}`, maxEntries)) {
+        boundedString(key, 100, `${field}.${date}.${key}`, false);
+        if (typeof checked !== 'boolean') {
+          throw new WirdValidationError('Expected a boolean completion marker', `${field}.${date}.${key}`);
+        }
+        if (checked) day[key] = true;
+      }
+      if (Object.keys(day).length) out[date] = day;
+    }
+    return out;
+  }
+
   function normalizeMuhasabah(input, defaults) {
     const source = input === undefined ? (defaults || {}) : input;
     assertSafeObject(source, 'muhasabah');
     const daySource = source.days === undefined ? {} : source.days;
     const days = Object.create(null);
     for (const [date, rawDay] of ownEntries(daySource, 'muhasabah.days', 3660)) {
-      if (!isDateKey(date)) throw new WirdValidationError('Invalid self-review date', `muhasabah.days.${date}`);
+      assertCompletionDate(date, `muhasabah.days.${date}`);
       assertSafeObject(rawDay, `muhasabah.days.${date}`);
 
       const intention = rawDay.intention === undefined ? '' : boundedString(rawDay.intention, 500, `muhasabah.days.${date}.intention`, true);
@@ -203,16 +266,24 @@
       const item = personalInput[i];
       assertSafeObject(item, `personal[${i}]`);
       const id = boundedString(item.id, 100, `personal[${i}].id`, false);
+      if (UNSAFE_KEYS.has(id)) throw new WirdValidationError('Unsafe personal id', `personal[${i}].id`);
       if (ids.has(id)) throw new WirdValidationError('Duplicate personal id', `personal[${i}].id`);
       ids.add(id);
       const kind = item.kind === undefined ? 'personal' : item.kind;
       if (!ALLOWED_KINDS.has(kind)) throw new WirdValidationError('Invalid personal kind', `personal[${i}].kind`);
+      const mode = item.mode === undefined ? 'count' : item.mode;
+      if (mode !== 'count' && mode !== 'check') throw new WirdValidationError('Invalid personal tracking mode', `personal[${i}].mode`);
+      const target = finiteInt(item.target, 1, mode === 'check' ? 1 : 100000, `personal[${i}].target`);
+      const step = mode === 'check'
+        ? (item.step === undefined ? 1 : finiteInt(item.step, 1, 1, `personal[${i}].step`))
+        : finiteInt(item.step === undefined ? 1 : item.step, 1, Math.min(10000, target), `personal[${i}].step`);
+      const archived = item.archived === undefined ? false : item.archived;
+      if (typeof archived !== 'boolean') throw new WirdValidationError('Invalid personal archive state', `personal[${i}].archived`);
       personal.push({
         id,
         title: boundedString(item.title, 60, `personal[${i}].title`, false),
-        text: boundedString(item.text, 600, `personal[${i}].text`, false),
-        target: finiteInt(item.target, 1, 100000, `personal[${i}].target`),
-        kind
+        text: boundedString(item.text === undefined ? '' : item.text, 600, `personal[${i}].text`, true),
+        target, kind, mode, step, archived
       });
     }
 
@@ -224,9 +295,18 @@
     if (!isDateKey(start)) throw new WirdValidationError('Invalid Quran plan start date', 'quran.start');
     const logs = Object.create(null);
     for (const [date, count] of ownEntries(q.logs === undefined ? {} : q.logs, 'quran.logs', 5000)) {
-      if (!isDateKey(date)) throw new WirdValidationError('Invalid Quran log date', `quran.logs.${date}`);
+      assertCompletionDate(date, `quran.logs.${date}`);
       logs[date] = finiteInt(count, 0, 2000, `quran.logs.${date}`);
     }
+
+    const storedAdhkarSource = input.adhkarSource === undefined
+      ? (d.adhkarSource === undefined ? 'haddad' : d.adhkarSource)
+      : input.adhkarSource;
+    if (!['haddad', 'nawawi'].includes(storedAdhkarSource)) {
+      throw new WirdValidationError('Invalid morning/evening adhkar source', 'adhkarSource');
+    }
+    // Preserve old backup compatibility while retiring the selectable source setting.
+    const adhkarSource = 'haddad';
 
     const r = input.reminders === undefined ? (d.reminders || {}) : input.reminders;
     assertSafeObject(r, 'reminders');
@@ -244,7 +324,8 @@
       lastSent[kind] = date;
     }
 
-    const activeTab = input.activeTab === undefined ? (d.activeTab || 'today') : input.activeTab;
+    let activeTab = input.activeTab === undefined ? (d.activeTab || 'today') : input.activeTab;
+    if (LEGACY_TAB_IDS.has(activeTab)) activeTab = 'today';
     if (!ALLOWED_TABS.has(activeTab)) throw new WirdValidationError('Invalid active tab', 'activeTab');
     const muhasabah = normalizeMuhasabah(input.muhasabah, d.muhasabah || {});
 
@@ -255,7 +336,9 @@
       dailyCounts: normalizeCountMaps(input.dailyCounts === undefined ? (d.dailyCounts || {}) : input.dailyCounts, 'dailyCounts', 3660, 100000),
       personal,
       personalCounts: normalizeCountMaps(input.personalCounts === undefined ? (d.personalCounts || {}) : input.personalCounts, 'personalCounts', 3660, 100000),
+      personalDone: normalizeBooleanMaps(input.personalDone === undefined ? (d.personalDone || {}) : input.personalDone, 'personalDone', 3660, 200),
       quran: { pages, days, start, logs },
+      adhkarSource,
       reminders: { enabled: reminderEnabled, morning, evening, lastSent },
       muhasabah,
       activeTab
@@ -309,22 +392,65 @@
     const keys = Object.assign({}, DEFAULT_KEYS, options && options.keys ? options.keys : {});
     let lastKnownState = null;
     let persistenceAvailable = true;
+    let blockedSnapshot = null;
+    let recoveryLocked = false;
 
     function get(key) { return storage.getItem(key); }
     function put(key, value) {
       if (value === null || value === undefined) storage.removeItem(key);
-      else storage.setItem(key, value);
-      return get(key) === (value === null || value === undefined ? null : String(value));
+      else storage.setItem(key, String(value));
+      const expected = value === null || value === undefined ? null : String(value);
+      return get(key) === expected;
     }
     function remove(key) { storage.removeItem(key); return get(key) === null; }
-    function stateRaw(state) { return JSON.stringify(normalizeState(state)); }
 
+    // A rollback is proved only by comparing a fresh read of both keys with
+    // the exact bytes captured before the transaction (including null).
     function restoreSnapshot(snapshot) {
+      const expectedMain = snapshot.main === null ? null : String(snapshot.main);
+      const expectedBackup = snapshot.backup === null ? null : String(snapshot.backup);
+      const write = (key, value) => {
+        try {
+          if (value === null) storage.removeItem(key);
+          else storage.setItem(key, value);
+        } catch (_) {
+          // A failed write may still have changed storage; read-back is authoritative.
+        }
+      };
+      write(keys.main, expectedMain);
+      write(keys.backup, expectedBackup);
+      let actualMain, actualBackup;
       try {
-        const okMain = put(keys.main, snapshot.main);
-        const okBackup = put(keys.backup, snapshot.backup);
-        return okMain && okBackup;
-      } catch (_) { return false; }
+        actualMain = get(keys.main);
+        actualBackup = get(keys.backup);
+      } catch (_) {
+        return { ok: false, mainVerified: false, backupVerified: false };
+      }
+      const mainVerified = actualMain === expectedMain;
+      const backupVerified = actualBackup === expectedBackup;
+      return { ok: mainVerified && backupVerified, mainVerified, backupVerified };
+    }
+
+    function recoverPersistence() {
+      if (persistenceAvailable) return { ok: true, recovered: false, state: lastKnownState };
+      if (!blockedSnapshot) {
+        return { ok: false, blocked: true, error: 'No verified transaction snapshot is available for recovery; reload only after preserving the browser data.' };
+      }
+      const restored = restoreSnapshot(blockedSnapshot);
+      if (!restored.ok) {
+        return { ok: false, blocked: true, error: 'Previous storage values could not be restored and verified.' };
+      }
+      const baseline = blockedSnapshot.main === null
+        ? validateState(lastKnownState)
+        : parseStored(blockedSnapshot.main);
+      if (!baseline.valid) {
+        return { ok: false, blocked: true, error: 'Restored main state did not validate.' };
+      }
+      lastKnownState = baseline.state;
+      persistenceAvailable = true;
+      recoveryLocked = false;
+      blockedSnapshot = null;
+      return { ok: true, recovered: true, state: lastKnownState };
     }
 
     function recoverInterruptedImport() {
@@ -332,17 +458,37 @@
       if (marker !== '1') return { recovered: false, blocked: false };
       let snapshot;
       try { snapshot = JSON.parse(get(keys.preImport) || 'null'); }
-      catch (_) { return { recovered: false, blocked: true, notice: 'تعذر استرداد عملية استيراد متوقفة؛ احتفظ بملفات المتصفح ولا تمسح بياناته.' }; }
+      catch (_) {
+        persistenceAvailable = false;
+        recoveryLocked = true;
+        return { recovered: false, blocked: true, notice: 'تعذر استرداد عملية استيراد متوقفة؛ احتفظ بملفات المتصفح ولا تمسح بياناته.' };
+      }
       if (!snapshot || !Object.prototype.hasOwnProperty.call(snapshot, 'main') || !Object.prototype.hasOwnProperty.call(snapshot, 'backup')) {
+        persistenceAvailable = false;
+        recoveryLocked = true;
         return { recovered: false, blocked: true, notice: 'ملف التراجع غير مكتمل؛ لم تُجرَ تغييرات تلقائية على بياناتك.' };
       }
-      if (!restoreSnapshot(snapshot)) return { recovered: false, blocked: true, notice: 'فشل التحقق من استرجاع الحالة السابقة؛ بقيت بيانات الاسترداد محفوظة.' };
+      if (!restoreSnapshot(snapshot).ok) {
+        persistenceAvailable = false;
+        recoveryLocked = true;
+        blockedSnapshot = snapshot;
+        return { recovered: false, blocked: true, notice: 'فشل التحقق من استرجاع الحالة السابقة؛ بقيت بيانات الاسترداد محفوظة.' };
+      }
       try { remove(keys.importMarker); remove(keys.preImport); } catch (_) { /* safe orphan snapshot */ }
       return { recovered: true, blocked: false, notice: 'اكتُشفت عملية استيراد غير مكتملة، وأُعيدت الحالة السابقة.' };
     }
 
     function load(defaultFactory) {
       const defaults = typeof defaultFactory === 'function' ? defaultFactory() : (defaultFactory || {});
+      if (blockedSnapshot) {
+        return {
+          state: lastKnownState || normalizeState(defaults),
+          notice: 'الحفظ متوقف بعد تعذر إثبات التراجع؛ استخدم مسار الاسترداد المخصص أو أعد تشغيل التطبيق بعد حفظ نسخة البيانات.',
+          persistent: false,
+          blocked: true,
+          recovered: false
+        };
+      }
       try {
         const recovery = recoverInterruptedImport();
         if (recovery.blocked) {
@@ -398,14 +544,25 @@
     }
 
     function save(input) {
+      if (!persistenceAvailable) {
+        return {
+          ok: false,
+          error: 'Persistence is blocked because a prior rollback or recovery could not be verified.',
+          state: lastKnownState,
+          rolledBack: false,
+          blocked: true
+        };
+      }
       let next;
       try { next = normalizeState(input); }
       catch (error) { return { ok: false, error: `validation: ${error.message}`, state: lastKnownState, rolledBack: true }; }
       let previousMain = null;
       let previousBackup = null;
+      let snapshotCaptured = false;
       try {
         previousMain = get(keys.main);
         previousBackup = get(keys.backup);
+        snapshotCaptured = true;
         if (previousMain !== null) {
           const oldCheck = parseStored(previousMain);
           if (oldCheck.valid && !put(keys.backup, previousMain)) throw new Error('backup read-back failed');
@@ -418,17 +575,37 @@
         persistenceAvailable = true;
         return { ok: true, state: lastKnownState, rolledBack: false };
       } catch (error) {
-        let rolledBack = false;
-        try {
-          const mainOk = put(keys.main, previousMain);
-          const backupOk = put(keys.backup, previousBackup);
-          rolledBack = mainOk && backupOk;
-        } catch (_) { rolledBack = false; }
-        return { ok: false, error: error.message, state: lastKnownState, rolledBack };
+        const rollback = snapshotCaptured
+          ? restoreSnapshot({ main: previousMain, backup: previousBackup })
+          : { ok: false, mainVerified: false, backupVerified: false };
+        if (!rollback.ok) {
+          persistenceAvailable = false;
+          recoveryLocked = true;
+          if (snapshotCaptured) blockedSnapshot = { main: previousMain, backup: previousBackup };
+        }
+        return {
+          ok: false,
+          error: error.message,
+          state: lastKnownState,
+          rolledBack: rollback.ok,
+          rollbackVerified: rollback.ok,
+          rollbackDetails: { main: rollback.mainVerified, backup: rollback.backupVerified },
+          status: rollback.ok ? 'save_failed_rolled_back' : 'save_failed_rollback_unverified',
+          blocked: !rollback.ok
+        };
       }
     }
 
     function importState(input) {
+      if (recoveryLocked || blockedSnapshot) {
+        return {
+          ok: false,
+          error: 'Import is blocked because a previous rollback or recovery could not be verified. Use the explicit recovery path first.',
+          rolledBack: false,
+          blocked: true,
+          status: 'persistence_blocked'
+        };
+      }
       let next;
       try { next = normalizeState(input); }
       catch (error) { return { ok: false, error: `validation: ${error.message}`, rolledBack: true }; }
@@ -452,19 +629,32 @@
         persistenceAvailable = true;
         return { ok: true, state: checked.state, rolledBack: false };
       } catch (error) {
-        let rolledBack = false;
-        if (snapshot) rolledBack = restoreSnapshot(snapshot);
-        if (rolledBack) {
-          try { remove(keys.importMarker); remove(keys.preImport); } catch (_) { /* recovery can clean later */ }
-          lastKnownState = snapshot.main === null ? null : parseStored(snapshot.main).state || lastKnownState;
+        const rollback = snapshot
+          ? restoreSnapshot(snapshot)
+          : { ok: false, mainVerified: false, backupVerified: false };
+        if (rollback.ok) {
+          try { remove(keys.importMarker); remove(keys.preImport); } catch (_) { /* safe orphan snapshot */ }
+          lastKnownState = snapshot.main === null ? lastKnownState : (parseStored(snapshot.main).state || lastKnownState);
+        } else {
+          persistenceAvailable = false;
+          recoveryLocked = true;
+          if (snapshot) blockedSnapshot = snapshot;
         }
-        return { ok: false, error: error.message, rolledBack };
+        return {
+          ok: false,
+          error: error.message,
+          rolledBack: rollback.ok,
+          rollbackVerified: rollback.ok,
+          rollbackDetails: { main: rollback.mainVerified, backup: rollback.backupVerified },
+          blocked: !rollback.ok,
+          status: rollback.ok ? 'import_failed_rolled_back' : 'import_failed_rollback_unverified'
+        };
       }
     }
 
-    function getStatus() { return { persistent: persistenceAvailable, keys: Object.assign({}, keys) }; }
+    function getStatus() { return { persistent: persistenceAvailable, blocked: recoveryLocked || !!blockedSnapshot || !persistenceAvailable, keys: Object.assign({}, keys) }; }
 
-    return Object.freeze({ load, save, importState, getStatus, keys: Object.assign({}, keys) });
+    return Object.freeze({ load, save, importState, recoverPersistence, getStatus, keys: Object.assign({}, keys) });
   }
 
   return Object.freeze({
@@ -474,6 +664,8 @@
     WirdValidationError,
     isDateKey,
     isTime,
+    createQuranPlan,
+    getQuranSummary,
     normalizeState,
     normalizeMuhasabah,
     validateState,

@@ -1,0 +1,82 @@
+name: Verify WERD source and package PWA
+
+on:
+  push:
+    branches: [main, integration/ihya-1.5.0]
+    paths:
+      - 'source/**'
+      - '.github/workflows/verify-pwa.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'source/**'
+      - '.github/workflows/verify-pwa.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: werd-pwa-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  verify-and-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+
+      - name: Install dependencies
+        working-directory: source
+        run: npm ci --no-audit --no-fund
+
+      - name: Verify source and regression suite
+        working-directory: source
+        run: npm run verify
+
+      - name: Build browser bridge
+        working-directory: source
+        run: npm run build:web
+
+      - name: Assemble and validate PWA ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          PACKAGE_DIR="$GITHUB_WORKSPACE/release/werd-pwa"
+          ZIP_PATH="$GITHUB_WORKSPACE/release/werd-pwa-${GITHUB_SHA::7}.zip"
+          rm -rf "$GITHUB_WORKSPACE/release"
+          mkdir -p "$PACKAGE_DIR"
+          cp source/index.html source/styles.css source/state-core.js source/adhkar-source-core.js source/ihya-awrad-core.js source/ihya-awrad-ui.js source/awrad-core.js source/session-core.js source/reminder-core.js source/native-reminders.js source/native-bridge.bundle.js source/app.js source/sw.js source/manifest.webmanifest source/icon.svg source/icon-192.png source/icon-512.png source/README.md "$PACKAGE_DIR/"
+          mkdir -p "$PACKAGE_DIR/resources"
+          cp source/resources/al-wird-al-latif-alhaddad.pdf "$PACKAGE_DIR/resources/"
+          (
+            cd "$PACKAGE_DIR"
+            zip -9 -q -r "$ZIP_PATH" .
+          )
+          test -s "$ZIP_PATH"
+          unzip -t "$ZIP_PATH"
+          ARCHIVE_LIST="$(unzip -Z1 "$ZIP_PATH")"
+          for required in index.html app.js state-core.js adhkar-source-core.js ihya-awrad-core.js ihya-awrad-ui.js session-core.js sw.js manifest.webmanifest resources/al-wird-al-latif-alhaddad.pdf; do
+            printf '%s\n' "$ARCHIVE_LIST" | grep -Fxq "$required" || {
+              echo "Required PWA runtime asset missing from ZIP: $required" >&2
+              exit 1
+            }
+          done
+          sha256sum "$ZIP_PATH"
+          echo "Validated PWA package: $ZIP_PATH"
+
+      - name: Upload PWA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: werd-pwa-${{ github.sha }}
+          path: release/werd-pwa-*.zip
+          if-no-files-found: error
+          retention-days: 30

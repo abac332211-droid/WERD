@@ -1,61 +1,51 @@
 # WERD — Implementation Status
 
-**Status:** ANDROID_DEBUG_APK_BUILT  
-**Target baseline:** WERD 1.3.0  
-**Main branch source commit:** 8d6c95d4a6736fdda2a569b74f51a44a5e2cb42b  
-**Original ZIP SHA-256:** 8fe6d67a957a3b9524cbbcbcbccebc15de1c9b7e4aaed41d9800582dccf4d1f5
+**Integration branch:** `integration/ihya-1.5.0`  
+**Verified application head:** `96e0a7fb60122f757535f7e6c84cefe018292d8c`  
+**Main baseline:** `a4e3f4e748f5b0bd539b16b72c87dabb18c56cf7` (unchanged)  
+**Review PR:** https://github.com/abac332211-droid/WERD/pull/5 (open, draft, not merged)  
+**Status:** Source verification, PWA package and Android Debug build passed on the verified application head. Real-device and scholarly gates remain open.
 
-## Verified repository state
+## Fixes from the comprehensive audit
 
-- The exact 1.3.0 archive is committed at the repository root.
-- The complete archive source tree is committed under source/; all 32 archive files are present, including both Android notification resources. CI also generated source/package-lock.json.
-- scripts/restore-source.sh verifies the archive SHA-256, tests ZIP integrity, extracts to source/, and checks all entries in source/SHA256SUMS.txt.
-- GitHub Actions run 46821904256 completed successfully: external hash verification, ZIP integrity, internal file hashes, dependency installation, source verification, 35/35 regression tests, browser-bridge build, and source commit.
-- Push/PR verification is enabled for source changes.
-- GitHub Actions run 46822183697 passed the push verification workflow.
-- GitHub Actions run 46822189751 built the Android debug APK and uploaded artifact 15574649303.
+- **A-01 Quran plan:** unchanged page/day values are a no-op; they do not write, reset logs or change plan start. Actual plan changes require confirmation.
+- **A-02 State store:** exact raw main/backup rollback read-back, explicit rollback status, session write lock when restore cannot be proved, and an explicit recovery method. Mock storage covers write/read faults and absent keys.
+- **A-03 Ihya backup size:** unified 8 MiB import/export maximum, checked against actual final Blob size; no silent truncation. Automated round-trip tests include 731 and 10,000 daily records.
+- **A-04 Ihya import:** explicit replacement confirmation, separately stored verified pre-import snapshot, post-write verification and a visible undo action. The undo transaction is tested; a dedicated module-reload test remains to be added.
+- **A-05 Empty/corrupt storage:** missing key is first run; empty string and malformed JSON are corruption and block writes/exports.
+- **A-06 Completion dates:** future completion records rejected for Quran and Ihya; future Quran plan start is still permitted. Calendar-day calculations use date ordinals and are tested across time zones and DST transitions.
+- **A-07 Save messages:** Quran UI reports success only after store verification; failure re-renders the persisted state and does not show a success toast.
+- **A-08 Service worker:** required and optional App Shell assets split; required failure prevents install and retains the old cache. The automated test simulates failures; real-browser verification remains pending.
+- **A-09 PWA workflow:** moved to root `.github/workflows/verify-pwa.yml`; installs/verifies from `source`, builds the browser bridge, creates and validates a ZIP and uploads an artifact.
+- **A-10 Timer:** monotonic `performance.now()` for live measurement, nominal one-second checkpoints, and restore-to-paused at the last measured checkpoint. Time while the process is closed is never invented; time since the last successful checkpoint may not be counted if the process stops unexpectedly.
+- **A-11 Catalog and Quran:** production catalog validation and tests for group sizes, IDs, references, special Fajr context, future dates and DST-safe calendar math.
 
-## Verification results
+## Latest verification evidence
 
-| Gate | Result | Evidence |
-|---|---|---|
-| Archive SHA-256 | PASS | Exact expected digest |
-| ZIP integrity | PASS | unzip -t |
-| Internal source manifest | PASS | 31 file hashes verified |
-| JavaScript syntax | PASS | npm run check |
-| Regression suite | 35/35 PASS | npm test |
-| Full source verification | PASS | npm run verify |
-| Browser bridge build | PASS | npm run build:web |
-| Source tree on GitHub | PASS | 32 archive files present in source/ |
-| Android debug build | PASS | GitHub Actions run 46822189751 |
-| APK artifact upload | PASS | Artifact 15574649303 |
-| APK file integrity | PASS | ZIP integrity, DEX and resource entries inspected |
+- [Verify/PWA run 47271931008](https://github.com/abac332211-droid/WERD/actions/runs/47271931008): successful on application head `96e0a7f`.
+- Node tests: **103 passed, 0 failed**.
+- SHA-256 manifest: **37/37 verified** against the exact PR head.
+- PWA ZIP: passed archive test and uploaded as Artifact ID `15811112504`.
+- Inner PWA ZIP SHA-256: `36233b39b28ae5d72e8059f6c4f11ccbf9c19491ebb1f6e7d6540d3d3951789f`.
+- [PWA Artifact](https://github.com/abac332211-droid/WERD/actions/runs/47271931008/artifacts/15811112504).
 
-## APK evidence
+## Android Debug evidence
 
-- Artifact name: werd-android-debug-apk
-- Artifact ID: 15574649303
-- Artifact archive size: 3,514,533 bytes
-- APK size: 3,899,491 bytes
-- APK SHA-256: 7e69ff90392112d5ba923781dc4d936df648ef7c750d2ccc8a9bb4d10138602f
-- Build type: debug APK; not a production release signature.
+- [Android Debug run 47271931061](https://github.com/abac332211-droid/WERD/actions/runs/47271931061) passed on the same application head `96e0a7f`.
+- Artifact ID `15810982843`; [download artifact](https://github.com/abac332211-droid/WERD/actions/runs/47271931061/artifacts/15810982843).
+- Extracted APK: 3,922,216 bytes; SHA-256 `a091d9dc28d3dc508054b52986e9b6838b6db1bac1a163935919eb3e2b37c269`.
+- Artifact ZIP: 3,536,959 bytes; SHA-256 `b3a595f893da2f1beec3838dc6a91223e8d14a5d0c0a30b72fdbf340fd06ad76`.
+- Both ZIP integrity checks passed. This is a Debug APK, not a signed production release.
 
-## Not yet completed
+## Remaining field/scientific gates
 
-- Installation and field testing on a physical Android device.
-- Notification delivery after process death/reboot and under battery restrictions.
-- A real browser/Chromium visual and interaction smoke test; the available local Chromium launch was blocked by the environment.
-- Full independent review of the current adhkar texts and takhrij.
-- Independent verification of prayer-time and astronomical calculations; these are not claimed as implemented.
+1. Install on a physical Android device; verify RTL, navigation, persistence, import/export and restart.
+2. Test notifications after app closure and device reboot.
+3. Test PWA in a real browser: offline start, cache upgrade and restored data.
+4. Complete independent scholarly review of wording, counts, contexts and page references.
+5. Supply the source pages for Kitab al-Da'awat and Kitab al-Taharah from the same Ihya edition.
+6. Verify edition, publisher and editor from the book itself; do not infer missing bibliographic metadata.
+7. Produce a signed production build.
+8. Add an explicit test that reloads the Ihya UI module after a successful import and compares restored state with persisted bytes.
 
-## Next gates
-
-1. Install the debug APK on a physical Android device.
-2. Verify permissions, morning/evening scheduling, notification tap navigation, reboot behavior, and battery restrictions.
-3. Run browser visual/accessibility checks in an unrestricted browser environment.
-4. Complete independent review of texts and their sources before expanding the devotional library.
-5. Only then consider a production release, production signing, or version tag.
-
-## Evidence policy
-
-A source-level test is not a browser test. A successful Gradle build is not a device test. A pending notification is not proof that it fires after process death or reboot. A debug APK is not a production-signed release. Keep these evidence classes separate.
+CI success does not replace physical-device or scholarly review. PR #5 remains draft and must not be merged yet.

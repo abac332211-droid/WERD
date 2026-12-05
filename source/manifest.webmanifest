@@ -1,8 +1,11 @@
 {
-  "name": "وِرد — رفيق الذكر والقرآن",
+  "name": "وِرد — أذكار الصباح والمساء",
   "short_name": "وِرد",
-  "description": "الأذكار المأثورة وورد القرآن وترتيب الأوراد ومحاسبة النفس برفق في تطبيق عربي واحد.",
-  "categories": ["lifestyle", "education"],
+  "description": "أذكار الصباح والمساء من مراجع مختارة، وأوراد الإحياء وأدوات شخصية مستقلة.",
+  "categories": [
+    "lifestyle",
+    "education"
+  ],
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./index.html",

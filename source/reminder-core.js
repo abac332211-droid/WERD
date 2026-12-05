@@ -18,6 +18,16 @@
     return { hour, minute };
   }
 
+  function isWithinReminderWindow(now, value, windowMinutes) {
+    const time = parseTime(value);
+    const width = windowMinutes === undefined ? 2 : windowMinutes;
+    if (!time || !(now instanceof Date) || !Number.isFinite(now.getTime()) ||
+        !Number.isSafeInteger(width) || width < 1 || width > 10) return false;
+    const scheduled = new Date(now.getFullYear(), now.getMonth(), now.getDate(), time.hour, time.minute, 0, 0);
+    const elapsed = now.getTime() - scheduled.getTime();
+    return elapsed >= 0 && elapsed < width * 60 * 1000;
+  }
+
   function buildDailyNotifications(settings) {
     if (!settings || settings.enabled !== true) return [];
     const morning = parseTime(settings.morning);
@@ -28,18 +38,18 @@
       {
         id: MORNING_ID,
         title: 'حان وقت أذكار الصباح',
-        body: 'ابدأ يومك بذكر الله. افتح وِرد لقراءة أذكار الصباح.',
+        body: 'افتح الورد اللطيف واقرأ صيغة الصباح مباشرة في وِرد.',
         schedule: { on: morning, allowWhileIdle: true },
         channelId: CHANNEL_ID,
-        extra: { app: 'wird', reminder: 'morning', tab: 'adhkar', category: 'morning' }
+        extra: { app: 'wird', reminder: 'morning', tab: 'daily-adhkar' }
       },
       {
         id: EVENING_ID,
         title: 'حان وقت أذكار المساء',
-        body: 'اختم يومك بذكر الله. افتح وِرد لقراءة أذكار المساء.',
+        body: 'افتح الورد اللطيف واقرأ صيغة المساء مباشرة في وِرد.',
         schedule: { on: evening, allowWhileIdle: true },
         channelId: CHANNEL_ID,
-        extra: { app: 'wird', reminder: 'evening', tab: 'adhkar', category: 'evening' }
+        extra: { app: 'wird', reminder: 'evening', tab: 'daily-adhkar' }
       }
     ];
   }
@@ -79,8 +89,8 @@
       if (opts.platform === 'android' && typeof plugin.createChannel === 'function') {
         await plugin.createChannel({
           id: CHANNEL_ID,
-          name: 'تذكيرات وِرد',
-          description: 'تذكيرات أذكار الصباح والمساء',
+          name: 'تذكيرات أذكار الصباح والمساء',
+          description: 'تنبيه إلى أذكار الصباح والمساء من المصدر المختار',
           importance: 4,
           visibility: 0,
           vibration: true,
@@ -116,8 +126,8 @@
     if (platform === 'android' && typeof plugin.createChannel === 'function') {
       await plugin.createChannel({
         id: CHANNEL_ID,
-        name: 'تذكيرات وِرد',
-        description: 'تذكيرات أذكار الصباح والمساء',
+        name: 'تذكيرات أذكار الصباح والمساء',
+        description: 'تنبيه إلى أذكار الصباح والمساء من المصدر المختار',
         importance: 4,
         visibility: 0,
         vibration: true,
@@ -141,7 +151,7 @@
 
   return Object.freeze({
     MORNING_ID, EVENING_ID, TEST_ID, CHANNEL_ID, MANAGED_IDS,
-    parseTime, buildDailyNotifications, managedDescriptors,
+    parseTime, isWithinReminderWindow, buildDailyNotifications, managedDescriptors,
     syncNativeReminders, scheduleTestNotification
   });
 });

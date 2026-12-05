@@ -2,33 +2,46 @@
  * Cache ownership is namespaced so this PWA never deletes caches belonging
  * to other applications hosted on the same origin.
  */
-const CACHE_NAME = 'wird-shell-v1.3.0';
+const CACHE_NAME = 'wird-shell-v1.5.0-audit3';
 const CACHE_PREFIX = 'wird-shell-';
-const APP_SHELL = [
-  './',
+const REQUIRED_APP_SHELL = [
   './index.html',
   './styles.css',
   './state-core.js',
-  './muhasabah-core.js',
+  './adhkar-source-core.js',
+  './ihya-awrad-core.js',
+  './ihya-awrad-ui.js',
+  './awrad-core.js',
+  './session-core.js',
   './reminder-core.js',
+  './app.js'
+];
+const OPTIONAL_APP_SHELL = [
+  './',
   './native-bridge.bundle.js',
   './native-reminders.js',
-  './app.js',
   './manifest.webmanifest',
   './icon.svg',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './resources/al-wird-al-latif-alhaddad.pdf'
 ];
+const APP_SHELL = REQUIRED_APP_SHELL.concat(OPTIONAL_APP_SHELL);
 
 self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => Promise.all(
-      APP_SHELL.map(asset => cache.add(asset).catch(error => {
-        // A single missing optional asset must not block installation.
-        console.warn('[Wird] precache skipped:', asset, error && error.message);
-      }))
-    )).then(() => self.skipWaiting())
-  );
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    try {
+      await cache.addAll(REQUIRED_APP_SHELL);
+      await Promise.all(OPTIONAL_APP_SHELL.map(asset => cache.add(asset).catch(error => {
+        console.warn('[Wird] optional precache skipped:', asset, error && error.message);
+      })));
+      await self.skipWaiting();
+    } catch (error) {
+      await caches.delete(CACHE_NAME);
+      throw error;
+    }
+  })());
 });
 
 self.addEventListener('activate', event => {
