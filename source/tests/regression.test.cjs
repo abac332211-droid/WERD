@@ -119,6 +119,9 @@ test('al-Wird al-Latif follows the bundled PDF text and keeps independent mornin
   assert.match(evening.items[30].text, /^أَمْسَيْنَا/);
   assert.match(morning.items[31].text, /وَعَلَيْكَ نَتَوَكَّلُ وَإِلَيْكَ النُّشُورُ/);
   assert.match(evening.items[31].text, /وَعَلَيْكَ نَتَوَكَّلُ وَإِلَيْكَ الْمَصِيرُ/);
+  assert.match(evening.items[12].text, /وَأَنَّ سَيِّدَنَا مُحَمَّدًا/);
+  assert.match(evening.items[34].text, /خَيْرَ مَا بَعْدَهَا/);
+
   assert.match(morning.items[32].text, /أَصْبَحَ الْمُلْكُ/);
   assert.match(evening.items[32].text, /أَمْسَى الْمُلْكُ/);
   assert.match(morning.items[33].text, /خَيْرَ هَذَا الْيَوْمِ/);
