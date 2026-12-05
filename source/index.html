@@ -49,8 +49,8 @@
             <strong id="todayQuranProgress">0 / 20</strong><small>صفحة من هدفك اليومي</small>
           </button>
           <button class="dash-card" data-tab="awrad">
-            <span class="dash-icon">◎</span><span class="dash-title">أورادي الخاصة</span>
-            <strong id="personalCount">0</strong><small>ورد أضفته بنفسك</small>
+            <span class="dash-icon">◎</span><span class="dash-title">الورد اليومي</span>
+            <strong id="personalCount">0 / 0</strong><small>ما أتممته من أورادك اليوم</small>
           </button>
           <button class="dash-card" data-tab="muhasabah">
             <span class="dash-icon" aria-hidden="true">◈</span><span class="dash-title">محاسبة النفس</span>
@@ -113,18 +113,32 @@
       </section>
 
       <section id="awradView" class="view" aria-labelledby="awradHeading">
-        <div class="page-heading"><span class="eyebrow">رتّب عبادتك كما تحب</span><h1 id="awradHeading">أورادي الخاصة</h1><p>أنشئ قائمة شخصية للقراءة أو الدعاء أو الاستغفار، مع عدّاد مستقل.</p></div>
+        <div class="page-heading"><span class="eyebrow">ثباتٌ يتجدد كل يوم</span><h1 id="awradHeading">الورد اليومي المتجدد</h1><p>أوراد ثابتة تختارها، وعدّاد مستقل لكل يوم؛ يبقى سجل الإنجاز محفوظًا دون إنشاء نسخ مكررة من الورد.</p></div>
+        <section class="quran-feature daily-wird-overview" aria-labelledby="dailyWirdOverviewHeading">
+          <div class="quran-feature-top"><span>متابعة إنجاز اليوم</span><span class="daily-wird-date" id="dailyWirdDate"></span><span class="pill" id="dailyWirdPercent">0٪</span></div>
+          <h2 id="dailyWirdOverviewHeading">محافظتك على وِردك</h2>
+          <div class="daily-wird-overview-count"><strong id="dailyWirdCompleted">0</strong><span>من</span><strong id="dailyWirdTotal">0</strong><small>ورد مكتمل اليوم</small></div>
+          <div class="progress-track"><span id="dailyWirdProgressBar" style="width:0%"></span></div>
+          <div class="quran-stats"><div><strong id="dailyWirdRepetitions">0</strong><small>تكرار اليوم</small></div><div><strong id="awradCount">0</strong><small>ورد ثابت</small></div><div><strong>7</strong><small>أيام في السجل</small></div></div>
+          <p id="dailyWirdStatus" class="daily-wird-status" aria-live="polite">أضف أول ورد لتحصل على متابعة يومية واضحة.</p>
+        </section>
+        <section class="panel daily-wird-history-panel" aria-labelledby="dailyWirdHistoryHeading">
+          <div class="section-heading compact"><div><span class="eyebrow">مراجعة مختصرة</span><h2 id="dailyWirdHistoryHeading">آخر سبعة أيام</h2></div></div>
+          <div id="dailyWirdHistory" class="daily-wird-history" aria-live="polite"></div>
+          <p class="helper-text">تُحسب الأيام بحسب التاريخ المحلي على جهازك. اليوم الجديد يبدأ بعدّاد جديد، ولا يمحو إنجازات الأيام السابقة.</p>
+        </section>
         <div class="panel add-panel">
-          <h2>إضافة ورد جديد</h2>
+          <h2 id="dailyWirdFormHeading">إضافة ورد يومي</h2>
           <form id="addWirdForm">
             <label class="field">اسم الورد<input name="title" required maxlength="60" placeholder="مثلاً: الاستغفار"></label>
             <label class="field">النص أو الوصف<textarea name="text" rows="3" required maxlength="600" placeholder="اكتب الذكر أو الدعاء أو وصف الورد…"></textarea></label>
-            <div class="form-grid"><label class="field">العدد المستهدف<input name="target" type="number" min="1" max="100000" value="100" required></label><label class="field">التصنيف<select name="kind"><option value="personal">ورد شخصي</option><option value="quran">قراءة قرآنية</option><option value="dua">دعاء</option><option value="dhikr">ذكر</option></select></label></div>
-            <p class="helper-text">الأوراد التي تضيفها هنا شخصية، ولا تُنسب إلى السنة أو إلى فضل مخصوص إلا بدليل.</p>
-            <button class="btn btn-primary full" type="submit">＋ إضافة إلى أورادي</button>
+            <div class="form-grid"><label class="field">العدد اليومي المستهدف<input name="target" type="number" min="1" max="100000" value="100" required></label><label class="field">التصنيف<select name="kind"><option value="personal">ورد شخصي</option><option value="quran">قراءة قرآنية</option><option value="dua">دعاء</option><option value="dhikr">ذكر</option></select></label></div>
+            <p class="helper-text">هذا الورد قالب يومي شخصي: لا يتغير نصه أو هدفه إلا بتعديلك، ويتجدد عداده تلقائيًا كل يوم. لا ننسب الأوراد الشخصية إلى السنة أو إلى فضل مخصوص دون دليل.</p>
+            <button class="btn btn-primary full" type="submit">＋ إضافة إلى وِردي اليومي</button>
+            <button class="btn btn-ghost full" id="dailyWirdCancelEdit" type="button" hidden>إلغاء التعديل</button>
           </form>
         </div>
-        <div class="section-heading"><div><span class="eyebrow">قائمتك</span><h2>ما أضفته</h2></div><span class="counter-badge" id="awradCount">0</span></div>
+        <div class="section-heading"><div><span class="eyebrow">قائمة الأوراد الثابتة</span><h2>أورادي اليومية</h2></div></div>
         <div id="personalList" class="personal-list"></div>
       </section>
 
@@ -238,7 +252,7 @@
           </ul>
           <div class="integrity-note"><strong>مبدأ الدقة:</strong> نفرّق بين النص المأثور والورد الشخصي، ونُظهر المصدر والعدد حين يكون مذكورًا. راجع المرجع عند اختلاف الروايات أو الضبط.</div>
         </div>
-        <div class="about-line">وِرد · الإصدار 1.3.0 · تطبيق مستقل لا يتبع جهة رسمية.</div>
+        <div class="about-line">وِرد · الإصدار 1.4.0 · تطبيق مستقل لا يتبع جهة رسمية.</div>
       </section>
     </main>
 
@@ -246,7 +260,7 @@
       <button class="nav-item active" data-tab="today" aria-current="page"><span aria-hidden="true">⌂</span><small>اليوم</small></button>
       <button class="nav-item" data-tab="adhkar"><span aria-hidden="true">✧</span><small>الأذكار</small></button>
       <button class="nav-item" data-tab="quran"><span aria-hidden="true">۞</span><small>القرآن</small></button>
-      <button class="nav-item" data-tab="awrad"><span aria-hidden="true">◎</span><small>أورادي</small></button>
+      <button class="nav-item" data-tab="awrad"><span aria-hidden="true">◎</span><small>الورد اليومي</small></button>
       <button class="nav-item" data-tab="muhasabah"><span aria-hidden="true">◈</span><small>المحاسبة</small></button>
       <button class="nav-item" data-tab="settings"><span aria-hidden="true">⚙</span><small>الإعدادات</small></button>
     </nav>
@@ -254,6 +268,7 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="state-core.js" defer></script>
   <script src="muhasabah-core.js" defer></script>
+  <script src="daily-wird-core.js" defer></script>
   <script src="reminder-core.js" defer></script>
   <script src="native-bridge.bundle.js" defer></script>
   <script src="native-reminders.js" defer></script>
