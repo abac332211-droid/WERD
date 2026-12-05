@@ -9,6 +9,7 @@ const vm = require('node:vm');
 const WirdCore = require('../state-core.js');
 const ReminderCore = require('../reminder-core.js');
 const MuhasabahCore = require('../muhasabah-core.js');
+const DailyWirdCore = require('../daily-wird-core.js');
 
 const root = path.resolve(__dirname, '..');
 const today = '2026-12-02';
@@ -53,6 +54,61 @@ function storeFor(storage) {
 function validToday(value) {
   return WirdCore.isDateKey(value);
 }
+
+
+test('daily Wird uses local date keys and safely rolls over month and leap-year boundaries', () => {
+  assert.equal(DailyWirdCore.dateKey('2026-12-05'), '2026-12-05');
+  assert.equal(DailyWirdCore.shiftDateKey('2026-12-31', 1), '2027-01-01');
+  assert.equal(DailyWirdCore.shiftDateKey('2024-02-28', 1), '2024-02-29');
+  assert.equal(DailyWirdCore.shiftDateKey('2024-03-01', -1), '2024-02-29');
+  assert.equal(DailyWirdCore.parseDateKey('2026-02-31'), null);
+  assert.throws(() => DailyWirdCore.shiftDateKey('bad-date', 1), /Invalid date or offset/);
+});
+
+test('daily Wird summary counts completed templates and repetitions without mutating saved records', () => {
+  const routines = [
+    { id: 'r1', target: 3 },
+    { id: 'r2', target: 10 },
+    { id: 'r3', target: 1 }
+  ];
+  const todayCounts = { r1: 3, r2: 4, r3: 2 };
+  const snapshot = JSON.stringify(todayCounts);
+  const summary = DailyWirdCore.summarize(routines, todayCounts);
+  assert.deepEqual(summary, { totalItems: 3, completedItems: 2, totalRepetitions: 9, totalTarget: 14, percent: 67 });
+  assert.equal(JSON.stringify(todayCounts), snapshot);
+  assert.equal(DailyWirdCore.summarize([], {}).percent, 0);
+});
+
+test('daily Wird week history returns seven distinct dates and day-scoped completion totals', () => {
+  const routines = [{ id: 'r1', target: 2 }, { id: 'r2', target: 1 }];
+  const history = {
+    '2026-11-30': { r1: 2 },
+    '2026-12-01': { r1: 2, r2: 1 },
+    '2026-12-05': { r1: 1 }
+  };
+  const rows = DailyWirdCore.weekHistory(routines, history, '2026-12-05');
+  assert.equal(rows.length, 7);
+  assert.equal(rows[0].date, '2026-11-29');
+  assert.equal(rows[6].date, '2026-12-05');
+  assert.equal(rows[1].completedItems, 1);
+  assert.equal(rows[2].completedItems, 2);
+  assert.equal(rows[6].completedItems, 0);
+  assert.equal(rows[6].percent, 0);
+  assert.equal(new Set(rows.map(row => row.date)).size, 7);
+});
+
+test('daily Wird streak starts from today or yesterday and breaks at a missed day', () => {
+  const item = { id: 'r1', target: 2 };
+  const history = {
+    '2026-12-02': { r1: 2 },
+    '2026-12-03': { r1: 2 },
+    '2026-12-04': { r1: 2 },
+    '2026-12-05': { r1: 2 }
+  };
+  assert.equal(DailyWirdCore.streak(item, history, '2026-12-05'), 4);
+  assert.equal(DailyWirdCore.streak(item, history, '2026-12-06'), 4);
+  assert.equal(DailyWirdCore.streak(item, history, '2026-12-08'), 0);
+});
 
 test('state normalizer accepts the supported schema and preserves progress', () => {
   const result = WirdCore.validateState(sampleState());
@@ -326,7 +382,7 @@ test('startup recovers an interrupted import before loading state', () => {
 
 test('service worker deletes only caches belonging to Wird and skips missing precache assets', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.match(sw, /const CACHE_NAME = 'wird-shell-v1\.3\.0'/);
+  assert.match(sw, /const CACHE_NAME = 'wird-shell-v1\.4\.0'/);
   assert.match(sw, /key\.startsWith\(CACHE_PREFIX\)/);
   assert.doesNotMatch(sw, /keys\.filter\(k\s*=>\s*k\s*!==\s*CACHE_NAME\)/);
   assert.match(sw, /cache\.add\(asset\)\.catch/);
@@ -343,19 +399,39 @@ test('PWA manifest references all app shell files and browser loads the core bef
   assert.ok(html.indexOf('native-bridge.bundle.js') < html.indexOf('native-reminders.js'));
   assert.ok(html.indexOf('native-reminders.js') < html.indexOf('app.js'));
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '1.3.0');
+  const lock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'));
+  assert.equal(pkg.version, '1.4.0');
+  assert.equal(lock.version, pkg.version);
+  assert.equal(lock.packages[''].version, pkg.version);
   assert.ok(sw.includes(`wird-shell-v${pkg.version}`));
   assert.equal(manifest.lang, 'ar');
   assert.equal(manifest.dir, 'rtl');
-  assert.ok(html.indexOf('muhasabah-core.js') < html.indexOf('app.js'));
+  assert.ok(html.indexOf('muhasabah-core.js') < html.indexOf('daily-wird-core.js'));
+  assert.ok(html.indexOf('daily-wird-core.js') < html.indexOf('app.js'));
   assert.ok(html.includes('muhasabahView'));
   assert.ok(html.includes('data-tab="muhasabah"'));
-  for (const asset of ['./index.html','./styles.css','./state-core.js','./muhasabah-core.js','./reminder-core.js','./native-bridge.bundle.js','./native-reminders.js','./app.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png']) {
+  for (const asset of ['./index.html','./styles.css','./state-core.js','./muhasabah-core.js','./daily-wird-core.js','./reminder-core.js','./native-bridge.bundle.js','./native-reminders.js','./app.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png']) {
     assert.ok(fs.existsSync(path.join(root, asset.replace(/^\.\//, ''))), `asset exists: ${asset}`);
     assert.ok(sw.includes(asset), `asset is precached: ${asset}`);
   }
   assert.match(html, /Content-Security-Policy/);
-  assert.match(html, /الإصدار 1\.3\.0/);
+  assert.match(html, /الإصدار 1\.4\.0/);
+});
+
+
+test('daily Wird screen exposes edit, decrement, history and a separate daily summary', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  for (const id of ['dailyWirdCompleted','dailyWirdTotal','dailyWirdRepetitions','dailyWirdPercent','dailyWirdProgressBar','dailyWirdHistory','dailyWirdCancelEdit','dailyWirdFormHeading','dailyWirdDate']) {
+    assert.ok(html.includes('id="' + id + '"'), 'missing daily Wird UI id ' + id);
+  }
+  for (const action of ['personal-add','personal-minus','personal-reset','personal-edit','delete-personal']) {
+    assert.ok(app.includes("case '" + action + "'"), 'missing daily Wird action ' + action);
+  }
+  assert.match(app, /setInterval\\(refreshDailyWirdDayIfNeeded,60000\\)/);
+  assert.match(app, /state\\.personalCounts/);
+  assert.match(html, /الورد اليومي المتجدد/);
+  assert.match(html, /يتجدد عداده تلقائيًا كل يوم/);
 });
 
 test('self-review interface wires every persisted field and six maqamat to real controls', () => {
@@ -377,7 +453,7 @@ test('self-review interface wires every persisted field and six maqamat to real 
 });
 
 test('all first-party JavaScript files pass the Node syntax checker', () => {
-  for (const file of ['state-core.js','muhasabah-core.js','reminder-core.js','native-bridge-entry.mjs','native-bridge.bundle.js','native-reminders.js','app.js','sw.js']) {
+  for (const file of ['state-core.js','muhasabah-core.js','daily-wird-core.js','reminder-core.js','native-bridge-entry.mjs','native-bridge.bundle.js','native-reminders.js','app.js','sw.js']) {
     execFileSync(process.execPath, ['--check', path.join(root, file)], { stdio: 'pipe' });
   }
 });
@@ -512,6 +588,8 @@ test('app exposes native and browser reminder paths without requesting exact-ala
   const workflow = fs.readFileSync(path.join(root, '.github/workflows/build-apk.yml'), 'utf8');
   assert.ok(pkg.dependencies['@capacitor/local-notifications'].startsWith('^6.'));
   assert.ok(pkg.devDependencies.esbuild);
+  const rootAndroidWorkflow = fs.readFileSync(path.join(root, '..', '.github/workflows/build-android.yml'), 'utf8');
+  assert.ok(rootAndroidWorkflow.includes('daily-wird-core.js'), 'Android bundle must include the daily Wird core');
   assert.match(html, /native-bridge\.bundle\.js/);
   assert.match(app, /restoreNativeReminderSchedules/);
   assert.match(app, /scheduleTest/);

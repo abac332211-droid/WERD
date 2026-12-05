@@ -102,3 +102,39 @@ body.dark .mini-btn.favorite.active{background:#3a311d;border-color:#6b5830;colo
 body.dark .empty-state{background:#17241e;border-color:var(--line)}
 body.dark .counter-value.done{color:#8ad3a6}
 @media(max-width:420px){.review-hours-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Daily Wird: recurring templates with date-scoped progress */
+.daily-wird-overview h2{font-size:18px;margin:12px 0 5px;color:#fff}
+.daily-wird-overview .progress-track{margin-top:13px}
+.daily-wird-overview .progress-track span{background:#e6c98f}
+.daily-wird-overview .quran-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+.daily-wird-overview .quran-stats div{align-items:flex-start}
+.daily-wird-overview .quran-stats small{font-size:11px}
+.daily-wird-overview-count{display:flex;align-items:baseline;gap:9px;margin:12px 0 3px;color:#fff}
+.daily-wird-overview-count strong{font-size:38px;line-height:1.2}
+.daily-wird-overview-count span,.daily-wird-overview-count small{font-size:12px;color:#d3e4d9}
+.daily-wird-date{font-size:11px;color:#d7e8dc}
+.daily-wird-status{margin:12px 0 0;color:#e9f1eb;font-size:12px}
+.daily-wird-history-panel{margin-top:15px}
+.daily-wird-history{display:grid;gap:10px}
+.daily-wird-day{display:grid;grid-template-columns:72px minmax(30px,1fr) 48px;align-items:center;gap:10px;font-size:11px}
+.daily-wird-day-label{color:var(--muted);white-space:nowrap}
+.daily-wird-day-track,.daily-wird-item-progress{height:8px;border-radius:20px;background:var(--surface-2);overflow:hidden}
+.daily-wird-day-track span,.daily-wird-item-progress span{display:block;height:100%;border-radius:inherit;background:var(--green-2);transition:width .25s}
+.daily-wird-day strong{color:var(--green);text-align:left;font-variant-numeric:tabular-nums}
+.daily-wird-card-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.daily-wird-card-tools .delete-btn{padding:3px 4px}
+.daily-wird-streak{font-size:11px;color:var(--muted);white-space:nowrap}
+.daily-wird-item-progress{margin-top:9px}
+.daily-wird-minus{background:var(--surface-2);color:var(--green);border:1px solid var(--line);box-shadow:none}
+.daily-wird-minus:disabled{opacity:.35}
+.daily-wird-card .counter-area{gap:6px}
+.daily-wird-card .counter-value{min-width:65px}
+body.dark .daily-wird-day strong{color:var(--green)}
+body.dark .daily-wird-day-track,body.dark .daily-wird-item-progress{background:var(--surface-2)}
+@media(max-width:540px){
+ .daily-wird-day{grid-template-columns:64px minmax(25px,1fr) 42px;gap:7px}
+ .daily-wird-card-tools{gap:3px}
+ .daily-wird-card .counter-area{gap:4px;flex-wrap:wrap}
+ .daily-wird-card .counter-btn{width:38px;height:38px}
+}

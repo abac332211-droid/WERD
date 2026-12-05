@@ -47,7 +47,7 @@ jobs:
         working-directory: source
         run: |
           mkdir -p web
-          cp index.html styles.css state-core.js muhasabah-core.js reminder-core.js native-reminders.js native-bridge.bundle.js app.js sw.js manifest.webmanifest icon.svg icon-192.png icon-512.png web/
+          cp index.html styles.css state-core.js muhasabah-core.js daily-wird-core.js reminder-core.js native-reminders.js native-bridge.bundle.js app.js sw.js manifest.webmanifest icon.svg icon-192.png icon-512.png web/
 
       - name: Add Android platform
         working-directory: source

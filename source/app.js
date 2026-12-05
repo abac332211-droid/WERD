@@ -70,6 +70,8 @@ let installPrompt = null;
 let toastTimer = null;
 let reminderCheck = null;
 let nativeReminderStatus = '';
+let editingPersonalWirdId = null;
+let lastDailyWirdDate = todayKey();
 
 function saveState(){
   if(startupBlocked || startupCorrupt){
@@ -142,7 +144,8 @@ function renderToday(){
   document.getElementById('todayDhikrProgress').textContent=`${done} / ${items.length}`;
   const plan=state.quran; const goal=Math.ceil(plan.pages/Math.max(1,plan.days)); const read=plan.logs[todayKey()]||0;
   document.getElementById('todayQuranProgress').textContent=`${read} / ${goal}`;
-  document.getElementById('personalCount').textContent=String(state.personal.length);
+  const dailyWirdSummary=window.DailyWirdCore.summarize(state.personal,getPersonalCounts());
+  document.getElementById('personalCount').textContent=`${dailyWirdSummary.completedItems} / ${dailyWirdSummary.totalItems}`;
   const counts=getDailyCounts(); const next=items.find(x=>(counts[dhikrCountKey(mode,x.id)]||0)<itemCount(x,mode)) || null;
   const card=document.getElementById('suggestedDhikr');
   if(next){
@@ -194,15 +197,54 @@ function renderQuran(){
 }
 function renderPersonal(){
   const counts=getPersonalCounts();
+  const summary=window.DailyWirdCore.summarize(state.personal,counts);
+  const done=document.getElementById('dailyWirdCompleted');
+  const total=document.getElementById('dailyWirdTotal');
+  const repetitions=document.getElementById('dailyWirdRepetitions');
+  const percent=document.getElementById('dailyWirdPercent');
+  const bar=document.getElementById('dailyWirdProgressBar');
+  const status=document.getElementById('dailyWirdStatus');
+  const dayLabel=document.getElementById('dailyWirdDate');
+  if(done) done.textContent=String(summary.completedItems);
+  if(total) total.textContent=String(summary.totalItems);
+  if(repetitions) repetitions.textContent=String(summary.totalRepetitions);
+  if(percent) percent.textContent=summary.percent+'٪';
+  if(bar) bar.style.width=summary.percent+'%';
+  if(status) status.textContent=summary.totalItems ? (summary.completedItems===summary.totalItems ? 'أتممت جميع أورادك لهذا اليوم، تقبّل الله منك.' : 'لكل يوم سجل مستقل؛ سيبدأ عداد اليوم من جديد تلقائيًا عند تغيّر التاريخ.') : 'أضف أول ورد لتحصل على متابعة يومية واضحة.';
+  if(dayLabel) dayLabel.textContent=dateLabel();
   document.getElementById('awradCount').textContent=state.personal.length;
+  const history=document.getElementById('dailyWirdHistory');
+  if(history){
+    const rows=window.DailyWirdCore.weekHistory(state.personal,state.personalCounts,todayKey());
+    history.innerHTML=rows.map(row=>'<div class="daily-wird-day" aria-label="'+escapeHTML(row.label)+': '+row.completedItems+' من '+row.totalItems+'">'+
+      '<span class="daily-wird-day-label">'+escapeHTML(row.label)+'</span>'+
+      '<span class="daily-wird-day-track"><span style="width:'+row.percent+'%"></span></span>'+
+      '<strong>'+row.completedItems+'/'+row.totalItems+'</strong></div>').join('');
+  }
   const list=document.getElementById('personalList');
-  if(!state.personal.length){list.innerHTML='<div class="empty-state">لم تضف أورادًا بعد. أنشئ أول ورد في النموذج أعلاه.</div>';return;}
+  if(!state.personal.length){list.innerHTML='<div class="empty-state">لم تضف أورادًا بعد. ابدأ بورد ثابت يسهل عليك المحافظة عليه كل يوم.</div>';return;}
   list.innerHTML=state.personal.map(item=>{
-    const count=counts[item.id]||0, target=Math.max(1,Number(item.target)||1), done=count>=target;
-    const kindLabel={personal:'شخصي',quran:'قراءة قرآنية',dua:'دعاء',dhikr:'ذكر'}[item.kind]||'شخصي';
-    return `<article class="personal-card"><div class="personal-top"><div><h3>${escapeHTML(item.title)}</h3><span class="personal-kind">${kindLabel}</span></div><button class="delete-btn" data-action="delete-personal" data-id="${escapeHTML(item.id)}">حذف</button></div><p>${escapeHTML(item.text)}</p><div class="card-bottom"><span class="helper-text">${done?'اكتمل الهدف اليومي':`المستهدف ${target}`}</span><div class="counter-area"><span class="counter-value ${done?'done':''}">${count} / ${target}</span><button class="counter-btn" data-action="personal-add" data-id="${escapeHTML(item.id)}" ${done?'disabled':''}>＋</button><button class="reset-btn" data-action="personal-reset" data-id="${escapeHTML(item.id)}">تصفير</button></div></div></article>`;
+    const count=counts[item.id]||0, target=Math.max(1,Number(item.target)||1), complete=count>=target;
+    const kindLabel={personal:'ورد شخصي',quran:'قراءة قرآنية',dua:'دعاء',dhikr:'ذكر'}[item.kind]||'ورد شخصي';
+    const streak=window.DailyWirdCore.streak(item,state.personalCounts,todayKey());
+    const progress=Math.min(100,Math.round(count/target*100));
+    return '<article class="personal-card daily-wird-card">'+
+      '<div class="personal-top"><div><h3>'+escapeHTML(item.title)+'</h3><span class="personal-kind">'+kindLabel+'</span></div>'+
+      '<div class="daily-wird-card-tools"><span class="daily-wird-streak" title="أيام متتالية اكتمل فيها الهدف">🔥 '+streak+'</span>'+
+      '<button class="delete-btn" data-action="personal-edit" data-id="'+escapeHTML(item.id)+'" type="button">تعديل</button>'+
+      '<button class="delete-btn" data-action="delete-personal" data-id="'+escapeHTML(item.id)+'" type="button">حذف</button></div></div>'+
+      '<p>'+escapeHTML(item.text)+'</p>'+
+      '<div class="daily-wird-item-progress" role="progressbar" aria-label="تقدم '+escapeHTML(item.title)+' اليوم" aria-valuemin="0" aria-valuemax="'+target+'" aria-valuenow="'+count+'"><span style="width:'+progress+'%"></span></div>'+
+      '<div class="card-bottom"><span class="helper-text">'+(complete?'اكتمل ورد اليوم ✓':'بقي '+Math.max(0,target-count)+' لإكمال هدف اليوم')+'</span>'+
+      '<div class="counter-area"><span class="counter-value '+(complete?'done':'')+'" aria-live="polite">'+count+' / '+target+'</span>'+
+      '<button class="counter-btn" data-action="personal-add" data-id="'+escapeHTML(item.id)+'" type="button" aria-label="زيادة '+escapeHTML(item.title)+'" '+(complete?'disabled':'')+'>＋</button>'+
+      '<button class="counter-btn daily-wird-minus" data-action="personal-minus" data-id="'+escapeHTML(item.id)+'" type="button" aria-label="إنقاص '+escapeHTML(item.title)+'" '+(count===0?'disabled':'')+'>−</button>'+
+      '<button class="reset-btn" data-action="personal-reset" data-id="'+escapeHTML(item.id)+'" type="button">تصفير اليوم</button></div></div></article>';
   }).join('');
+  const cancel=document.getElementById('dailyWirdCancelEdit');
+  if(cancel) cancel.hidden=!editingPersonalWirdId;
 }
+
 function getTodayReview() {
   return state.muhasabah?.days?.[todayKey()] || WirdMuhasabah.defaultDay();
 }
@@ -342,11 +384,46 @@ function addDhikr(id, category=activeCategory){
   counts[key]=current+1; saveState(); renderDhikr(); renderToday();
   if(counts[key]>=target) showToast('أحسنت، أتممت هذا الذكر.');
 }
+function commitPersonalWirdMutation(mutator, successMessage){
+  const snapshot=JSON.stringify(state);
+  mutator();
+  if(!saveState()){
+    state=JSON.parse(snapshot);
+    renderPersonal();renderToday();
+    return false;
+  }
+  renderPersonal();renderToday();
+  if(successMessage)showToast(successMessage);
+  return true;
+}
 function setPersonalCount(id,delta){
   const item=state.personal.find(x=>x.id===id); if(!item)return;
-  const counts=getPersonalCounts(); const target=Math.max(1,Number(item.target)||1); const next=Math.max(0,Math.min(target,(counts[id]||0)+delta));
-  counts[id]=next; saveState(); renderPersonal(); renderToday();
-  if(next>=target)showToast('أتممت الورد الشخصي لهذا اليوم.');
+  const counts=getPersonalCounts(); const target=Math.max(1,Number(item.target)||1); const current=counts[id]||0;
+  const next=Math.max(0,Math.min(target,current+delta));
+  if(next===current)return;
+  commitPersonalWirdMutation(()=>{getPersonalCounts()[id]=next;},next>=target?'أتممت الورد الشخصي لهذا اليوم.':'');
+}
+function beginPersonalWirdEdit(id){
+  const item=state.personal.find(x=>x.id===id);if(!item)return;
+  editingPersonalWirdId=id;
+  const form=document.getElementById('addWirdForm');
+  form.elements.title.value=item.title;
+  form.elements.text.value=item.text;
+  form.elements.target.value=item.target;
+  form.elements.kind.value=item.kind;
+  document.getElementById('dailyWirdFormHeading').textContent='تعديل الورد';
+  form.querySelector('button[type="submit"]').textContent='حفظ التعديلات';
+  document.getElementById('dailyWirdCancelEdit').hidden=false;
+  form.scrollIntoView({behavior:'smooth',block:'center'});
+  form.elements.title.focus();
+}
+function cancelPersonalWirdEdit(){
+  editingPersonalWirdId=null;
+  const form=document.getElementById('addWirdForm');
+  form.reset();form.elements.target.value=100;
+  document.getElementById('dailyWirdFormHeading').textContent='إضافة ورد يومي';
+  form.querySelector('button[type="submit"]').textContent='＋ إضافة إلى وِردي اليومي';
+  document.getElementById('dailyWirdCancelEdit').hidden=true;
 }
 function addPages(amount){
   const q=state.quran; const current=q.logs[todayKey()]||0; q.logs[todayKey()]=Math.max(0,Math.min(2000,current+amount));
@@ -538,8 +615,10 @@ document.addEventListener('click',event=>{
     case 'quran-plus':addPages(1);break;
     case 'quran-minus':addPages(-1);break;
     case 'personal-add':setPersonalCount(id,1);break;
-    case 'personal-reset':getPersonalCounts()[id]=0;saveState();renderPersonal();showToast('تم تصفير عداد الورد.');break;
-    case 'delete-personal':if(confirm('هل تريد حذف هذا الورد؟')){state.personal=state.personal.filter(x=>x.id!==id);Object.keys(state.personalCounts).forEach(k=>delete state.personalCounts[k][id]);saveState();renderPersonal();renderToday();showToast('تم حذف الورد.');}break;
+    case 'personal-minus':setPersonalCount(id,-1);break;
+    case 'personal-reset':commitPersonalWirdMutation(()=>{getPersonalCounts()[id]=0;},'تم تصفير عداد هذا الورد لليوم.');break;
+    case 'personal-edit':beginPersonalWirdEdit(id);break;
+    case 'delete-personal':if(confirm('سيُحذف الورد وسجلات عداده السابقة. هل تريد المتابعة؟'))commitPersonalWirdMutation(()=>{state.personal=state.personal.filter(x=>x.id!==id);Object.keys(state.personalCounts).forEach(k=>delete state.personalCounts[k][id]);if(editingPersonalWirdId===id)cancelPersonalWirdEdit();},'تم حذف الورد.');break;
     case 'muhasabah-period-toggle':mutateTodayReview(day=>{const set=new Set(day.completedPeriods);if(set.has(id))set.delete(id);else set.add(id);day.completedPeriods=Array.from(set);});break;
     case 'muhasabah-hour-cycle':{const hour=Number(action.dataset.hour);if(Number.isInteger(hour)&&hour>=0&&hour<24)mutateTodayReview(day=>{day.hours[hour]=WirdMuhasabah.cycleHour(day.hours[hour]);});break;}
     case 'muhasabah-note-add':addVigilanceNote();break;
@@ -552,10 +631,17 @@ document.getElementById('themeToggle').addEventListener('click',()=>{state.theme
 document.getElementById('favoritesFilter').addEventListener('click',()=>{favoritesOnly=!favoritesOnly;renderDhikr();});
 document.getElementById('dhikrSearch').addEventListener('input',renderDhikr);
 document.getElementById('addWirdForm').addEventListener('submit',event=>{
-  event.preventDefault();const form=new FormData(event.currentTarget);const title=String(form.get('title')||'').trim(),text=String(form.get('text')||'').trim(),target=Number(form.get('target'));
-  if(!title||!text||!Number.isInteger(target)||target<1||target>100000){showToast('أكمل البيانات وتحقق من العدد.');return;}
-  state.personal.unshift({id:`p-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,title,text,target,kind:String(form.get('kind')||'personal')});saveState();event.currentTarget.reset();event.currentTarget.elements.target.value=100;renderPersonal();renderToday();showToast('أضيف الورد إلى قائمتك.');
+  event.preventDefault();const form=new FormData(event.currentTarget);const title=String(form.get('title')||'').trim(),text=String(form.get('text')||'').trim(),target=Number(form.get('target')),kind=String(form.get('kind')||'personal');
+  if(!title||!text||title.length>60||text.length>600||!Number.isInteger(target)||target<1||target>100000){showToast('أكمل البيانات وتحقق من العدد (من 1 إلى 100000).');return;}
+  const editingId=editingPersonalWirdId;
+  const item={id:editingId||('p-'+Date.now()+'-'+Math.random().toString(36).slice(2,7)),title,text,target,kind};
+  const saved=commitPersonalWirdMutation(()=>{
+    if(editingId){const index=state.personal.findIndex(x=>x.id===editingId);if(index>=0)state.personal[index]=item;}
+    else state.personal.unshift(item);
+  },editingId?'حُفظت تعديلات الورد.':'أُضيف الورد إلى جدولك اليومي.');
+  if(saved)cancelPersonalWirdEdit();
 });
+document.getElementById('dailyWirdCancelEdit').addEventListener('click',cancelPersonalWirdEdit);
 document.getElementById('quranSavePages').addEventListener('click',()=>{const v=document.getElementById('quranCustomPages').value;if(v.trim()===''){showToast('أدخل عدد الصفحات أولًا.');return;}savePages(v);});
 document.getElementById('quranCustomPages').addEventListener('keydown',e=>{if(e.key==='Enter'){if(e.currentTarget.value.trim()===''){showToast('أدخل عدد الصفحات أولًا.');return;}savePages(e.currentTarget.value);}});
 document.getElementById('saveQuranPlan').addEventListener('click',savePlan);
@@ -596,7 +682,16 @@ document.getElementById('installButton').addEventListener('click',async()=>{if(!
 window.addEventListener('appinstalled',()=>showToast('تم تثبيت وِرد على جهازك.'));
 window.addEventListener('hashchange',()=>switchTab(location.hash.replace('#',''),false));
 window.addEventListener('focus',maybeRemind);
-document.addEventListener('visibilitychange',maybeRemind);
+document.addEventListener('visibilitychange',()=>{maybeRemind();refreshDailyWirdDayIfNeeded();});
+window.addEventListener('focus',refreshDailyWirdDayIfNeeded);
+function refreshDailyWirdDayIfNeeded(){
+  const current=todayKey();
+  if(current===lastDailyWirdDate)return;
+  lastDailyWirdDate=current;
+  document.getElementById('todayDate').textContent=dateLabel();
+  renderPersonal();renderToday();
+}
+setInterval(refreshDailyWirdDayIfNeeded,60000);
 
 // تسجيل التخزين المؤقت للعمل دون اتصال عند تشغيل التطبيق عبر HTTPS أو localhost.
 if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')){
