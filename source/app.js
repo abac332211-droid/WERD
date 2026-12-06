@@ -63,6 +63,13 @@ async function withStorageLock(callback,ifAvailable=false){
           showToast('تعذر إعادة قراءة الخزنة المشفرة داخل القفل؛ لم ننفذ التغيير.');
           return false;
         }
+        if(storageBackend){
+          const latestTimerRaw=storageBackend.getItem(SESSION_TIMER_KEY);
+          if(latestTimerRaw!==sessionTimerStoredRaw){
+            sessionTimerState=restoreSessionTimer();
+            if(typeof renderSessionTimer==='function')renderSessionTimer();
+          }
+        }
         const result=await callback();
         const durable=await window.WirdSecureStorage.flush();
         if(!durable){
