@@ -58,6 +58,11 @@ async function withStorageLock(callback,ifAvailable=false){
       if(!lock){showToast('توجد عملية حفظ في نافذة أخرى؛ لم ننفذ التغيير. أعد المحاولة بعد انتهائها.');return false;}
       storageLockHeld=true;
       try{
+        const refreshed=await window.WirdSecureStorage.reload();
+        if(!refreshed){
+          showToast('تعذر إعادة قراءة الخزنة المشفرة داخل القفل؛ لم ننفذ التغيير.');
+          return false;
+        }
         const result=await callback();
         const durable=await window.WirdSecureStorage.flush();
         if(!durable){
