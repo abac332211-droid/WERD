@@ -15,6 +15,7 @@
   const DB_VERSION = 1;
   const STORE_NAME = 'vault';
   const VAULT_KEY = 'primary';
+  const PWA_VAULT_MARKER = 'wird.secure.vault.initialized.v1';
   const FORMAT = 'wird-secure-vault';
   const PORTABLE_FORMAT = 'wird-encrypted-backup';
   const VERSION = 1;
@@ -328,7 +329,7 @@
       const keys = [];
       for (let i = 0; i < legacyStorage.length; i++) {
         const key = legacyStorage.key(i);
-        if (typeof key === 'string' && key.startsWith('wird.')) keys.push(key);
+        if (typeof key === 'string' && key.startsWith('wird.') && key !== PWA_VAULT_MARKER) keys.push(key);
       }
       keys.forEach(key => {
         const value = legacyStorage.getItem(key);
@@ -349,6 +350,26 @@
         if (legacyStorage.getItem(key) !== null) {
           throw new Error('تم حفظ الخزنة المشفّرة لكن تعذر تأكيد حذف نسخة التخزين القديمة.');
         }
+      }
+    }
+
+    function verifyLegacyCovered(legacy, encryptedData) {
+      for (const [key, value] of legacy) {
+        if (encryptedData.get(key) !== value) {
+          throw new Error('وجدنا بيانات قديمة لا تطابق الخزنة المشفرة؛ أوقفنا التشغيل ولم نحذف أي نسخة.');
+        }
+      }
+    }
+
+    function ensurePwaVaultMarker() {
+      if (!legacyStorage) throw new Error('تعذر تثبيت علامة حماية خزنة PWA.');
+      const current = legacyStorage.getItem(PWA_VAULT_MARKER);
+      if (current !== null && current !== '1') {
+        throw new Error('علامة خزنة PWA غير معروفة؛ لم نُنشئ مخزنًا بديلًا.');
+      }
+      legacyStorage.setItem(PWA_VAULT_MARKER, '1');
+      if (legacyStorage.getItem(PWA_VAULT_MARKER) !== '1') {
+        throw new Error('تعذر تأكيد علامة وجود خزنة PWA المشفرة.');
       }
     }
 
@@ -466,8 +487,11 @@
       if (result.data !== null) {
         const parsed = JSON.parse(result.data);
         data = objectToMap(parsed);
+        const legacy = readLegacy();
+        verifyLegacyCovered(legacy, data);
         committed = cloneMap(data);
         opened = true;
+        removeLegacyAfterVerified(legacy);
         return;
       }
       const legacy = readLegacy();
@@ -493,13 +517,20 @@
       const envelope = await idbGet();
       if (envelope) {
         const openedMap = await requestAndUnlock(envelope, false);
+        const legacy = readLegacy();
+        verifyLegacyCovered(legacy, openedMap);
         data = cloneMap(openedMap);
         committed = cloneMap(data);
         committedEnvelope = envelope;
         opened = true;
+        ensurePwaVaultMarker();
+        removeLegacyAfterVerified(legacy);
         return;
       }
 
+      if (legacyStorage && legacyStorage.getItem(PWA_VAULT_MARKER) === '1') {
+        throw new Error('علامة خزنة PWA موجودة لكن سجل IndexedDB المشفر مفقود. لم ننشئ خزنة فارغة ولم نغيّر البيانات القديمة.');
+      }
       const legacy = readLegacy();
       let passphrase = await askPassphrase(true, env);
       const cryptoApi = getCrypto({ crypto: cryptoObject || env.crypto });
@@ -524,6 +555,7 @@
       committed = cloneMap(initial);
       committedEnvelope = readBack;
       opened = true;
+      ensurePwaVaultMarker();
       removeLegacyAfterVerified(legacy);
     }
 
