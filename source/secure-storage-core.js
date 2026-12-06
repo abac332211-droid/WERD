@@ -135,7 +135,7 @@
       throw new Error('حجم النسخة الاحتياطية الفعلي يجب ألا يتجاوز 8 ميبيبايت.');
     }
     const encrypted = await encryptBytes(plain, key, cryptoObject, PORTABLE_FORMAT + '|' + payloadType + '|v1');
-    return {
+    const envelope = {
       format: PORTABLE_FORMAT,
       version: VERSION,
       payloadType,
@@ -147,9 +147,16 @@
       ciphertext: encrypted.ciphertext,
       createdAt: new Date().toISOString()
     };
+    if (encoder().encode(JSON.stringify(envelope)).byteLength > MAX_PORTABLE_BYTES) {
+      throw new Error('حجم ملف النسخة المشفرة الفعلي يتجاوز 8 ميبيبايت؛ قلّل حجم النسخة ثم أعد التصدير.');
+    }
+    return envelope;
   }
 
   async function openPortableEnvelope(envelope, expectedType, passphrase, env) {
+    if (encoder().encode(JSON.stringify(envelope || {})).byteLength > MAX_PORTABLE_BYTES) {
+      throw new Error('حجم ملف النسخة المشفرة يتجاوز 8 ميبيبايت.');
+    }
     if (!envelope || envelope.format !== PORTABLE_FORMAT || envelope.version !== VERSION ||
         envelope.cipher !== 'AES-256-GCM' || envelope.kdf !== 'PBKDF2-SHA-256' ||
         envelope.iterations !== KDF_ITERATIONS || envelope.payloadType !== expectedType) {
