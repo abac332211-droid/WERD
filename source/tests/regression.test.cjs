@@ -1242,6 +1242,7 @@ test('the full production Ihya catalog validates with all source groups and spec
   assert.equal(checked.valid, true);
   assert.equal(checked.idsValid, true);
   assert.equal(checked.refsValid, true);
+  assert.equal(checked.refsMapped, true);
   assert.equal(checked.fajrContextValid, true);
   assert.deepEqual(checked.counts, {
     daytime: 7,
@@ -1287,6 +1288,17 @@ test('production catalog validator rejects duplicate IDs, missing entries and in
     }
   };
   assert.equal(IhyaAwradCore.validateCatalog(badReference).valid, false);
+
+  const badMappedReference = {
+    ...actual,
+    sleep: {
+      ...actual.sleep,
+      citation: { printedPages: [504, 513], pdfPages: [51, 59] }
+    }
+  };
+  assert.equal(IhyaAwradCore.validateCatalog(badMappedReference).refsValid, true);
+  assert.equal(IhyaAwradCore.validateCatalog(badMappedReference).refsMapped, false);
+  assert.equal(IhyaAwradCore.validateCatalog(badMappedReference).valid, false);
 
   const badGuidanceReference = {
     ...actual,
@@ -1431,4 +1443,180 @@ test('prepared save marker with missing snapshot fails closed and does not overw
   assert.equal(store.getStatus().recoverable, false);
   assert.equal(storage.peek(WirdCore.DEFAULT_KEYS.main), main);
   assert.equal(storage.peek(WirdCore.DEFAULT_KEYS.backup), backup);
+});
+
+
+test('backup export and import share the same actual 8 MiB file-size boundary', () => {
+  assert.equal(WirdCore.MAX_BACKUP_FILE_BYTES, 8 * 1024 * 1024);
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.match(app, /blob\.size>limit/);
+  assert.match(app, /file\.size>window\.WirdCore\.MAX_BACKUP_FILE_BYTES/);
+});
+
+
+test('a transaction journal created by another tab is not recovered before acquiring the shared lock', () => {
+  const previous = sampleState({ theme: 'light' });
+  const next = sampleState({ theme: 'dark' });
+  const previousRaw = JSON.stringify(previous);
+  const storage = new MemoryStorage({
+    [WirdCore.DEFAULT_KEYS.main]: JSON.stringify(next),
+    [WirdCore.DEFAULT_KEYS.backup]: previousRaw,
+    [WirdCore.DEFAULT_KEYS.preSave]: JSON.stringify({
+      main: previousRaw,
+      backup: previousRaw
+    }),
+    [WirdCore.DEFAULT_KEYS.saveMarker]: 'prepared'
+  });
+  let lockHeld = false;
+  const store = WirdCore.createStore(storage, { isLockHeld: () => lockHeld });
+  const loaded = store.load(() => sampleState());
+  assert.equal(loaded.blocked, true);
+  assert.equal(loaded.persistent, false);
+  assert.equal(JSON.parse(storage.getItem(WirdCore.DEFAULT_KEYS.main)).theme, 'dark',
+    'load outside the lock must not roll back or rewrite another tab transaction');
+  assert.equal(store.getStatus().recoverable, true);
+
+  lockHeld = true;
+  const recovered = store.recoverPersistence();
+  assert.equal(recovered.ok, true);
+  assert.equal(recovered.recovered, true);
+  assert.equal(JSON.parse(storage.getItem(WirdCore.DEFAULT_KEYS.main)).theme, 'light');
+  assert.equal(storage.getItem(WirdCore.DEFAULT_KEYS.saveMarker), null);
+});
+
+test('a committed journal from another tab is finalized only after acquiring the shared lock', () => {
+  const previous = sampleState({ theme: 'light' });
+  const next = sampleState({ theme: 'dark' });
+  const previousRaw = JSON.stringify(previous);
+  const storage = new MemoryStorage({
+    [WirdCore.DEFAULT_KEYS.main]: JSON.stringify(next),
+    [WirdCore.DEFAULT_KEYS.backup]: previousRaw,
+    [WirdCore.DEFAULT_KEYS.preSave]: JSON.stringify({
+      main: previousRaw,
+      backup: previousRaw
+    }),
+    [WirdCore.DEFAULT_KEYS.saveMarker]: 'committed'
+  });
+  let lockHeld = false;
+  const store = WirdCore.createStore(storage, { isLockHeld: () => lockHeld });
+  const loaded = store.load(() => sampleState());
+  assert.equal(loaded.blocked, true);
+  assert.equal(JSON.parse(storage.getItem(WirdCore.DEFAULT_KEYS.main)).theme, 'dark');
+
+  lockHeld = true;
+  const recovered = store.recoverPersistence();
+  assert.equal(recovered.ok, true);
+  assert.equal(JSON.parse(storage.getItem(WirdCore.DEFAULT_KEYS.main)).theme, 'dark');
+  assert.equal(storage.getItem(WirdCore.DEFAULT_KEYS.saveMarker), null);
+});
+
+
+test('main and Ihya data writes use the same exclusive lock and reject stale full-state saves', () => {
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const ihya = fs.readFileSync(path.join(root, 'ihya-awrad-ui.js'), 'utf8');
+  assert.match(app, /STORAGE_LOCK_NAME = 'wird-storage-coordinator-v1'/);
+  assert.match(app, /navigator\.locks/);
+  assert.match(app, /mutateAppState/);
+  assert.match(app, /JSON\.stringify\(latest\)!==JSON\.stringify\(expectedState\)/);
+  assert.doesNotMatch(app, /function saveState\(/);
+  assert.match(app, /sessionTimerStoredRaw/);
+  assert.match(ihya, /STORAGE_LOCK_NAME = 'wird-storage-coordinator-v1'/);
+  assert.match(ihya, /runJournaledTransaction/);
+  assert.match(ihya, /تغير تقدم الإحياء في نافذة أخرى/);
+});
+
+
+test('main state reads remain read-only until the shared storage lock is held', () => {
+  const main = JSON.stringify(sampleState({ theme: 'light' }));
+  const backup = JSON.stringify(sampleState({ theme: 'dark' }));
+  const storage = transactionalFaultStorage({
+    [WirdCore.DEFAULT_KEYS.main]: main,
+    [WirdCore.DEFAULT_KEYS.backup]: backup
+  });
+  let lockHeld = false;
+  const store = WirdCore.createStore(storage, { isLockHeld: () => lockHeld });
+  const loaded = store.load(() => sampleState());
+  assert.equal(loaded.blocked, false);
+  const writesBefore = storage.writes.length;
+  const save = store.save(sampleState({ theme: 'dark' }));
+  const imported = store.importState(sampleState({ theme: 'dark' }));
+  assert.equal(save.status, 'storage_lock_required');
+  assert.equal(imported.status, 'storage_lock_required');
+  assert.equal(storage.writes.length, writesBefore);
+  lockHeld = true;
+  assert.equal(store.save(sampleState({ theme: 'dark' })).ok, true);
+});
+
+test('main-store recovery refuses to change transaction data before obtaining the shared lock', () => {
+  const previous = sampleState({ theme: 'light' });
+  const next = sampleState({ theme: 'dark' });
+  const previousRaw = JSON.stringify(previous);
+  const storage = transactionalFaultStorage({
+    [WirdCore.DEFAULT_KEYS.main]: JSON.stringify(next),
+    [WirdCore.DEFAULT_KEYS.backup]: previousRaw,
+    [WirdCore.DEFAULT_KEYS.preSave]: JSON.stringify({ main: previousRaw, backup: previousRaw }),
+    [WirdCore.DEFAULT_KEYS.saveMarker]: 'prepared'
+  });
+  let lockHeld = false;
+  const store = WirdCore.createStore(storage, { isLockHeld: () => lockHeld });
+  const loaded = store.load(() => sampleState());
+  assert.equal(loaded.blocked, true);
+  const writesBefore = storage.writes.length;
+  const denied = store.recoverPersistence();
+  assert.equal(denied.ok, false);
+  assert.equal(denied.error.includes('قفل التخزين'), true);
+  assert.equal(storage.writes.length, writesBefore);
+  assert.equal(storage.peek(WirdCore.DEFAULT_KEYS.saveMarker), 'prepared');
+  lockHeld = true;
+  const recovered = store.recoverPersistence();
+  assert.equal(recovered.ok, true);
+  assert.equal(JSON.parse(storage.peek(WirdCore.DEFAULT_KEYS.main)).theme, 'light');
+});
+
+test('corrupt-main fallback previews the verified backup without writing before lock acquisition', () => {
+  const backup = JSON.stringify(sampleState({ theme: 'dark' }));
+  const storage = transactionalFaultStorage({
+    [WirdCore.DEFAULT_KEYS.main]: '{"broken":',
+    [WirdCore.DEFAULT_KEYS.backup]: backup
+  });
+  let lockHeld = false;
+  const store = WirdCore.createStore(storage, { isLockHeld: () => lockHeld });
+  const loaded = store.load(() => sampleState());
+  assert.equal(loaded.state.theme, 'dark');
+  assert.equal(loaded.recovered, true);
+  assert.equal(storage.peek(WirdCore.DEFAULT_KEYS.main), '{"broken":');
+  assert.equal(storage.writes.length, 0);
+  lockHeld = true;
+  const repaired = store.load(() => sampleState());
+  assert.equal(repaired.state.theme, 'dark');
+  assert.equal(storage.peek(WirdCore.DEFAULT_KEYS.main), backup);
+});
+
+
+test('a malformed session-timer record is not overwritten without explicit user confirmation', () => {
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.match(app, /sessionTimerPersistenceBlocked/);
+  assert.match(app, /sessionTimerStorageUnreadable/);
+  assert.match(app, /ملف المؤقت المحفوظ غير صالح/);
+  assert.match(app, /confirm\('ملف المؤقت المحفوظ غير صالح/);
+  assert.match(app, /persistSessionTimer\(next, sessionTimerStoredRaw, true\)/);
+});
+
+test('session timer writes use the shared lock and compare the stored raw value before commit', () => {
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.match(app, /async function persistSessionTimer\(next, expectedRaw = sessionTimerStoredRaw/);
+  assert.match(app, /return withStorageLock\(async\(\)=>/);
+  assert.match(app, /if\(currentRaw!==expectedRaw\)/);
+  assert.match(app, /storageBackend\.getItem\(SESSION_TIMER_KEY\)!==raw/);
+  assert.doesNotMatch(app, /void void tickSessionTimer/);
+});
+
+
+test('backup import re-reads corrupt main state under lock before replacing it', () => {
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.match(app, /Re-read under the shared lock/);
+  assert.match(app, /const latest=stateStore\.load\(defaultState\)/);
+  assert.match(app, /if\(latest\.blocked && !latest\.corrupt\)/);
+  assert.match(app, /if\(!latest\.persistent && !latest\.corrupt\)/);
+  assert.match(app, /setLoadedState\(latest\)/);
 });

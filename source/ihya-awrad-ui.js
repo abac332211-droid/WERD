@@ -12,9 +12,14 @@
   // 10,000-day schema. Export and import enforce this same actual-byte limit.
   const MAX_PROGRESS_FILE_BYTES = 8 * 1024 * 1024;
   const PRE_IMPORT_KEY = 'wird.ihya-awrad.preImport.v1';
+  const TXN_SNAPSHOT_KEY = 'wird.ihya-awrad.transactionSnapshot.v1';
+  const TXN_MARKER_KEY = 'wird.ihya-awrad.transactionInProgress.v1';
+  const STORAGE_LOCK_NAME = 'wird-storage-coordinator-v1';
   let memoryState = { version: VERSION, days: Object.create(null) };
   let storageAvailable = true;
   let persistenceBlocked = false;
+  let recoveryPending = false;
+  let initialized = false;
 
   function dateKey(date) {
     const d = date || new Date();
@@ -117,11 +122,35 @@
   }
   function loadState() {
     try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
+      const storage = window.localStorage;
+      const markerBefore = storage.getItem(TXN_MARKER_KEY);
+      if (markerBefore !== null) {
+        storageAvailable = false;
+        persistenceBlocked = true;
+        recoveryPending = true;
+        memoryState = { version: VERSION, days: Object.create(null) };
+        setStatus('اكتُشفت معاملة حفظ للإحياء لم تُغلق؛ لم نعدّل بياناتها. ستُعاد محاولة الاسترداد بعد التأكد من خلو قفل التخزين.');
+        updateRecoveryButton();
+        return;
+      }
+
+      const raw = storage.getItem(STORAGE_KEY);
+      const markerAfter = storage.getItem(TXN_MARKER_KEY);
+      if (markerAfter !== null) {
+        storageAvailable = false;
+        persistenceBlocked = true;
+        recoveryPending = true;
+        memoryState = { version: VERSION, days: Object.create(null) };
+        setStatus('تغير سجل معاملات الإحياء أثناء القراءة؛ أوقفنا التعديل حتى إعادة التحقق.');
+        updateRecoveryButton();
+        return;
+      }
+
       if (raw === null) {
-        // A missing key is a normal first run; an empty string is corrupt data.
         memoryState = { version: VERSION, days: Object.create(null) };
         storageAvailable = true;
+        persistenceBlocked = false;
+        recoveryPending = false;
         return;
       }
       if (typeof raw !== 'string' || raw.length === 0) {
@@ -130,12 +159,14 @@
       memoryState = normalizeState(JSON.parse(raw));
       storageAvailable = true;
       persistenceBlocked = false;
+      recoveryPending = false;
     } catch (error) {
       storageAvailable = false;
       persistenceBlocked = true;
-      // Never overwrite unreadable data automatically, even after a user action.
+      recoveryPending = false;
       memoryState = { version: VERSION, days: Object.create(null) };
       setStatus('تعذر قراءة تقدم الإحياء المحفوظ؛ أُوقف الحفظ والاستيراد والتصدير حتى لا تُستبدل البيانات غير المقروءة.');
+      updateRecoveryButton();
     }
   }
 
@@ -143,23 +174,19 @@
     return JSON.stringify(normalizeState(left)) === JSON.stringify(normalizeState(right));
   }
 
+  function readStoredProgress() {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (raw === null) return { raw: null, state: { version: VERSION, days: Object.create(null) } };
+    if (typeof raw !== 'string' || raw.length === 0) throw new Error('بيانات تقدم الإحياء فارغة أو تالفة.');
+    return { raw: raw, state: normalizeState(JSON.parse(raw)) };
+  }
+
   function readVerifiedCurrentProgress() {
-    const storage = window.localStorage;
-    const raw = storage.getItem(STORAGE_KEY);
-    if (raw === null) {
-      if (Object.keys(memoryState.days).length !== 0) {
-        throw new Error('المفتاح المحفوظ مفقود بينما توجد بيانات في الذاكرة؛ لم نعتمد هذه الحالة.');
-      }
-      return { raw: null, state: normalizeState(memoryState) };
+    const saved = readStoredProgress();
+    if (!statesEqual(saved.state, memoryState)) {
+      throw new Error('تغير تقدم الإحياء في نافذة أخرى؛ حدّثنا الحالة ولم نكتب فوق التعديل الآخر.');
     }
-    if (typeof raw !== 'string' || raw.length === 0) {
-      throw new Error('بيانات التقدم المحفوظة فارغة أو تالفة.');
-    }
-    const saved = normalizeState(JSON.parse(raw));
-    if (!statesEqual(saved, memoryState)) {
-      throw new Error('تختلف البيانات المحفوظة عن آخر حالة موثوقة في الذاكرة.');
-    }
-    return { raw: raw, state: saved };
+    return saved;
   }
 
   function readPreviousImportSnapshot() {
@@ -186,56 +213,333 @@
     return { raw: raw, snapshot: snapshot, previousState: previousState };
   }
 
-  function writeAndVerifyRaw(storage, raw) {
+  function writeRawVerified(storage, key, raw) {
     try {
-      if (raw === null) storage.removeItem(STORAGE_KEY);
-      else storage.setItem(STORAGE_KEY, raw);
+      if (raw === null) storage.removeItem(key);
+      else storage.setItem(key, raw);
     } catch (_) {
-      // A throwing write can still have changed storage; the read-back decides.
+      // A throwing write may still have succeeded; the read-back is authoritative.
     }
-    try { return storage.getItem(STORAGE_KEY) === raw; }
+    try { return storage.getItem(key) === raw; }
     catch (_) { return false; }
+  }
+
+  function parseJournalSnapshot(raw) {
+    if (typeof raw !== 'string' || raw.length === 0) throw new Error('سجل المعاملة الدائم مفقود أو فارغ.');
+    const snapshot = JSON.parse(raw);
+    if (!snapshot || snapshot.app !== 'wird-ihya-awrad-transaction' || snapshot.version !== 1 ||
+        !['save', 'import', 'rollback'].includes(snapshot.kind) ||
+        !(snapshot.previousProgressRaw === null || typeof snapshot.previousProgressRaw === 'string') ||
+        !(snapshot.previousImportRaw === null || typeof snapshot.previousImportRaw === 'string') ||
+        !(snapshot.nextProgressRaw === null || typeof snapshot.nextProgressRaw === 'string') ||
+        !(snapshot.nextImportRaw === null || typeof snapshot.nextImportRaw === 'string')) {
+      throw new Error('بنية سجل المعاملة الدائم غير صحيحة.');
+    }
+    const previousProgress = normalizeState(snapshot.previousProgress);
+    const previousParsed = snapshot.previousProgressRaw === null
+      ? { version: VERSION, days: Object.create(null) }
+      : normalizeState(JSON.parse(snapshot.previousProgressRaw));
+    if (!statesEqual(previousParsed, previousProgress)) {
+      throw new Error('بيانات الحالة السابقة في سجل المعاملة لا تطابق نسختها الخام.');
+    }
+    return { snapshot, previousProgress };
+  }
+
+  function clearTransactionJournal(storage) {
+    if (!writeRawVerified(storage, TXN_MARKER_KEY, null)) return false;
+    // An orphan snapshot without a marker is inert and safe to clean up later.
+    try { storage.removeItem(TXN_SNAPSHOT_KEY); } catch (_) { /* harmless orphan */ }
+    return true;
+  }
+
+  function restoreTransactionSnapshot(storage, snapshot) {
+    const progressRestored = writeRawVerified(storage, STORAGE_KEY, snapshot.previousProgressRaw);
+    const importRestored = writeRawVerified(storage, PRE_IMPORT_KEY, snapshot.previousImportRaw);
+    return progressRestored && importRestored;
+  }
+
+  function recoverInterruptedTransaction() {
+    const storage = window.localStorage;
+    const marker = storage.getItem(TXN_MARKER_KEY);
+    if (marker === null) {
+      recoveryPending = false;
+      return { ok: true, recovered: false };
+    }
+    if (marker !== 'prepared' && marker !== 'committed') {
+      persistenceBlocked = true;
+      storageAvailable = false;
+      recoveryPending = true;
+      return { ok: false, error: 'علامة معاملة الإحياء غير معروفة؛ لم نغيّر البيانات.' };
+    }
+
+    let parsed;
+    try {
+      parsed = parseJournalSnapshot(storage.getItem(TXN_SNAPSHOT_KEY));
+    } catch (error) {
+      persistenceBlocked = true;
+      storageAvailable = false;
+      recoveryPending = true;
+      return { ok: false, error: error.message + ' احتفظ ببيانات المتصفح ولا تمسحها.' };
+    }
+    const snapshot = parsed.snapshot;
+    let chosenState = null;
+    let restoredPrevious = false;
+
+    if (marker === 'prepared') {
+      if (!restoreTransactionSnapshot(storage, snapshot)) {
+        persistenceBlocked = true;
+        storageAvailable = false;
+        recoveryPending = true;
+        return { ok: false, error: 'تعذر التحقق من استعادة التقدم السابق ونسخة الاستيراد السابقة.' };
+      }
+      chosenState = parsed.previousProgress;
+      restoredPrevious = true;
+    } else {
+      try {
+        const actualProgressRaw = storage.getItem(STORAGE_KEY);
+        const actualImportRaw = storage.getItem(PRE_IMPORT_KEY);
+        const nextProgress = snapshot.nextProgressRaw === null
+          ? { version: VERSION, days: Object.create(null) }
+          : normalizeState(JSON.parse(snapshot.nextProgressRaw));
+        if (actualProgressRaw === snapshot.nextProgressRaw &&
+            actualImportRaw === snapshot.nextImportRaw) {
+          chosenState = nextProgress;
+        } else {
+          if (!restoreTransactionSnapshot(storage, snapshot)) {
+            throw new Error('فشل التحقق من الحالة الجديدة وتعذر كذلك استعادة الحالة السابقة.');
+          }
+          chosenState = parsed.previousProgress;
+          restoredPrevious = true;
+        }
+      } catch (error) {
+        // A committed marker is not permission to accept invalid or partially
+        // written data. Prefer the exact verified pre-transaction snapshot.
+        if (!restoreTransactionSnapshot(storage, snapshot)) {
+          persistenceBlocked = true;
+          storageAvailable = false;
+          recoveryPending = true;
+          return { ok: false, error: 'تعذر التحقق من الحالة المكتملة وتعذرت استعادة الحالة السابقة: ' + error.message };
+        }
+        chosenState = parsed.previousProgress;
+        restoredPrevious = true;
+      }
+    }
+
+    if (!clearTransactionJournal(storage)) {
+      persistenceBlocked = true;
+      storageAvailable = false;
+      recoveryPending = true;
+      return { ok: false, error: 'تم التحقق من الحالة، لكن تعذر إغلاق سجل المعاملة؛ بقيت الكتابة محظورة.' };
+    }
+
+    memoryState = chosenState;
+    persistenceBlocked = false;
+    storageAvailable = true;
+    recoveryPending = false;
+    return { ok: true, recovered: true, restoredPrevious };
+  }
+
+  function withStorageLock(callback, ifAvailable) {
+    const locks = window.navigator && window.navigator.locks;
+    if (!locks || typeof locks.request !== 'function') {
+      setStatus('لا يوفر هذا المتصفح قفلًا مشتركًا بين النوافذ؛ عُطّلت تعديلات تقدم الإحياء لمنع الكتابة المتعارضة.');
+      return Promise.resolve(false);
+    }
+    return locks.request(
+      STORAGE_LOCK_NAME,
+      { mode: 'exclusive', ifAvailable: ifAvailable === true },
+      async function (lock) {
+        if (!lock) {
+          setStatus('تجري عملية حفظ في نافذة أخرى؛ لم ننفذ هذا التعديل. أعد المحاولة بعد انتهائها.');
+          return false;
+        }
+        return callback();
+      }
+    ).catch(function (error) {
+      setStatus('تعذر تأمين الكتابة بين النوافذ: ' + (error && error.message ? error.message : 'خطأ غير معروف'));
+      return false;
+    });
+  }
+
+  async function retryRecovery(ifAvailable) {
+    let markerPresent = false;
+    try { markerPresent = window.localStorage.getItem(TXN_MARKER_KEY) !== null; } catch (_) {}
+    if (!recoveryPending && !markerPresent) return false;
+    recoveryPending = markerPresent || recoveryPending;
+    return withStorageLock(function () {
+      const result = recoverInterruptedTransaction();
+      if (!result.ok) {
+        setStatus('تعذرت إعادة محاولة استرداد تقدم الإحياء: ' + result.error);
+        updateRecoveryButton();
+        return false;
+      }
+      loadState();
+      render();
+      setStatus(result.recovered
+        ? (result.restoredPrevious
+          ? 'استُعيدت الحالة السابقة بعد انقطاع المعاملة والتحقق من البيانات.'
+          : 'اكتملت معاملة الإحياء والتحقق من بياناتها بعد إعادة التشغيل.')
+        : 'لا توجد معاملة متوقفة؛ قُرئت الحالة المحفوظة.');
+      updateRecoveryButton();
+      return true;
+    }, ifAvailable);
+  }
+
+  function ensureRecoveredUnderLock() {
+    let marker;
+    try { marker = window.localStorage.getItem(TXN_MARKER_KEY); }
+    catch (error) {
+      persistenceBlocked = true;
+      storageAvailable = false;
+      recoveryPending = true;
+      setStatus('تعذر قراءة سجل معاملات الإحياء؛ لم ننفذ أي تعديل.');
+      updateRecoveryButton();
+      return false;
+    }
+    if (marker === null) return !persistenceBlocked;
+    const result = recoverInterruptedTransaction();
+    if (!result.ok) {
+      setStatus('توجد معاملة سابقة غير محسومة؛ لم ننفذ العملية الجديدة. ' + result.error);
+      updateRecoveryButton();
+      return false;
+    }
+    if (result.recovered) render();
+    return true;
+  }
+
+  function runJournaledTransaction(kind, nextProgressRaw, nextImportRaw) {
+    if (!ensureRecoveredUnderLock()) return false;
+    if (persistenceBlocked) {
+      setStatus('الحفظ والاستيراد متوقفان حفاظًا على بيانات سابقة تعذرت قراءتها أو استعادتها.');
+      return false;
+    }
+    const storage = window.localStorage;
+    let current;
+    let previousImportRaw;
+    try {
+      current = readStoredProgress();
+      previousImportRaw = storage.getItem(PRE_IMPORT_KEY);
+    } catch (error) {
+      persistenceBlocked = true;
+      storageAvailable = false;
+      setStatus('تعذر قراءة الحالة قبل المعاملة؛ لم نكتب فوق بياناتك. ' + error.message);
+      return false;
+    }
+
+    const desiredImportRaw = nextImportRaw === undefined ? previousImportRaw : nextImportRaw;
+    const nextState = nextProgressRaw === null
+      ? { version: VERSION, days: Object.create(null) }
+      : (function () {
+          try { return normalizeState(JSON.parse(nextProgressRaw)); }
+          catch (error) { throw new Error('الحالة المراد حفظها غير صالحة: ' + error.message); }
+        })();
+    const snapshot = {
+      app: 'wird-ihya-awrad-transaction',
+      version: 1,
+      kind,
+      createdAt: new Date().toISOString(),
+      previousProgressRaw: current.raw,
+      previousImportRaw,
+      previousProgress: current.state,
+      nextProgressRaw,
+      nextImportRaw: desiredImportRaw
+    };
+    const snapshotText = JSON.stringify(snapshot);
+
+    if (!writeRawVerified(storage, TXN_SNAPSHOT_KEY, snapshotText)) {
+      setStatus('تعذر تثبيت سجل الاسترداد الدائم؛ لم نبدأ تغيير تقدم الإحياء.');
+      return false;
+    }
+    if (!writeRawVerified(storage, TXN_MARKER_KEY, 'prepared')) {
+      const marker = (function () { try { return storage.getItem(TXN_MARKER_KEY); } catch (_) { return 'unreadable'; } })();
+      if (marker !== 'prepared') {
+        persistenceBlocked = marker !== null && marker !== 'unreadable';
+        recoveryPending = persistenceBlocked;
+        storageAvailable = !persistenceBlocked;
+        setStatus('تعذر تأكيد بدء معاملة الحفظ؛ لم نعتمد التعديل.');
+        return false;
+      }
+    }
+
+    try {
+      if (nextImportRaw !== undefined &&
+          !writeRawVerified(storage, PRE_IMPORT_KEY, nextImportRaw)) {
+        throw new Error('تعذر تثبيت نسخة ما قبل الاستيراد والتحقق منها.');
+      }
+      if (!writeRawVerified(storage, STORAGE_KEY, nextProgressRaw)) {
+        throw new Error('تعذر تثبيت تقدم الإحياء والتحقق من مطابقته.');
+      }
+      const storedProgress = readStoredProgress();
+      if (!statesEqual(storedProgress.state, nextState)) {
+        throw new Error('فشل التحقق الكامل من بيانات تقدم الإحياء بعد الكتابة.');
+      }
+      if (storage.getItem(PRE_IMPORT_KEY) !== desiredImportRaw) {
+        throw new Error('فشل التحقق من نسخة ما قبل الاستيراد بعد الكتابة.');
+      }
+      if (!writeRawVerified(storage, TXN_MARKER_KEY, 'committed') &&
+          storage.getItem(TXN_MARKER_KEY) !== 'committed') {
+        throw new Error('تعذر تثبيت علامة اكتمال المعاملة.');
+      }
+    } catch (error) {
+      const restored = restoreTransactionSnapshot(storage, snapshot);
+      const closed = restored && clearTransactionJournal(storage);
+      if (closed) {
+        memoryState = current.state;
+        storageAvailable = true;
+        persistenceBlocked = false;
+        recoveryPending = false;
+        setStatus('تعذر تثبيت التغيير؛ أُعيدت الحالة السابقة ونسخة التراجع والتحقق منهما.');
+      } else {
+        storageAvailable = false;
+        persistenceBlocked = true;
+        recoveryPending = true;
+        setStatus('تعذر تثبيت التغيير ولم يمكن إثبات استعادة الحالة السابقة؛ أُوقف الحفظ والاستيراد. أعد محاولة الاسترداد ولا تمسح بيانات المتصفح.');
+      }
+      updateRecoveryButton();
+      return false;
+    }
+
+    memoryState = nextState;
+    storageAvailable = true;
+    persistenceBlocked = false;
+    recoveryPending = false;
+    if (!clearTransactionJournal(storage)) {
+      // The committed marker is intentionally retained; next startup completes cleanup.
+      recoveryPending = true;
+      setStatus('حُفظ التقدم وتحققنا منه؛ بقي سجل المعاملة المكتملة لإغلاقه لاحقًا.');
+    }
+    updateRecoveryButton();
+    return true;
   }
 
   function rollbackImportedProgress() {
     if (persistenceBlocked) {
       setStatus('التراجع متوقف لأن سلامة التخزين لم تعد مؤكدة؛ احتفظ ببيانات المتصفح ولا تمسحها.');
-      return false;
+      return Promise.resolve(false);
     }
     if (!window.confirm('سيُستبدل التقدم الحالي بالنسخة التي سبقت آخر استيراد، وستفقد أي تعديلات أُجريت بعده. هل تتابع؟')) {
       setStatus('أُلغي التراجع؛ لم تتغير البيانات.');
-      return false;
+      return Promise.resolve(false);
     }
-    let current;
-    let previous;
-    try {
-      current = readVerifiedCurrentProgress();
-      previous = readPreviousImportSnapshot();
-      if (!previous) throw new Error('لا توجد نسخة سابقة محفوظة لآخر استيراد.');
-    } catch (error) {
-      setStatus('تعذر التراجع: ' + error.message);
-      return false;
-    }
-    if (!writeAndVerifyRaw(window.localStorage, previous.snapshot.previousRaw)) {
-      persistenceBlocked = true;
-      storageAvailable = false;
-      setStatus('فشل التراجع ولم يمكن إثبات استعادة البيانات السابقة؛ أُوقف الحفظ والاستيراد والتصدير حفاظًا على البيانات.');
-      return false;
-    }
-    memoryState = previous.previousState;
-    storageAvailable = true;
-    let rollbackMessage = 'أُعيدت نسخة التقدم السابقة كاملة وتحققنا من قراءتها بعد الكتابة.';
-    try {
-      window.localStorage.removeItem(PRE_IMPORT_KEY);
-      if (window.localStorage.getItem(PRE_IMPORT_KEY) !== null) {
-        rollbackMessage = 'أُعيدت الحالة السابقة، لكن بقي ملف التراجع المستقل محفوظًا ولم يُحذف.';
+    return withStorageLock(function () {
+      if (!ensureRecoveredUnderLock()) return false;
+      let current, previous;
+      try {
+        current = readStoredProgress();
+        previous = readPreviousImportSnapshot();
+        if (!previous) throw new Error('لا توجد نسخة سابقة محفوظة لآخر استيراد.');
+      } catch (error) {
+        setStatus('تعذر التراجع: ' + error.message);
+        return false;
       }
-    } catch (_) {
-      rollbackMessage = 'أُعيدت الحالة السابقة كاملة؛ تعذر حذف ملف التراجع المستقل، فبقي محفوظًا دون تأثير.';
-    }
-    render();
-    setStatus(rollbackMessage);
-    return true;
+      memoryState = current.state;
+      const ok = runJournaledTransaction('rollback', previous.snapshot.previousRaw, null);
+      if (ok) {
+        render();
+        setStatus('أُعيدت نسخة التقدم السابقة كاملة وتحققنا منها بعد الحفظ.');
+      }
+      return ok;
+    });
   }
 
   function updateRollbackButton() {
@@ -249,69 +553,50 @@
     catch (_) { button.hidden = true; }
   }
 
-  function persistCandidate(candidate) {
-    if (persistenceBlocked) {
-      storageAvailable = false;
-      setStatus('الحفظ والاستيراد متوقفان حفاظًا على بيانات سابقة تعذرت قراءتها أو استعادتها.');
-      return null;
-    }
-    const serialized = JSON.stringify(candidate);
-    let storage;
-    let previousRaw;
+  function updateRecoveryButton() {
+    const button = document.getElementById('ihyaRetryRecovery');
+    if (button) button.hidden = !recoveryPending;
+  }
 
-    try {
-      storage = window.localStorage;
-      previousRaw = storage.getItem(STORAGE_KEY);
-    } catch (error) {
-      storageAvailable = false;
-      setStatus('تعذر الوصول إلى التخزين المحلي؛ لم يُعتمد التغيير.');
-      return null;
-    }
+  async function persistCandidate(candidate) {
+    const normalized = normalizeState(candidate);
+    const ok = runJournaledTransaction('save', JSON.stringify(normalized), undefined);
+    return ok ? normalized : null;
+  }
 
-    try {
-      storage.setItem(STORAGE_KEY, serialized);
-      const readBack = storage.getItem(STORAGE_KEY);
-      if (readBack !== serialized) throw new Error('تعذر مطابقة البيانات بعد الكتابة.');
-      const verified = normalizeState(JSON.parse(readBack));
-      if (JSON.stringify(verified) !== serialized) throw new Error('فشل التحقق من البيانات المحفوظة.');
-      storageAvailable = true;
-      return verified;
-    } catch (error) {
-      let rollbackVerified = false;
-      try {
-        if (previousRaw === null) storage.removeItem(STORAGE_KEY);
-        else storage.setItem(STORAGE_KEY, previousRaw);
-        rollbackVerified = storage.getItem(STORAGE_KEY) === previousRaw;
-      } catch (rollbackError) {
-        rollbackVerified = false;
+  async function commitState(mutator) {
+    return withStorageLock(function () {
+      if (!ensureRecoveredUnderLock()) return false;
+      if (persistenceBlocked) {
+        storageAvailable = false;
+        setStatus('الحفظ والاستيراد متوقفان حتى التحقق من سلامة البيانات السابقة.');
+        return false;
       }
-
-      storageAvailable = false;
-      if (!rollbackVerified) persistenceBlocked = true;
-      setStatus(rollbackVerified
-        ? 'تعذر تثبيت التغيير والتحقق منه؛ أُبقي التقدم السابق كما هو.'
-        : 'تعذر تثبيت التغيير ولم يمكن تأكيد استعادة النسخة السابقة؛ أُوقف الحفظ والاستيراد حفاظًا على البيانات.');
-      return null;
-    }
+      let current, candidate;
+      try {
+        current = readStoredProgress();
+        if (!statesEqual(current.state, memoryState)) {
+          memoryState = current.state;
+          render();
+          setStatus('تغير تقدم الإحياء في نافذة أخرى؛ حدّثنا العرض ولم نكتب فوق التعديل الآخر. أعد العملية عند الحاجة.');
+          return false;
+        }
+        candidate = normalizeState(JSON.parse(JSON.stringify(memoryState)));
+        mutator(candidate);
+        candidate = normalizeState(candidate);
+      } catch (error) {
+        setStatus('تعذر تحديث تقدم أوراد الإحياء: ' + error.message);
+        return false;
+      }
+      return persistCandidate(candidate).then(function (persisted) {
+        if (!persisted) return false;
+        memoryState = persisted;
+        storageAvailable = true;
+        return true;
+      });
+    });
   }
 
-  function commitState(mutator) {
-    let candidate;
-    try {
-      candidate = normalizeState(JSON.parse(JSON.stringify(memoryState)));
-      mutator(candidate);
-      candidate = normalizeState(candidate);
-    } catch (error) {
-      setStatus('تعذر تحديث تقدم أوراد الإحياء: ' + error.message);
-      return false;
-    }
-
-    const persisted = persistCandidate(candidate);
-    if (!persisted) return false;
-    memoryState = persisted;
-    storageAvailable = true;
-    return true;
-  }
   function emptyDayRecord() {
     return {
       completed: [],
@@ -471,13 +756,14 @@
       setStatus('تعذر تثبيت آخر تعديل؛ بقيت آخر حالة موثوقة في الذاكرة ولم يُؤكد حفظ التغيير.');
     }
     updateRollbackButton();
+    updateRecoveryButton();
   }
 
-  function changeCount(group, id, delta) {
+  async function changeCount(group, id, delta) {
     const allowed = group === 'word' ? allowedWordIds() : group === 'fajr' ? allowedFajrIds() : null;
     if (!allowed || !allowed.has(id) || !Number.isInteger(delta)) return false;
 
-    const saved = commitState(function (candidate) {
+    const saved = await commitState(function (candidate) {
       const record = todayRecord(candidate, true);
       const target = group === 'word' ? record.wordCounts : record.fajrCounts;
       const next = Math.max(0, Math.min(MAX_COUNT, (target[id] || 0) + delta));
@@ -488,13 +774,13 @@
     return saved;
   }
 
-  function handleAction(button) {
+  async function handleAction(button) {
     const action = button.getAttribute('data-ihya-action');
     const id = button.getAttribute('data-id');
 
     if (action === 'toggle-wird') {
       if (!allowedWirdIds().has(id)) return false;
-      const saved = commitState(function (candidate) {
+      const saved = await commitState(function (candidate) {
         const record = todayRecord(candidate, true);
         const set = new Set(record.completed);
         if (set.has(id)) set.delete(id);
@@ -509,7 +795,7 @@
     if (action === 'count-up' || action === 'count-down') {
       const group = button.getAttribute('data-group');
       if (group !== 'word' && group !== 'fajr') return false;
-      changeCount(group, id, action === 'count-up' ? 1 : -1);
+      await changeCount(group, id, action === 'count-up' ? 1 : -1);
       return true;
     }
 
@@ -517,7 +803,7 @@
       const group = button.getAttribute('data-group');
       const allowed = group === 'word' ? allowedWordIds() : group === 'fajr' ? allowedFajrIds() : null;
       if (!allowed || !allowed.has(id)) return false;
-      const saved = commitState(function (candidate) {
+      const saved = await commitState(function (candidate) {
         const record = todayRecord(candidate, true);
         const target = group === 'word' ? record.wordCounts : record.fajrCounts;
         target[id] = 0;
@@ -529,7 +815,7 @@
 
     if (action === 'reset-day') {
       if (!window.confirm('هل تريد تصفير إنجازات اليوم وعدّاداته في قسم الإحياء فقط؟')) return true;
-      const saved = commitState(function (candidate) {
+      const saved = await commitState(function (candidate) {
         delete candidate.days[dateKey()];
       });
       render();
@@ -539,49 +825,53 @@
 
     return false;
   }
-  function exportProgress() {
+  async function exportProgress() {
     if (persistenceBlocked) {
       setStatus('تعذر تصدير نسخة موثوقة: تعذرت قراءة التقدم المحفوظ أو استعادته؛ لم يُنشأ ملف قد يبدو نسخة احتياطية وهو فارغ أو ناقص. لا تمسح بيانات المتصفح.');
       return false;
     }
-    let verified;
-    try {
-      verified = readVerifiedCurrentProgress();
-      if (verified.raw === null && Object.keys(verified.state.days).length === 0) {
-        setStatus('لا يوجد تقدم محفوظ في قسم الإحياء لتصديره بعد؛ لم يُنشأ ملف فارغ.');
+    return withStorageLock(function () {
+      if (!ensureRecoveredUnderLock()) return false;
+      let verified;
+      try {
+        verified = readStoredProgress();
+        memoryState = verified.state;
+        if (verified.raw === null && Object.keys(verified.state.days).length === 0) {
+          setStatus('لا يوجد تقدم محفوظ في قسم الإحياء لتصديره بعد؛ لم يُنشأ ملف فارغ.');
+          return false;
+        }
+      } catch (error) {
+        persistenceBlocked = true;
+        storageAvailable = false;
+        setStatus('تعذر تصدير نسخة موثوقة: ' + error.message + ' لا تمسح بيانات المتصفح.');
         return false;
       }
-    } catch (error) {
-      persistenceBlocked = true;
-      storageAvailable = false;
-      setStatus('تعذر تصدير نسخة موثوقة: ' + error.message + ' لا تمسح بيانات المتصفح.');
-      return false;
-    }
-    const payload = {
-      app: 'wird-ihya-awrad',
-      version: VERSION,
-      exportedAt: new Date().toISOString(),
-      progress: verified.state
-    };
-    const serialized = JSON.stringify(payload);
-    const blob = new Blob([serialized], { type: 'application/json;charset=utf-8' });
-    if (!Number.isFinite(blob.size) || blob.size <= 0 || blob.size > MAX_PROGRESS_FILE_BYTES) {
-      setStatus('تعذر التصدير: حجم النسخة الفعلي يتجاوز الحد الموحد 8 ميبيبايت؛ لم تُحذف أي سجلات.');
-      return false;
-    }
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = 'wird-ihya-progress-' + dateKey() + '.json';
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    URL.revokeObjectURL(url);
-    setStatus('جهّز التطبيق ملف تقدم أوراد الإحياء؛ حجم الملف الفعلي ضمن الحد القابل للاستيراد.');
-    return true;
+      const payload = {
+        app: 'wird-ihya-awrad',
+        version: VERSION,
+        exportedAt: new Date().toISOString(),
+        progress: verified.state
+      };
+      const serialized = JSON.stringify(payload);
+      const blob = new Blob([serialized], { type: 'application/json;charset=utf-8' });
+      if (!Number.isFinite(blob.size) || blob.size <= 0 || blob.size > MAX_PROGRESS_FILE_BYTES) {
+        setStatus('تعذر التصدير: حجم النسخة الفعلي يتجاوز الحد الموحد 8 ميبيبايت؛ لم تُحذف أي سجلات.');
+        return false;
+      }
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = 'wird-ihya-progress-' + dateKey() + '.json';
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      setStatus('جهّز التطبيق ملف تقدم أوراد الإحياء؛ حجم الملف الفعلي ضمن الحد القابل للاستيراد.');
+      return true;
+    });
   }
 
-  function importProgress(file) {
+  async function importProgress(file) {
     if (!file) return false;
     if (persistenceBlocked) {
       setStatus('تعذر الاستيراد: التخزين في وضع الحماية بسبب بيانات غير مقروءة أو تراجع غير متحقق.');
@@ -596,95 +886,90 @@
       return false;
     }
 
-    let reader;
     try {
-      reader = new FileReader();
-      reader.onload = function () {
+      const reader = new FileReader();
+      const readText = new Promise(function (resolve, reject) {
+        reader.onload = function () { resolve(String(reader.result == null ? '' : reader.result)); };
+        reader.onerror = function () { reject(new Error('تعذرت قراءة ملف التقدم.')); };
+        reader.readAsText(file);
+      });
+      const text = await readText;
+      const actualSize = new Blob([text]).size;
+      if (!Number.isFinite(actualSize) || actualSize <= 0 || actualSize > MAX_PROGRESS_FILE_BYTES) {
+        throw new Error('حجم محتوى الملف المقروء لا يطابق حجمه الفعلي أو يتجاوز 8 ميبيبايت.');
+      }
+      const input = JSON.parse(text);
+      if (!input || input.app !== 'wird-ihya-awrad' || input.version !== VERSION) {
+        throw new Error('ملف النسخة ليس نسخة تقدم أوراد الإحياء.');
+      }
+      const candidate = normalizeState(input.progress);
+      return await withStorageLock(function () {
+        if (!ensureRecoveredUnderLock()) return false;
         let current;
-        let snapshotText;
-        try {
-          const text = String(reader.result == null ? '' : reader.result);
-          const actualSize = new Blob([text]).size;
-          if (!Number.isFinite(actualSize) || actualSize <= 0 || actualSize > MAX_PROGRESS_FILE_BYTES ||
-              actualSize !== file.size) {
-            throw new Error('حجم محتوى الملف المقروء لا يطابق حجمه الفعلي أو يتجاوز 8 ميبيبايت.');
-          }
-          const input = JSON.parse(text);
-          if (!input || input.app !== 'wird-ihya-awrad' || input.version !== VERSION) {
-            throw new Error('ملف النسخة ليس نسخة تقدم أوراد الإحياء.');
-          }
-          const candidate = normalizeState(input.progress);
-          current = readVerifiedCurrentProgress();
-          const snapshot = {
-            app: 'wird-ihya-awrad-pre-import',
-            version: 1,
-            createdAt: new Date().toISOString(),
-            previousRaw: current.raw,
-            previousProgress: current.state
-          };
-          snapshotText = JSON.stringify(snapshot);
-          const storage = window.localStorage;
-          storage.setItem(PRE_IMPORT_KEY, snapshotText);
-          if (storage.getItem(PRE_IMPORT_KEY) !== snapshotText) {
-            throw new Error('تعذر تثبيت نسخة التراجع المستقلة أو التحقق من قراءتها.');
-          }
-          readPreviousImportSnapshot();
-
-          const serialized = JSON.stringify(candidate);
-          try {
-            storage.setItem(STORAGE_KEY, serialized);
-            const readBack = storage.getItem(STORAGE_KEY);
-            if (readBack !== serialized) throw new Error('تعذر مطابقة التقدم بعد كتابة الاستيراد.');
-            const verified = normalizeState(JSON.parse(readBack));
-            if (!statesEqual(verified, candidate)) throw new Error('فشل التحقق الكامل من التقدم المستورد.');
-            memoryState = verified;
-            storageAvailable = true;
-            persistenceBlocked = false;
-            render();
-            setStatus('تم استيراد تقدم أوراد الإحياء؛ تحققنا من نسخة التراجع المستقلة ومن مطابقة البيانات بعد الحفظ. يمكنك التراجع عن آخر استيراد.');
-          } catch (writeError) {
-            if (!writeAndVerifyRaw(storage, current.raw)) {
-              persistenceBlocked = true;
-              storageAvailable = false;
-              throw new Error('فشل حفظ الاستيراد وفشل التحقق من استعادة التقدم السابق؛ أُوقف الحفظ والاستيراد والتصدير حمايةً للبيانات.');
-            }
-            memoryState = current.state;
-            storageAvailable = true;
-            throw new Error('تعذر تثبيت التقدم المستورد؛ أُعيدت الحالة السابقة والتحقق منها. ' + writeError.message);
-          }
-        } catch (error) {
-          setStatus('تعذر الاستيراد: ' + error.message);
-        }
-      };
-      reader.onerror = function () { setStatus('تعذرت قراءة ملف التقدم.'); };
-      reader.readAsText(file);
+        try { current = readStoredProgress(); }
+        catch (error) { setStatus('تعذر الاستيراد: ' + error.message); return false; }
+        memoryState = current.state;
+        const snapshot = {
+          app: 'wird-ihya-awrad-pre-import',
+          version: 1,
+          createdAt: new Date().toISOString(),
+          previousRaw: current.raw,
+          previousProgress: current.state
+        };
+        const snapshotText = JSON.stringify(snapshot);
+        const serialized = JSON.stringify(candidate);
+        const ok = runJournaledTransaction('import', serialized, snapshotText);
+        if (!ok) return false;
+        render();
+        setStatus('تم استيراد تقدم أوراد الإحياء؛ أُثبت سجل المعاملة ونسخة التراجع المستقلة وتحققنا من البيانات بعد الحفظ. يمكنك التراجع عن آخر استيراد.');
+        return true;
+      });
     } catch (error) {
-      setStatus('تعذرت قراءة ملف التقدم: ' + error.message);
+      setStatus('تعذر الاستيراد: ' + error.message);
+      return false;
     }
-    return true;
   }
+
   function init() {
+    if (initialized) return;
+    initialized = true;
     loadState();
     document.addEventListener('click', function (event) {
       const button = event.target.closest('[data-ihya-action]');
-      if (button) handleAction(button);
-      if (event.target.closest('#ihyaExportProgress')) exportProgress();
-      if (event.target.closest('#ihyaRollbackImport')) rollbackImportedProgress();
+      if (button) return handleAction(button);
+      if (event.target.closest('#ihyaExportProgress')) return exportProgress();
+      if (event.target.closest('#ihyaRollbackImport')) return rollbackImportedProgress();
+      if (event.target.closest('#ihyaRetryRecovery')) return retryRecovery(false);
+      return undefined;
     });
     const input = document.getElementById('ihyaImportProgressFile');
     if (input) input.addEventListener('change', function (event) {
-      importProgress(event.target.files && event.target.files[0]);
+      const result = importProgress(event.target.files && event.target.files[0]);
       event.target.value = '';
+      return result;
     });
+    if (window.addEventListener) {
+      window.addEventListener('storage', function (event) {
+        if (event.key === STORAGE_KEY) {
+          setStatus('تغير تقدم الإحياء في نافذة أخرى؛ لن نكتب فوقه. أعد المحاولة بعد تحديث الحالة.');
+        }
+        if (event.key === TXN_MARKER_KEY && event.newValue !== null) {
+          setStatus('تجري معاملة لحفظ تقدم الإحياء في نافذة أخرى؛ أُوقف التعديل مؤقتًا.');
+        }
+      });
+    }
     updateRollbackButton();
+    updateRecoveryButton();
     render();
+    if (recoveryPending) void retryRecovery(true);
   }
 
   root.WirdIhyaAwrad = Object.freeze({
     init: init,
     render: render,
     updateDashboard: updateDashboard,
-    storageKey: STORAGE_KEY
+    storageKey: STORAGE_KEY,
+    retryRecovery: retryRecovery
   });
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });

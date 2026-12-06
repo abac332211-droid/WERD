@@ -275,7 +275,7 @@
         <div class="panel ihya-method-panel">
           <h2>ضوابط نسبة المحتوى</h2>
           <ul>
-            <li>المعروض هنا هو ما أمكن ربطه بمقتطف الصفحات المرفوع، مع رقم الصفحة المطبوعة ورقم صفحة PDF.</li>
+            <li>الإحالات تعرض الصفحة المطبوعة ورقم صفحة PDF للمقتطف الذي روجع. ملف PDF للإحياء غير مضمّن في التطبيق حاليًا؛ إتاحته متوقفة حتى التحقق من حقوق توزيعه.</li>
             <li>الأعداد المرنة لا تتحول إلى تكليف موحد؛ والعدد المحدد في موضع خاص لا يُنقل إلى موضع آخر.</li>
             <li>عندما يحيل المؤلف إلى «كتاب الدعوات» أو «كتاب الطهارة»، لا يُستكمل النص من كتاب آخر؛ نحتاج صفحات ذلك الموضع من «الإحياء» نفسه.</li>
           </ul>
@@ -283,6 +283,7 @@
             <button class="btn btn-secondary" type="button" id="ihyaExportProgress">تصدير تقدم هذا القسم</button>
             <label class="btn btn-ghost file-label">استيراد تقدم سابق<input id="ihyaImportProgressFile" type="file" accept="application/json,.json" hidden></label>
             <button class="btn btn-ghost" type="button" id="ihyaRollbackImport" hidden>التراجع عن آخر استيراد</button>
+            <button class="btn btn-ghost" type="button" id="ihyaRetryRecovery" hidden>إعادة محاولة استرداد تقدم الإحياء</button>
             <button class="btn btn-ghost" type="button" data-ihya-action="reset-day">تصفير إنجاز اليوم</button>
           </div>
           <p id="ihyaStorageStatus" class="helper-text" role="status" aria-live="polite"></p>

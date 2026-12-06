@@ -13,6 +13,8 @@ const defaultState = () => ({
   reminders:{enabled:false,morning:'06:00',evening:'17:00',lastSent:{}},
   muhasabah:{days:{}}, activeTab:'today'
 });
+let storageLockHeld = false;
+const STORAGE_LOCK_NAME = 'wird-storage-coordinator-v1';
 const unavailableStorage = {
   getItem(){throw new Error('localStorage unavailable');},
   setItem(){throw new Error('localStorage unavailable');},
@@ -20,18 +22,23 @@ const unavailableStorage = {
 };
 let storageBackend;
 try { storageBackend = window.localStorage; } catch (_) { storageBackend = unavailableStorage; }
-const stateStore = window.WirdCore.createStore(storageBackend, {keys:{main:STORAGE_KEY}});
+const stateStore = window.WirdCore.createStore(storageBackend, {keys:{main:STORAGE_KEY},isLockHeld:()=>storageLockHeld});
 const startupState = stateStore.load(defaultState);
 let startupBlocked = !!startupState.blocked;
 let startupCorrupt = !!startupState.corrupt;
 let startupNotice = startupState.notice || '';
 let state = startupState.state;
+let activeTab = state.activeTab || 'today';
 let installPrompt = null;
 let toastTimer = null;
 let reminderCheck = null;
 let nativeReminderStatus = '';
 const SessionCore = window.WirdSessionCore;
 let sessionTimerNotice = '';
+let sessionTimerStoredRaw = null;
+let sessionTimerNeedsRecoveryPersist = false;
+let sessionTimerPersistenceBlocked = false;
+let sessionTimerStorageUnreadable = false;
 let sessionTimerState = restoreSessionTimer();
 let sessionTimerInterval = null;
 let awradSelectedDate = todayKey();
@@ -39,26 +46,95 @@ let awradFilter = 'all';
 let awradShowArchived = false;
 let activeAdhkarKind = 'morning';
 
-function saveState(){
-  if(startupBlocked || startupCorrupt || !stateStore.getStatus().persistent){
-    showToast('الحفظ متوقف حفاظًا على بيانات الاسترداد؛ احتفظ ببيانات المتصفح ولا تمسحها.');
+function cloneState(value){return JSON.parse(JSON.stringify(value));}
+function setLoadedState(loaded){
+  state=loaded.state;
+  startupBlocked=!!loaded.blocked;
+  startupCorrupt=!!loaded.corrupt;
+  startupNotice=loaded.notice||'';
+}
+async function withStorageLock(callback,ifAvailable=false){
+  const locks=window.navigator&&window.navigator.locks;
+  if(!locks||typeof locks.request!=='function'){
+    showToast('تعذر ضمان منع تعارض النوافذ في هذا المتصفح؛ لم ننفذ أي كتابة.');
     return false;
   }
-  const result=stateStore.save(state);
-  if(!result.ok){
-    if(result.state) state=result.state;
-    if(result.rolledBack===false || result.blocked){
-      startupBlocked=true;
-      startupNotice='فشل التحقق من استعادة الحالة السابقة بعد تعذر الحفظ؛ أُوقفت الكتابة في هذه الجلسة حفاظًا على البيانات. احتفظ ببيانات المتصفح ولا تمسحها.';
+  try{
+    return await locks.request(STORAGE_LOCK_NAME,{mode:'exclusive',ifAvailable},async lock=>{
+      if(!lock){showToast('توجد عملية حفظ في نافذة أخرى؛ لم ننفذ التغيير. أعد المحاولة بعد انتهائها.');return false;}
+      storageLockHeld=true;
+      try{return await callback();}
+      finally{storageLockHeld=false;}
+    });
+  }catch(error){
+    showToast('تعذر الحصول على قفل التخزين المشترك؛ لم ننفذ أي كتابة.');
+    return false;
+  }
+}
+function recoverStoreUnderLock(){
+  const status=stateStore.getStatus();
+  if(status.blocked){
+    if(!status.recoverable)return {ok:false,error:'لا توجد معاملة قابلة للاسترداد بصورة آمنة.'};
+    const recovery=stateStore.recoverPersistence();
+    if(!recovery.ok)return {ok:false,error:recovery.error||'تعذّر استرداد المعاملة السابقة.'};
+  }
+  return {ok:true};
+}
+function loadLatestStateUnderLock(){
+  const recovery=recoverStoreUnderLock();
+  if(!recovery.ok)return {ok:false,error:recovery.error};
+  const loaded=stateStore.load(defaultState);
+  if(loaded.blocked||loaded.corrupt||!loaded.persistent){
+    setLoadedState(loaded);
+    render();
+    return {ok:false,error:loaded.notice||'التخزين غير متاح أو يحتاج استردادًا.'};
+  }
+  return {ok:true,loaded};
+}
+async function mutateAppState(mutator,expectedState){
+  return withStorageLock(async()=>{
+    const current=loadLatestStateUnderLock();
+    if(!current.ok){
+      showToast('أُوقف التعديل حفاظًا على بياناتك: '+current.error);
       renderSettings();
+      return false;
     }
-    showToast(result.rolledBack===false
-      ? 'تعذّر تأكيد التراجع؛ أُوقفت الكتابة حفاظًا على بياناتك.'
-      : 'تعذّر التحقق من الحفظ؛ أُبقيت آخر حالة سليمة.');
-    return false;
-  }
-  state=result.state;
-  return true;
+    const latest=current.loaded.state;
+    if(expectedState&&JSON.stringify(latest)!==JSON.stringify(expectedState)){
+      setLoadedState(current.loaded);
+      render();
+      showToast('تغيّرت البيانات في نافذة أخرى؛ حدّثنا العرض ولم نكتب فوق التغيير. أعد العملية عند الحاجة.');
+      return false;
+    }
+    const next=cloneState(latest);
+    try{mutator(next,latest);}
+    catch(error){showToast('تعذر تطبيق التعديل: '+error.message);return false;}
+    const result=stateStore.save(next);
+    if(!result.ok){
+      state=result.state||latest;
+      startupBlocked=!!result.blocked;
+      if(result.blocked||result.rolledBack===false){
+        startupNotice='فشل التحقق من تراجع عملية الحفظ؛ أُوقفت الكتابة حتى إعادة الاسترداد.';
+      }
+      render();
+      showToast(result.rolledBack===false||result.blocked
+        ?'تعذّر تأكيد سلامة التراجع؛ أُوقفت الكتابة حفاظًا على بياناتك.'
+        :'تعذر حفظ التغيير؛ أُبقيت آخر حالة سليمة.');
+      return false;
+    }
+    state=result.state;
+    startupBlocked=false;startupCorrupt=false;startupNotice='';
+    return true;
+  });
+}
+async function refreshStoreFromAnotherWindow(){
+  return withStorageLock(async()=>{
+    const current=loadLatestStateUnderLock();
+    if(!current.ok)return false;
+    setLoadedState(current.loaded);
+    render();
+    return true;
+  },true);
 }
 function escapeHTML(value){
   return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -80,12 +156,12 @@ function render(){
   renderSettings();
   const dateNode=document.getElementById('todayDate');
   if(dateNode)dateNode.textContent=dateLabel();
-  switchTab(state.activeTab,false);
+  switchTab(activeTab,false);
 }
 function switchTab(tab,persist=true){
   const valid=['today','daily-adhkar','awrad','ihya','settings'];
   if(!valid.includes(tab))tab='today';
-  state.activeTab=tab;
+  activeTab=tab;
   document.querySelectorAll('.view').forEach(view=>view.classList.toggle('active',view.id===`${tab}View`));
   document.querySelectorAll('.nav-item').forEach(button=>{
     const active=button.dataset.tab===tab;
@@ -93,7 +169,6 @@ function switchTab(tab,persist=true){
     if(active)button.setAttribute('aria-current','page');
     else button.removeAttribute('aria-current');
   });
-  saveState();
   if(persist){history.replaceState(null,'',`#${tab}`);window.scrollTo({top:0,behavior:'smooth'});}
   if(tab==='daily-adhkar')renderAdhkar();
   if(tab==='ihya'&&window.WirdIhyaAwrad)window.WirdIhyaAwrad.render();
@@ -152,20 +227,12 @@ function awradDayMaps(dateKey) {
   };
 }
 
-function commitAwradChange(mutator, message) {
-  const previous = state;
-  const next = JSON.parse(JSON.stringify(state));
-  mutator(next);
-  state = next;
-  if (!saveState()) {
-    state = previous;
-    renderPersonal();
-    renderToday();
-    return false;
-  }
-  renderPersonal();
-  renderToday();
-  if (message) showToast(message);
+async function commitAwradChange(mutator, message) {
+  const expected=cloneState(state);
+  const saved=await mutateAppState(mutator,expected);
+  if(!saved){renderPersonal();renderToday();return false;}
+  renderPersonal();renderToday();
+  if(message)showToast(message);
   return true;
 }
 
@@ -384,7 +451,7 @@ function renderPersonal() {
   }
 }
 
-function handleAwradAction(action, id, deltaValue) {
+async function handleAwradAction(action, id, deltaValue) {
   const index = state.personal.findIndex(item => item.id === id);
   if (index < 0) return;
   const wird = WirdAwrad.normalizeWird(state.personal[index]);
@@ -399,7 +466,7 @@ function handleAwradAction(action, id, deltaValue) {
     const count = WirdAwrad.applyBatchDelta(
       WirdAwrad.getCount(wird, maps.counts), delta, wird.target
     );
-    commitAwradChange(next => {
+    await commitAwradChange(next => {
       next.personalCounts[awradSelectedDate] ||= {};
       if (count === 0) delete next.personalCounts[awradSelectedDate][id];
       else next.personalCounts[awradSelectedDate][id] = count;
@@ -414,7 +481,7 @@ function handleAwradAction(action, id, deltaValue) {
     if (wird.archived) return;
     const manuallyDone = maps.done[id] === true;
     if (!manuallyDone && wird.mode === 'count' && maps.counts[id] >= wird.target) return;
-    commitAwradChange(next => {
+    await commitAwradChange(next => {
       next.personalDone[awradSelectedDate] ||= {};
       if (manuallyDone) delete next.personalDone[awradSelectedDate][id];
       else next.personalDone[awradSelectedDate][id] = true;
@@ -442,7 +509,7 @@ function handleAwradAction(action, id, deltaValue) {
       showToast(`العدد يجب أن يكون بين 0 و${wird.target}.`);
       return;
     }
-    commitAwradChange(next => {
+    await commitAwradChange(next => {
       next.personalCounts[awradSelectedDate] ||= {};
       if (count === 0) delete next.personalCounts[awradSelectedDate][id];
       else next.personalCounts[awradSelectedDate][id] = count;
@@ -468,7 +535,7 @@ function handleAwradAction(action, id, deltaValue) {
       showToast('الوصف يتجاوز 600 حرف.');
       return;
     }
-    commitAwradChange(next => {
+    await commitAwradChange(next => {
       next.personal[index].title = title;
       next.personal[index].text = description.trim();
     }, 'تم تحديث الاسم والوصف دون المساس بالسجل.');
@@ -476,7 +543,7 @@ function handleAwradAction(action, id, deltaValue) {
   }
 
   if (action === 'wird-archive' || action === 'wird-restore') {
-    commitAwradChange(next => {
+    await commitAwradChange(next => {
       next.personal[index].archived = action === 'wird-archive';
     }, action === 'wird-archive' ? 'أُرشف الورد مع الاحتفاظ بسجله.' : 'أُعيد الورد إلى القائمة.');
     return;
@@ -484,7 +551,7 @@ function handleAwradAction(action, id, deltaValue) {
 
   if (action === 'wird-delete-permanent') {
     if (!wird.archived || !confirm('سيُحذف هذا الورد نهائيًا مع سجلاته اليومية السابقة. لا يمكن التراجع. هل تتابع؟')) return;
-    commitAwradChange(next => {
+    await commitAwradChange(next => {
       next.personal = next.personal.filter(item => item.id !== id);
       for (const field of ['personalCounts', 'personalDone']) {
         for (const dateKey of Object.keys(next[field])) {
@@ -496,33 +563,130 @@ function handleAwradAction(action, id, deltaValue) {
   }
 }
 function restoreSessionTimer() {
+  let raw;
   try {
-    const raw = storageBackend.getItem(SESSION_TIMER_KEY);
-    if (!raw) return SessionCore.createSession();
+    raw = storageBackend.getItem(SESSION_TIMER_KEY);
+    sessionTimerStoredRaw = raw;
+  } catch (_) {
+    sessionTimerPersistenceBlocked = true;
+    sessionTimerStorageUnreadable = true;
+    sessionTimerNotice = 'تعذّرت قراءة ملف المؤقت من التخزين؛ لم نكتب فوقه. أعد المحاولة بعد إتاحة التخزين.';
+    return SessionCore.createSession();
+  }
+  if (raw === null) {
+    sessionTimerPersistenceBlocked = false;
+    sessionTimerStorageUnreadable = false;
+    return SessionCore.createSession();
+  }
+  try {
     const checked = SessionCore.restoreSession(JSON.parse(raw));
-    if (checked.valid) {
-      if (checked.recovered) {
-        sessionTimerNotice = 'استُعيد المؤقت متوقفًا مؤقتًا عند آخر زمن محفوظ؛ لم نحتسب وقت إغلاق التطبيق أو إعادة تشغيله.';
-        if (!persistSessionTimer(checked.session)) {
-          sessionTimerNotice += ' تعذّر تثبيت حالة الاستعادة على الجهاز.';
-        }
-      }
-      return checked.session;
+    if (!checked.valid) throw new Error(checked.error || 'invalid timer state');
+    sessionTimerPersistenceBlocked = false;
+    sessionTimerStorageUnreadable = false;
+    if (checked.recovered) {
+      sessionTimerNotice = 'استُعيد المؤقت متوقفًا مؤقتًا عند آخر زمن محفوظ؛ لم نحتسب وقت إغلاق التطبيق أو إعادة تشغيله.';
+      sessionTimerNeedsRecoveryPersist = true;
     }
-    sessionTimerNotice = 'تعذّرت استعادة حالة المؤقت المحفوظة؛ يمكنك بدء جلسة جديدة.';
-  } catch (_) { sessionTimerNotice = 'تعذّر الوصول إلى تخزين المؤقت على هذا الجهاز.'; }
-  return SessionCore.createSession();
+    return checked.session;
+  } catch (_) {
+    sessionTimerPersistenceBlocked = true;
+    sessionTimerStorageUnreadable = false;
+    sessionTimerNotice = 'ملف المؤقت المحفوظ غير صالح؛ أوقفنا الكتابة فوقه. استخدم «إعادة تهيئة ملف المؤقت» بعد مراجعة التنبيه إن كنت تقبل استبدال الملف غير القابل للقراءة.';
+    return SessionCore.createSession();
+  }
 }
-function persistSessionTimer(next) {
+async function persistSessionTimer(next, expectedRaw = sessionTimerStoredRaw, allowCorruptReset = false) {
   const checked = SessionCore.validateSession(next);
   if (!checked.valid) return false;
   const raw = JSON.stringify(checked.session);
-  try { storageBackend.setItem(SESSION_TIMER_KEY, raw); return storageBackend.getItem(SESSION_TIMER_KEY) === raw; }
-  catch (_) { return false; }
+  return withStorageLock(async()=>{
+    let readSucceeded=false;
+    try{
+      const currentRaw=storageBackend.getItem(SESSION_TIMER_KEY);
+      readSucceeded=true;
+      sessionTimerStorageUnreadable=false;
+      if(currentRaw!==expectedRaw){
+        sessionTimerStoredRaw=currentRaw;
+        if(currentRaw===null){
+          sessionTimerState=SessionCore.createSession();
+          sessionTimerPersistenceBlocked=false;
+        } else {
+          const refreshed=SessionCore.restoreSession(JSON.parse(currentRaw));
+          if(!refreshed.valid){
+            sessionTimerPersistenceBlocked=true;
+            sessionTimerNotice='تغير ملف المؤقت في نافذة أخرى وتعذر التحقق منه؛ لم نكتب فوقه.';
+            renderSessionTimer();return false;
+          }
+          sessionTimerPersistenceBlocked=false;
+          sessionTimerState=refreshed.session;
+          if(refreshed.recovered)sessionTimerNeedsRecoveryPersist=true;
+        }
+        sessionTimerNotice='تغيّرت حالة المؤقت في نافذة أخرى؛ حدّثنا العرض ولم نكتب فوق التحديث الآخر.';
+        renderSessionTimer();syncSessionTimerTicker();
+        return false;
+      }
+      if(sessionTimerPersistenceBlocked && !allowCorruptReset){
+        sessionTimerNotice='حُظر تعديل المؤقت لأن ملفه المحفوظ غير صالح؛ راجع خيار إعادة التهيئة المؤكد.';
+        renderSessionTimer();return false;
+      }
+      storageBackend.setItem(SESSION_TIMER_KEY,raw);
+      if(storageBackend.getItem(SESSION_TIMER_KEY)!==raw)throw new Error('timer read-back mismatch');
+      sessionTimerStoredRaw=raw;
+      sessionTimerPersistenceBlocked=false;
+      sessionTimerStorageUnreadable=false;
+      return true;
+    }catch(error){
+      sessionTimerPersistenceBlocked=true;
+      sessionTimerStorageUnreadable=!readSucceeded;
+      sessionTimerNotice='تعذّر حفظ المؤقت والتحقق منه على هذا الجهاز؛ لم نعلن نجاح التغيير أو نكتب فوق قيمة غير مقروءة.';
+      renderSessionTimer();return false;
+    }
+  });
+}
+async function refreshSessionTimerFromAnotherWindow(){
+  return withStorageLock(async()=>{
+    try{
+      const raw=storageBackend.getItem(SESSION_TIMER_KEY);
+      sessionTimerStorageUnreadable=false;
+      if(raw===sessionTimerStoredRaw){
+        if(raw===null)sessionTimerPersistenceBlocked=false;
+        return true;
+      }
+      sessionTimerStoredRaw=raw;
+      if(raw===null){
+        sessionTimerState=SessionCore.createSession();
+        sessionTimerPersistenceBlocked=false;
+      } else {
+        const checked=SessionCore.restoreSession(JSON.parse(raw));
+        if(!checked.valid){
+          sessionTimerPersistenceBlocked=true;
+          throw new Error(checked.error);
+        }
+        sessionTimerPersistenceBlocked=false;
+        sessionTimerState=checked.session;
+        if(checked.recovered)sessionTimerNeedsRecoveryPersist=true;
+      }
+      sessionTimerNotice='تم تحديث المؤقت من نافذة أخرى.';
+      renderSessionTimer();syncSessionTimerTicker();
+      return true;
+    }catch(error){
+      sessionTimerPersistenceBlocked=true;
+      sessionTimerStorageUnreadable=!!(error && /localStorage|storage|access/i.test(error.message || ''));
+      sessionTimerNotice='تغير ملف المؤقت في نافذة أخرى وتعذر التحقق منه؛ لم نكتب فوقه. ' + (sessionTimerStorageUnreadable ? 'تحقق من إتاحة التخزين.' : 'يمكن إعادة تهيئته بعد تأكيد الاستبدال.');
+      renderSessionTimer();return false;
+    }
+  },true).then(async refreshed=>{
+    if(refreshed&&sessionTimerNeedsRecoveryPersist){
+      sessionTimerNeedsRecoveryPersist=false;
+      const expected=sessionTimerStoredRaw;
+      if(!await persistSessionTimer(sessionTimerState,expected))sessionTimerNeedsRecoveryPersist=true;
+    }
+    return refreshed;
+  });
 }
 function syncSessionTimerTicker() {
   if (sessionTimerState.status === 'running') {
-    if (!sessionTimerInterval) sessionTimerInterval = setInterval(() => tickSessionTimer(true), 1000);
+    if (!sessionTimerInterval) sessionTimerInterval = setInterval(() => void tickSessionTimer(true), 1000);
   } else if (sessionTimerInterval) { clearInterval(sessionTimerInterval); sessionTimerInterval = null; }
 }
 function renderSessionTimer(snapshot) {
@@ -536,76 +700,94 @@ function renderSessionTimer(snapshot) {
   const showingCountdown = current.mode === 'countdown' && current.status !== 'finished';
   display.textContent = SessionCore.formatTime(showingCountdown ? view.remainingMs : view.elapsedMs);
   display.classList.toggle('is-finished', current.status === 'finished');
-  duration.value = String(current.targetSeconds / 60); duration.disabled = current.mode !== 'countdown' || runningOrPaused;
+  const timerBlocked = sessionTimerPersistenceBlocked;
+  duration.value = String(current.targetSeconds / 60); duration.disabled = timerBlocked || current.mode !== 'countdown' || runningOrPaused;
   document.querySelectorAll('[data-session-timer-mode]').forEach(button => {
     button.setAttribute('aria-pressed', button.dataset.sessionTimerMode === current.mode ? 'true' : 'false');
-    button.disabled = runningOrPaused;
+    button.disabled = timerBlocked || runningOrPaused;
   });
-  start.disabled = current.status === 'running' || current.status === 'finished';
+  start.disabled = timerBlocked || current.status === 'running' || current.status === 'finished';
   start.textContent = current.status === 'paused' ? 'استئناف' : 'ابدأ الجلسة';
-  pause.disabled = current.status !== 'running';
-  finish.disabled = current.status !== 'running' && current.status !== 'paused';
-  reset.disabled = current.status === 'idle';
+  pause.disabled = timerBlocked || current.status !== 'running';
+  finish.disabled = timerBlocked || (current.status !== 'running' && current.status !== 'paused');
+  reset.disabled = sessionTimerStorageUnreadable ||
+    (current.status === 'idle' && !(timerBlocked && !sessionTimerStorageUnreadable));
+  if (timerBlocked && !sessionTimerStorageUnreadable) reset.textContent = 'إعادة تهيئة ملف المؤقت';
+  else reset.textContent = 'إعادة الضبط';
   if (sessionTimerNotice) status.textContent = sessionTimerNotice;
   else if (current.status === 'running') status.textContent = current.mode === 'countdown' ? 'الجلسة جارية؛ يتناقص الوقت المحدد.' : 'الجلسة جارية؛ يُحسب الوقت منذ البدء.';
   else if (current.status === 'paused') status.textContent = 'المؤقت متوقف مؤقتًا. يمكنك استئناف الجلسة.';
   else if (current.status === 'finished') status.textContent = current.mode === 'countdown' && view.remainingMs === 0 ? 'انتهى الوقت المحدد للجلسة.' : 'أُنهِيت الجلسة. يمكنك إعادة الضبط لبدء جلسة أخرى.';
   else status.textContent = 'اختر الوضع المناسب وابدأ متى تهيأت.';
 }
-function commitSessionTimer(next, notice) {
+async function commitSessionTimer(next, notice) {
   const checked = SessionCore.validateSession(next);
   if (!checked.valid) { showToast('تعذّر تحديث المؤقت بسبب حالة غير صالحة.'); return false; }
-  if (!persistSessionTimer(checked.session)) {
-    sessionTimerNotice = 'تعذّر حفظ المؤقت على هذا الجهاز. تحقق من مساحة التخزين قبل متابعة الجلسة.';
-    renderSessionTimer(); return false;
-  }
+  const expectedRaw=sessionTimerStoredRaw;
+  if (!await persistSessionTimer(checked.session,expectedRaw)) return false;
   sessionTimerState = checked.session; sessionTimerNotice = notice || '';
   renderSessionTimer(); syncSessionTimerTicker(); return true;
 }
-function tickSessionTimer(announce) {
+async function tickSessionTimer(announce) {
   const tick = SessionCore.now();
   const view = SessionCore.snapshot(sessionTimerState, tick);
   if (view.state.status !== sessionTimerState.status) {
     const wasRunning = sessionTimerState.status === 'running';
-    sessionTimerState = view.state;
-    const saved = persistSessionTimer(sessionTimerState);
-    sessionTimerNotice = saved ? 'انتهى الوقت المحدد للجلسة.' : 'انتهى الوقت، لكن تعذّر حفظ حالة انتهاء المؤقت على الجهاز.';
-    if (announce && wasRunning && view.state.mode === 'countdown' && view.remainingMs === 0) showToast('انتهى الوقت المحدد للجلسة.');
-    syncSessionTimerTicker();
+    const next=view.state;
+    const saved=await persistSessionTimer(next,sessionTimerStoredRaw);
+    if(saved){
+      sessionTimerState=next;
+      sessionTimerNotice='انتهى الوقت المحدد للجلسة.';
+      if(announce&&wasRunning&&next.mode==='countdown'&&view.remainingMs===0)showToast('انتهى الوقت المحدد للجلسة.');
+      syncSessionTimerTicker();
+    }
   } else if (sessionTimerState.status === 'running') {
-    const checkpoint = SessionCore.checkpoint(sessionTimerState, tick);
-    if (checkpoint) {
-      sessionTimerState = checkpoint;
-      if (!persistSessionTimer(checkpoint)) {
-        sessionTimerNotice = 'تعذّر حفظ آخر نقطة زمنية للمؤقت؛ قد لا يُستعاد الجزء الأخير من الجلسة بعد إغلاق التطبيق.';
-      }
+    const checkpoint=SessionCore.checkpoint(sessionTimerState,tick);
+    if(checkpoint){
+      const saved=await persistSessionTimer(checkpoint,sessionTimerStoredRaw);
+      if(saved)sessionTimerState=checkpoint;
     }
   }
-  renderSessionTimer(SessionCore.snapshot(sessionTimerState, tick));
+  renderSessionTimer(SessionCore.snapshot(sessionTimerState,SessionCore.now()));
 }
-function startSessionTimer() {
+async function startSessionTimer() {
   const next = SessionCore.start(sessionTimerState, SessionCore.now());
   if (!next) return showToast('أعد ضبط الجلسة المنتهية قبل البدء من جديد.');
-  commitSessionTimer(next, '');
+  return commitSessionTimer(next, '');
 }
-function pauseSessionTimer() {
+async function pauseSessionTimer() {
   const next = SessionCore.pause(sessionTimerState, SessionCore.now());
-  if (next) commitSessionTimer(next, 'المؤقت متوقف مؤقتًا. يمكنك استئنافه.');
+  if (next) return commitSessionTimer(next, 'المؤقت متوقف مؤقتًا. يمكنك استئنافه.');
 }
-function finishSessionTimer() {
+async function finishSessionTimer() {
   const next = SessionCore.finish(sessionTimerState, SessionCore.now());
-  if (next && commitSessionTimer(next, 'أُنهِيت الجلسة. لا تُسجل مدتها تلقائيًا.')) showToast('تم إنهاء الجلسة.');
+  if (next && await commitSessionTimer(next, 'أُنهِيت الجلسة. لا تُسجل مدتها تلقائيًا.')) showToast('تم إنهاء الجلسة.');
 }
-function resetSessionTimer() { commitSessionTimer(SessionCore.reset(sessionTimerState), ''); }
-function changeSessionTimerMode(mode) {
+async function resetSessionTimer() {
+  if (sessionTimerPersistenceBlocked) {
+    if (sessionTimerStorageUnreadable) {
+      showToast('لم يُقرأ ملف المؤقت من التخزين؛ أعد المحاولة بعد إتاحة التخزين.');
+      return false;
+    }
+    if (!confirm('ملف المؤقت المحفوظ غير صالح. ستستبدله بجلسة فارغة جديدة ولن يمكن استعادة محتواه غير الصالح من داخل التطبيق. هل تؤكد إعادة التهيئة؟')) return false;
+    const next = SessionCore.createSession();
+    if (!await persistSessionTimer(next, sessionTimerStoredRaw, true)) return false;
+    sessionTimerState = next;
+    sessionTimerNotice = 'أُعيدت تهيئة ملف المؤقت بعد تأكيدك، وتحققنا من حفظ الحالة الجديدة.';
+    renderSessionTimer(); syncSessionTimerTicker();
+    return true;
+  }
+  return commitSessionTimer(SessionCore.reset(sessionTimerState), '');
+}
+async function changeSessionTimerMode(mode) {
   const next = SessionCore.setMode(sessionTimerState, mode);
   if (!next) return showToast('أوقف الجلسة وأنهِها أو أعد ضبطها قبل تغيير الوضع.');
-  commitSessionTimer(next, '');
+  return commitSessionTimer(next, '');
 }
-function changeSessionTimerDuration(value) {
+async function changeSessionTimerDuration(value) {
   const next = SessionCore.setTargetMinutes(sessionTimerState, Number(value));
   if (!next) { renderSessionTimer(); return showToast('اختر مدة صحيحة وأوقف الجلسة قبل تعديلها.'); }
-  commitSessionTimer(next, '');
+  return commitSessionTimer(next, '');
 }
 
 function renderSettings(){
@@ -622,24 +804,25 @@ function renderSettings(){
   const retryButton=document.getElementById('retryStorageRecovery');
   if(retryButton)retryButton.hidden=!(startupBlocked&&stateStore.getStatus().recoverable);
 }
-function maybeRemind(){
+async function maybeRemind(){
   // Native Android/iOS reminders are scheduled by the operating system.
-  // Do not create a second browser notification for the same reminder.
   if(window.WirdNativeReminders&&window.WirdNativeReminders.isNative())return;
   if(!state.reminders.enabled || document.visibilityState!=='visible' || !('Notification' in window) || Notification.permission!=='granted')return;
   const now=new Date(), today=todayKey();
   for(const kind of ['morning','evening']){
-    if(window.WirdReminderCore.isWithinReminderWindow(now,state.reminders[kind]) && state.reminders.lastSent?.[kind]!==today){
-      const reminder=window.WirdAdhkarSourceCore.getReminder(kind,state.adhkarSource);
-      const previous=state;
-      state={...state,reminders:{...state.reminders,lastSent:{...(state.reminders.lastSent||{}),[kind]:today}}};
-      // Persist the sent marker first so a storage failure cannot cause a
-      // notification to repeat every 15 seconds or after a reload.
-      if(!saveState()){state=previous;return;}
-      try{
-        new Notification(reminder.title,{body:reminder.body,icon:'icon.svg'});
-      }catch(error){showToast('تعذّر إظهار الإشعار؛ سُجلت محاولة اليوم لمنع تكراره.');}
-    }
+    const expected=cloneState(state);
+    if(!expected.reminders.enabled ||
+       !window.WirdReminderCore.isWithinReminderWindow(now,expected.reminders[kind]) ||
+       expected.reminders.lastSent?.[kind]===today)continue;
+    const reminder=window.WirdAdhkarSourceCore.getReminder(kind,expected.adhkarSource);
+    const saved=await mutateAppState(draft=>{
+      draft.reminders.lastSent={...(draft.reminders.lastSent||{}),[kind]:today};
+    },expected);
+    // Persist the sent marker before creating a notification. The shared lock
+    // and expected-state check prevent two tabs from sending the same reminder.
+    if(!saved)return;
+    try{new Notification(reminder.title,{body:reminder.body,icon:'icon.svg'});}
+    catch(error){showToast('تعذّر إظهار الإشعار؛ سُجلت محاولة اليوم لمنع تكراره.');}
   }
 }
 async function saveReminders(){
@@ -649,23 +832,23 @@ async function saveReminders(){
   if(!window.WirdReminderCore.parseTime(morning)||!window.WirdReminderCore.parseTime(evening)){
     showToast('تحقق من وقتَي الصباح والمساء.');return;
   }
-  const previous={...state.reminders,lastSent:{...(state.reminders.lastSent||{})}};
+  const expected=cloneState(state);
+  const previous=cloneState(state.reminders);
   const next={...previous,enabled,morning,evening};
   const nativeMode=!!(window.WirdNativeReminders&&window.WirdNativeReminders.isNative());
 
   if(nativeMode){
     nativeReminderStatus='جارٍ ضبط تذكيرات الجهاز…';renderSettings();
     let result;
-    try{
-      result=await window.WirdNativeReminders.sync(next,{requestPermission:enabled});
-    }catch(error){
-      try{await window.WirdNativeReminders.sync(previous,{requestPermission:false});}catch(_){}
-      nativeReminderStatus='تعذّر ضبط إشعارات الجهاز: '+(error&&error.message?error.message:'خطأ غير معروف');renderSettings();
-      showToast('لم تُحفظ التذكيرات؛ تعذّر ضبط إشعارات الجهاز.');return;
+    try{result=await window.WirdNativeReminders.sync(next,{requestPermission:enabled});}
+    catch(error){
+      try{await window.WirdNativeReminders.sync(state.reminders,{requestPermission:false});}catch(_){}
+      nativeReminderStatus='تعذّر ضبط إشعارات الجهاز: '+(error&&error.message?error.message:'خطأ غير معروف');
+      renderSettings();showToast('لم تُحفظ التذكيرات؛ تعذّر ضبط إشعارات الجهاز.');return;
     }
     if(!result.ok){
       if(result.code!=='permission-denied'){
-        try{await window.WirdNativeReminders.sync(previous,{requestPermission:false});}catch(_){}
+        try{await window.WirdNativeReminders.sync(state.reminders,{requestPermission:false});}catch(_){}
       }
       const messages={
         'permission-denied':'لم يُمنح إذن الإشعارات. لم تتغير إعداداتك.',
@@ -674,15 +857,15 @@ async function saveReminders(){
         'plugin-unavailable':'إضافة الإشعارات غير موجودة في نسخة Android هذه.',
         'pending-unavailable':'تعذّر فحص قائمة التنبيهات المجدولة على الجهاز.'
       };
-      nativeReminderStatus=messages[result.code]||'لم تكتمل مزامنة التذكيرات.';renderSettings();showToast(nativeReminderStatus);return;
+      nativeReminderStatus=messages[result.code]||'لم تكتمل مزامنة التذكيرات.';
+      renderSettings();showToast(nativeReminderStatus);return;
     }
-    state.reminders=next;
-    if(!saveState()){
-      state.reminders=previous;
-      try{await window.WirdNativeReminders.sync(previous,{requestPermission:false});}catch(_){}
-      nativeReminderStatus='تعذّر حفظ الإعدادات محليًا؛ أُعيدت جدولة الإعداد السابق قدر الإمكان.';renderSettings();return;
+    const saved=await mutateAppState(draft=>{draft.reminders=next;},expected);
+    if(!saved){
+      try{await window.WirdNativeReminders.sync(state.reminders,{requestPermission:false});}catch(_){}
+      nativeReminderStatus='تغيرت البيانات أو تعذر حفظ الإعداد محليًا؛ أُعيدت جدولة الإعداد المحفوظ قدر الإمكان.';
+      renderSettings();return;
     }
-    
     nativeReminderStatus=enabled
       ? 'جُدولت تذكيرات أذكار الصباح والمساء على الجهاز. قد يؤخرها وضع توفير الطاقة أو قيود النظام؛ لم نطلب صلاحية المنبهات الدقيقة.'
       : 'أُلغيت تذكيرات أذكار الصباح والمساء المجدولة على الجهاز.';
@@ -695,14 +878,13 @@ async function saveReminders(){
     const permission=await Notification.requestPermission();
     if(permission!=='granted'){showToast('لم يتم السماح بالإشعارات؛ لم يُفعّل التذكير.');return;}
   }
-  state.reminders=next;
-  if(!saveState()){state.reminders=previous;renderSettings();return;}
+  const saved=await mutateAppState(draft=>{draft.reminders=next;},expected);
+  if(!saved){renderSettings();return;}
   clearInterval(reminderCheck);
-  if(enabled){maybeRemind();reminderCheck=setInterval(maybeRemind,15000);}
+  if(enabled){void maybeRemind();reminderCheck=setInterval(()=>void maybeRemind(),15000);}
   renderSettings();
   showToast(enabled?'تم تفعيل التذكير أثناء استخدام التطبيق.':'تم إيقاف التذكير.');
 }
-
 async function sendTestReminder(){
   const nativeMode=!!(window.WirdNativeReminders&&window.WirdNativeReminders.isNative());
   if(nativeMode){
@@ -741,40 +923,102 @@ async function restoreNativeReminderSchedules(){
   renderSettings();
 }
 
-function exportBackup(){
-  if(startupBlocked || startupCorrupt){document.getElementById('backupStatus').textContent='لم تُتحقق سلامة الحالة المعروضة؛ لم ننشئ نسخة قد توهم بأنها تحتوي بياناتك السابقة. استورد نسخة سليمة أولًا.';return;}
-  try{
-    const payload=window.WirdCore.createBackup(state,new Date().toISOString());
-    const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);
-    const a=document.createElement('a');a.href=url;a.download=`wird-backup-${todayKey()}.json`;document.body.appendChild(a);a.click();a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),1000);
-    document.getElementById('backupStatus').textContent='أُنشئت نسخة احتياطية بصيغة الإصدار 4.';
-  }catch(error){document.getElementById('backupStatus').textContent='تعذر إنشاء نسخة: '+error.message;}
-}
-function importBackup(file){
-  if(!file)return;
-  if(file.size>5*1024*1024){document.getElementById('backupStatus').textContent='حجم ملف النسخة يتجاوز الحد الآمن (5 ميغابايت).';document.getElementById('importData').value='';return;}
-  if(startupBlocked){document.getElementById('backupStatus').textContent='الاستيراد متوقف لأن عملية استرداد سابقة تحتاج مراجعة؛ لا تكتب فوق بياناتها.';document.getElementById('importData').value='';return;}
-  const reader=new FileReader();
-  reader.onload=()=>{
+async function exportBackup(){
+  await withStorageLock(async()=>{
+    const current=loadLatestStateUnderLock();
+    if(!current.ok){
+      document.getElementById('backupStatus').textContent='لم تُتحقق سلامة الحالة المحفوظة؛ لم ننشئ نسخة قد تبدو كاملة. '+current.error;
+      return false;
+    }
+    setLoadedState(current.loaded);
     try{
-      const data=JSON.parse(reader.result);
+      const payload=window.WirdCore.createBackup(current.loaded.state,new Date().toISOString());
+      const serialized=JSON.stringify(payload,null,2);
+      const blob=new Blob([serialized],{type:'application/json'});
+      const limit=window.WirdCore.MAX_BACKUP_FILE_BYTES;
+      if(!Number.isFinite(blob.size)||blob.size<=0||blob.size>limit){
+        document.getElementById('backupStatus').textContent='تعذر التصدير: الحجم الفعلي للنسخة يتجاوز الحد الموحد 8 ميبيبايت؛ لم يُنشأ ملف ناقص.';
+        return false;
+      }
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a');a.href=url;a.download=`wird-backup-${todayKey()}.json`;
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+      document.getElementById('backupStatus').textContent='أُنشئت نسخة احتياطية بصيغة الإصدار 4؛ حجمها ضمن حد الاستيراد نفسه (8 ميبيبايت).';
+      return true;
+    }catch(error){
+      document.getElementById('backupStatus').textContent='تعذر إنشاء نسخة: '+error.message;
+      return false;
+    }
+  });
+}
+async function importBackup(file){
+  if(!file)return;
+  if(!Number.isFinite(file.size)||file.size<=0||file.size>window.WirdCore.MAX_BACKUP_FILE_BYTES){
+    document.getElementById('backupStatus').textContent='يجب أن يكون حجم ملف النسخة الفعلي أكبر من صفر ولا يتجاوز 8 ميبيبايت، وهو حد التصدير نفسه.';
+    document.getElementById('importData').value='';return;
+  }
+  const reader=new FileReader();
+  reader.onload=async()=>{
+    try{
+      const text=String(reader.result==null?'':reader.result);
+      const actualSize=new Blob([text]).size;
+      if(actualSize!==file.size||actualSize<=0||actualSize>window.WirdCore.MAX_BACKUP_FILE_BYTES){
+        throw new Error('حجم محتوى الملف المقروء لا يطابق حجمه الفعلي أو يتجاوز 8 ميبيبايت.');
+      }
+      const data=JSON.parse(text);
       const checked=window.WirdCore.validateBackup(data);
       if(!checked.valid)throw new Error(checked.error||'بيانات النسخة غير صالحة');
       if(!confirm('سيُستبدل التقدم والأوراد الحالية بمحتوى النسخة المستوردة. تُنشأ نقطة رجوع ويُتحقق من الحفظ قبل اعتمادها. هل تتابع؟'))return;
-      const result=stateStore.importState(checked.state);
-      if(!result.ok){
-        document.getElementById('backupStatus').textContent=result.rolledBack?'فشل الاستيراد وأُعيدت الحالة السابقة بعد التحقق.':'فشل الاستيراد؛ تعذّر تأكيد التراجع. احتفظ ببيانات المتصفح ولا تمسحها.';
-        return;
-      }
-      state=result.state;startupNotice='';startupCorrupt=false;startupBlocked=false;render();document.getElementById('backupStatus').textContent='تم الاستيراد والتحقق من القراءة الراجعة. '+(checked.migrated?'حُدّثت بنية النسخة القديمة.':'');if(window.WirdNativeReminders&&window.WirdNativeReminders.isNative())void restoreNativeReminderSchedules();showToast('تم استيراد النسخة والتحقق منها.');
+
+      await withStorageLock(async()=>{
+        const storeStatus=stateStore.getStatus();
+        if(storeStatus.blocked && !storeStatus.recoverable && !startupCorrupt){
+          document.getElementById('backupStatus').textContent='الاستيراد متوقف؛ توجد معاملة استرداد غير قابلة للتحقق. احتفظ ببيانات المتصفح.';
+          return false;
+        }
+        if(storeStatus.blocked && storeStatus.recoverable){
+          const recovery=stateStore.recoverPersistence();
+          if(!recovery.ok){
+            document.getElementById('backupStatus').textContent='تعذرت إعادة محاولة الاسترداد: '+recovery.error;
+            return false;
+          }
+        }
+        // Re-read under the shared lock. When the main value is corrupt,
+        // load() first preserves it in the corrupt-data key before allowing
+        // this user-confirmed import to replace the active state.
+        const latest=stateStore.load(defaultState);
+        if(latest.blocked && !latest.corrupt){
+          setLoadedState(latest);
+          document.getElementById('backupStatus').textContent='تعذر التحقق من الحالة قبل الاستيراد: '+(latest.notice||'التخزين محظور.');
+          return false;
+        }
+        if(!latest.persistent && !latest.corrupt){
+          setLoadedState(latest);
+          document.getElementById('backupStatus').textContent='تعذر التحقق من سلامة التخزين قبل الاستيراد؛ لم نغيّر البيانات.';
+          return false;
+        }
+        setLoadedState(latest);
+        const result=stateStore.importState(checked.state);
+        if(!result.ok){
+          document.getElementById('backupStatus').textContent=result.rolledBack
+            ?'فشل الاستيراد وأُعيدت الحالة السابقة بعد التحقق.'
+            :'فشل الاستيراد؛ تعذّر تأكيد التراجع. احتفظ ببيانات المتصفح ولا تمسحها.';
+          return false;
+        }
+        state=result.state;startupNotice='';startupCorrupt=false;startupBlocked=false;
+        render();
+        document.getElementById('backupStatus').textContent='تم الاستيراد والتحقق من القراءة الراجعة. '+(checked.migrated?'حُدّثت بنية النسخة القديمة.':'');
+        if(window.WirdNativeReminders&&window.WirdNativeReminders.isNative())void restoreNativeReminderSchedules();
+        showToast('تم استيراد النسخة والتحقق منها.');
+        return true;
+      });
     }catch(error){document.getElementById('backupStatus').textContent='تعذر الاستيراد: '+error.message;}
     finally{document.getElementById('importData').value='';}
   };
   reader.onerror=()=>{document.getElementById('backupStatus').textContent='تعذرت قراءة الملف المحدد.';document.getElementById('importData').value='';};
   reader.readAsText(file);
 }
-
 // التنقل والأحداث
 
 document.addEventListener('click',event=>{
@@ -824,7 +1068,13 @@ document.addEventListener('click',event=>{
   }
 });
 
-document.getElementById('themeToggle').addEventListener('click',()=>{const previous=state.theme;state.theme=state.theme==='dark'?'light':'dark';if(!saveState())state.theme=previous;document.body.classList.toggle('dark',state.theme==='dark');});
+document.getElementById('themeToggle').addEventListener('click',async()=>{
+  const expected=cloneState(state);
+  const nextTheme=expected.theme==='dark'?'light':'dark';
+  const saved=await mutateAppState(draft=>{draft.theme=nextTheme;},expected);
+  if(saved)document.body.classList.toggle('dark',state.theme==='dark');
+  else render();
+});
 function revealAddedWird(id) {
   const card = Array.from(document.querySelectorAll('.awrad-card'))
     .find(item => item.dataset.wirdId === id);
@@ -835,7 +1085,7 @@ function revealAddedWird(id) {
   catch (_) { card.focus(); }
 }
 
-document.getElementById('addWirdForm').addEventListener('submit',event=>{
+document.getElementById('addWirdForm').addEventListener('submit',async event=>{
   event.preventDefault();
   const formElement = event.currentTarget;
   const form=new FormData(formElement);
@@ -856,7 +1106,7 @@ document.getElementById('addWirdForm').addEventListener('submit',event=>{
     title,text,kind,mode,target,step:mode==='check'?1:Math.min(step,target),archived:false
   };
   if(!WirdAwrad.normalizeWird(wird)){showToast('تعذر اعتماد بيانات الورد؛ راجع الاسم والعدد.');return;}
-  const saved=commitAwradChange(next=>{next.personal.unshift(wird);},'أُضيف الورد إلى قائمتك.');
+  const saved=await commitAwradChange(next=>{next.personal.unshift(wird);},'أُضيف الورد إلى قائمتك.');
   if(saved){
     formElement.reset();
     formElement.elements.mode.value='count';
@@ -907,15 +1157,22 @@ window.addEventListener('wird:native-notification-action',event=>{
   else if(detail.tab==='ihya')switchTab('ihya');
   else switchTab('settings');
 });
-document.getElementById('retryStorageRecovery').addEventListener('click',()=>{
-  const result=stateStore.recoverPersistence();
-  if(!result.ok){document.getElementById('backupStatus').textContent='تعذرت إعادة محاولة الاسترداد: '+result.error;return;}
-  if(result.recovered){
-    state=result.state;startupBlocked=false;startupCorrupt=false;
+document.getElementById('retryStorageRecovery').addEventListener('click',async()=>{
+  await withStorageLock(async()=>{
+    const result=stateStore.recoverPersistence();
+    if(!result.ok){document.getElementById('backupStatus').textContent='تعذرت إعادة محاولة الاسترداد: '+result.error;return false;}
+    const latest=stateStore.load(defaultState);
+    if(latest.blocked||latest.corrupt||!latest.persistent){
+      setLoadedState(latest);
+      document.getElementById('backupStatus').textContent=latest.notice||'لم يكتمل التحقق من الاسترداد.';
+      render();return false;
+    }
+    setLoadedState(latest);startupBlocked=false;startupCorrupt=false;
     startupNotice='استُعيدت آخر حالة سليمة بعد التحقق من سجل المعاملة الدائم.';
     document.getElementById('backupStatus').classList.remove('integrity-warning');
     render();showToast('اكتمل استرداد البيانات والتحقق منها.');
-  }
+    return true;
+  });
 });
 document.getElementById('exportData').addEventListener('click',exportBackup);
 document.getElementById('importData').addEventListener('change',e=>importBackup(e.target.files[0]));
@@ -924,10 +1181,9 @@ window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();ins
 document.getElementById('installButton').addEventListener('click',async()=>{if(!installPrompt){showToast('من قائمة المتصفح اختر «إضافة إلى الشاشة الرئيسية».');return;}installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;document.getElementById('installButton').hidden=true;});
 window.addEventListener('appinstalled',()=>showToast('تم تثبيت وِرد على جهازك.'));
 window.addEventListener('hashchange',()=>switchTab(location.hash.replace('#',''),false));
-window.addEventListener('focus', () => { maybeRemind(); tickSessionTimer(false); syncSessionTimerTicker(); });
-document.addEventListener('visibilitychange', () => { maybeRemind(); tickSessionTimer(false); syncSessionTimerTicker(); });
-window.addEventListener('focus',maybeRemind);
-document.addEventListener('visibilitychange',maybeRemind);
+window.addEventListener('focus', () => { void refreshStoreFromAnotherWindow(); void maybeRemind(); void tickSessionTimer(false); syncSessionTimerTicker(); });
+document.addEventListener('visibilitychange', () => { void refreshStoreFromAnotherWindow(); void maybeRemind(); tickSessionTimer(false); syncSessionTimerTicker(); });
+window.addEventListener('storage',event=>{if(event.key===STORAGE_KEY||event.key==='wird.app.state.saveInProgress.v1'||event.key==='wird.app.importInProgress.v1')void refreshStoreFromAnotherWindow();if(event.key===SESSION_TIMER_KEY)void refreshSessionTimerFromAnotherWindow();});
 
 // تسجيل التخزين المؤقت للعمل دون اتصال عند تشغيل التطبيق عبر HTTPS أو localhost.
 if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')){
@@ -935,8 +1191,20 @@ if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostn
 }
 
 if(window.WirdNativeReminders&&window.WirdNativeReminders.isNative()){void restoreNativeReminderSchedules();}
-else if(state.reminders.enabled && 'Notification' in window && Notification.permission==='granted') reminderCheck=setInterval(maybeRemind,15000);
-const initialTab=location.hash.replace('#','')||state.activeTab;
+else if(state.reminders.enabled && 'Notification' in window && Notification.permission==='granted') reminderCheck=setInterval(()=>void maybeRemind(),15000);
+const initialTab=location.hash.replace('#','')||activeTab;
 render();switchTab(initialTab,false);
-tickSessionTimer(false);syncSessionTimerTicker();
+if(sessionTimerNeedsRecoveryPersist){sessionTimerNeedsRecoveryPersist=false;const expected=sessionTimerStoredRaw;void persistSessionTimer(sessionTimerState,expected).then(saved=>{if(!saved)sessionTimerNeedsRecoveryPersist=true;});}
+if(startupBlocked&&stateStore.getStatus().recoverable){
+  void withStorageLock(async()=>{
+    const recovery=stateStore.recoverPersistence();
+    if(!recovery.ok)return false;
+    const latest=stateStore.load(defaultState);
+    if(latest.blocked||latest.corrupt||!latest.persistent){setLoadedState(latest);render();return false;}
+    setLoadedState(latest);renderSettings();render();
+    showToast('اكتمل الاسترداد التلقائي بعد الحصول على قفل التخزين المشترك.');
+    return true;
+  },true);
+}
+void tickSessionTimer(false);syncSessionTimerTicker();
 if(startupNotice) setTimeout(()=>showToast(startupNotice),350);

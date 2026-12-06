@@ -14,6 +14,7 @@ function createHarness(initialState, options = {}) {
   const values = new Map();
   if (options.initialRaw !== undefined) values.set(STORAGE_KEY, options.initialRaw);
   else if (initialState) values.set(STORAGE_KEY, JSON.stringify(initialState));
+  if (options.extraStorage) for (const [key, value] of Object.entries(options.extraStorage)) values.set(key, value);
 
   const storage = {
     failNextSet: false,
@@ -34,8 +35,9 @@ function createHarness(initialState, options = {}) {
     },
     setItem(key, value) {
       this.setCount += 1;
-      if (this.failNextSet || (options.failProgressWrite && key === STORAGE_KEY && this.setCount >= 2)) {
+      if (this.failNextSet || (options.failProgressWrite && key === STORAGE_KEY && !this.failedProgressWrite)) {
         this.failNextSet = false;
+        this.failedProgressWrite = true;
         throw new Error('QuotaExceededError');
       }
       if (this.failRollbackSet && this.setCount >= 2) {
@@ -73,6 +75,7 @@ function createHarness(initialState, options = {}) {
       if (id === 'ihyaStorageStatus') return status;
       if (id === 'ihyaImportProgressFile') return importInput;
       if (id === 'ihyaRollbackImport') return rollbackButton;
+      if (id === 'ihyaRetryRecovery') return { hidden: true };
       return null;
     },
     createElement(tag) {
@@ -98,8 +101,22 @@ function createHarness(initialState, options = {}) {
     getNightRevivalRanks: () => [],
     getRepetitionGuidance: () => ({ citation })
   };
+  let lockTail = Promise.resolve();
+  let lockHeld = false;
   const window = {
     localStorage: storage,
+    navigator: { locks: { request: function (_name, lockOptions, callback) {
+      if (options.lockUnavailable) return Promise.resolve().then(() => callback(null));
+      if (lockOptions && lockOptions.ifAvailable && lockHeld) return Promise.resolve().then(() => callback(null));
+      const operation = lockTail.then(async function () {
+        lockHeld = true;
+        try { return await callback({ name: _name }); }
+        finally { lockHeld = false; }
+      });
+      lockTail = operation.then(() => undefined, () => undefined);
+      return operation;
+    } } },
+    addEventListener() {},
     IhyaAwradCore: core,
     confirm: () => {
       confirmCount += 1;
@@ -148,7 +165,7 @@ function createHarness(initialState, options = {}) {
         return null;
       }
     };
-    documentHandlers.click({
+    return documentHandlers.click({
       target: {
         closest(selector) {
           return selector === '[data-ihya-action]' ? button : null;
@@ -158,7 +175,7 @@ function createHarness(initialState, options = {}) {
   }
 
   function exportProgress() {
-    documentHandlers.click({
+    return documentHandlers.click({
       target: {
         closest(selector) {
           return selector === '#ihyaExportProgress' ? {} : null;
@@ -168,11 +185,11 @@ function createHarness(initialState, options = {}) {
   }
 
   function importFile(file) {
-    inputHandlers.change({ target: { files: [file], value: 'selected' } });
+    return inputHandlers.change({ target: { files: [file], value: 'selected' } });
   }
 
   function rollbackImport() {
-    documentHandlers.click({
+    return documentHandlers.click({
       target: {
         closest(selector) {
           return selector === '#ihyaRollbackImport' ? rollbackButton : null;
@@ -192,7 +209,10 @@ function createHarness(initialState, options = {}) {
     get readerCount() { return readerCount; },
     get exportedBlob() { return exportedBlob; },
     get rollbackVisible() { return !rollbackButton.hidden; },
-    get confirmCount() { return confirmCount; }
+    get confirmCount() { return confirmCount; },
+    retryRecovery() { return window.WirdIhyaAwrad.retryRecovery(false); },
+    async flush() { await Promise.resolve(); await Promise.resolve(); await new Promise(resolve => setImmediate(resolve)); },
+    transactionKeys: { snapshot: 'wird.ihya-awrad.transactionSnapshot.v1', marker: 'wird.ihya-awrad.transactionInProgress.v1', preImport: 'wird.ihya-awrad.preImport.v1' }
   };
 }
 
@@ -221,87 +241,87 @@ function dayState(fields = {}) {
   };
 }
 
-test('unreadable stored progress is not overwritten by later actions or imports', () => {
+test('unreadable stored progress is not overwritten by later actions or imports', async () => {
   const corruptRaw = '{"broken":';
   const app = createHarness(null, { initialRaw: corruptRaw });
   assert.equal(app.storage.peek(STORAGE_KEY), corruptRaw);
   assert.match(app.status.textContent, /الحفظ المحلي غير متاح حاليًا|تعذرت قراءة تقدم الإحياء/);
 
-  app.click('toggle-wird', 'day-1');
+  await app.click('toggle-wird', 'day-1');
   assert.equal(app.storage.peek(STORAGE_KEY), corruptRaw);
   assert.match(app.status.textContent, /متوقفان حفاظًا/);
 
-  app.importFile(payload(dayState({ wordCounts: { 'word-1': 3 } })));
+  await app.importFile(payload(dayState({ wordCounts: { 'word-1': 3 } })));
   assert.equal(app.storage.peek(STORAGE_KEY), corruptRaw);
   assert.match(app.status.textContent, /تعذر الاستيراد|متوقفان حفاظًا/);
 });
 
-test('an unverified rollback blocks future writes instead of risking prior data', () => {
+test('an unverified rollback blocks future writes instead of risking prior data', async () => {
   const previous = dayState({ wordCounts: { 'word-1': 4 } });
   const app = createHarness(previous);
   const previousRaw = app.storage.peek(STORAGE_KEY);
   app.storage.mismatchNextRead = true;
   app.storage.failRollbackSet = true;
 
-  app.click('count-up', 'word-1', 'word');
+  await app.click('count-up', 'word-1', 'word');
   assert.notEqual(app.storage.peek(STORAGE_KEY), previousRaw);
   assert.match(app.status.textContent, /أُوقف الحفظ والاستيراد/);
 
   const candidateRaw = app.storage.peek(STORAGE_KEY);
-  app.click('toggle-wird', 'day-1');
+  await app.click('toggle-wird', 'day-1');
   assert.equal(app.storage.peek(STORAGE_KEY), candidateRaw);
   assert.match(app.status.textContent, /متوقفان حفاظًا/);
 });
 
-test('a failed localStorage write does not change in-memory progress', () => {
+test('a failed localStorage write does not change in-memory progress', async () => {
   const app = createHarness();
   app.storage.failNextSet = true;
-  app.click('toggle-wird', 'day-1');
+  await app.click('toggle-wird', 'day-1');
   assert.equal(app.storage.peek(STORAGE_KEY), null);
   assert.match(app.status.textContent, /تعذر تثبيت التغيير/);
 
-  app.click('count-up', 'word-1', 'word');
+  await app.click('count-up', 'word-1', 'word');
   const saved = JSON.parse(app.storage.peek(STORAGE_KEY));
   const today = Object.keys(saved.days)[0];
   assert.deepEqual(Array.from(saved.days[today].completed), []);
   assert.equal(saved.days[today].wordCounts['word-1'], 1);
 });
 
-test('an import is not reported successful when durable storage fails', () => {
+test('an import is not reported successful when durable storage fails', async () => {
   const previous = dayState({ wordCounts: { 'word-1': 2 } });
   const app = createHarness(previous);
   const previousRaw = app.storage.peek(STORAGE_KEY);
   const incoming = dayState({ completed: ['day-1'], wordCounts: { 'word-1': 9 } });
 
   app.storage.failNextSet = true;
-  app.importFile(payload(incoming));
+  await app.importFile(payload(incoming));
 
   assert.equal(app.storage.peek(STORAGE_KEY), previousRaw);
   assert.match(app.status.textContent, /تعذر الاستيراد/);
   assert.doesNotMatch(app.status.textContent, /تم استيراد/);
 
-  app.click('count-up', 'word-1', 'word');
+  await app.click('count-up', 'word-1', 'word');
   const saved = JSON.parse(app.storage.peek(STORAGE_KEY));
   const today = Object.keys(saved.days)[0];
   assert.deepEqual(Array.from(saved.days[today].completed), []);
   assert.equal(saved.days[today].wordCounts['word-1'], 3);
 });
 
-test('a read-back mismatch rolls storage back and keeps the prior state', () => {
+test('a read-back mismatch rolls storage back and keeps the prior state', async () => {
   const previous = dayState({ wordCounts: { 'word-1': 4 } });
   const app = createHarness(previous);
   const previousRaw = app.storage.peek(STORAGE_KEY);
   const incoming = dayState({ completed: ['day-1'] });
 
   app.storage.mismatchNextRead = true;
-  app.importFile(payload(incoming));
+  await app.importFile(payload(incoming));
 
   assert.equal(app.storage.peek(STORAGE_KEY), previousRaw);
   assert.match(app.status.textContent, /تعذر الاستيراد/);
   assert.doesNotMatch(app.status.textContent, /تم استيراد/);
 });
 
-test('invalid calendar dates are rejected before replacing saved progress', () => {
+test('invalid calendar dates are rejected before replacing saved progress', async () => {
   const previous = dayState({ wordCounts: { 'word-1': 5 } });
   const app = createHarness(previous);
   const previousRaw = app.storage.peek(STORAGE_KEY);
@@ -312,16 +332,16 @@ test('invalid calendar dates are rejected before replacing saved progress', () =
     }
   };
 
-  app.importFile(payload(invalid));
+  await app.importFile(payload(invalid));
   assert.equal(app.storage.peek(STORAGE_KEY), previousRaw);
   assert.match(app.status.textContent, /تاريخ غير صحيح/);
 });
 
-test('export is blocked when saved progress cannot be read', () => {
+test('export is blocked when saved progress cannot be read', async () => {
   const corruptRaw = '{"broken":';
   const app = createHarness(null, { initialRaw: corruptRaw });
 
-  app.exportProgress();
+  await app.exportProgress();
 
   assert.deepEqual(app.downloads, []);
   assert.equal(app.storage.peek(STORAGE_KEY), corruptRaw);
@@ -329,17 +349,17 @@ test('export is blocked when saved progress cannot be read', () => {
   assert.match(app.status.textContent, /لا تمسح بيانات المتصفح/);
 });
 
-test('export creates a file when the in-memory progress came from a valid read', () => {
+test('export creates a file when the in-memory progress came from a valid read', async () => {
   const app = createHarness(dayState({ wordCounts: { 'word-1': 4 } }));
 
-  app.exportProgress();
+  await app.exportProgress();
 
   assert.equal(app.downloads.length, 1);
   assert.match(app.downloads[0], /^wird-ihya-progress-\d{4}-\d{2}-\d{2}\.json$/);
   assert.match(app.status.textContent, /جهّز التطبيق ملف تقدم أوراد الإحياء؛ حجم الملف الفعلي ضمن الحد القابل للاستيراد/);
 });
 
-test('import preserves more than 730 daily records instead of silently truncating history', () => {
+test('import preserves more than 730 daily records instead of silently truncating history', async () => {
   const days = Object.create(null);
   const first = Date.UTC(2023, 0, 1);
   for (let index = 0; index < 731; index += 1) {
@@ -350,7 +370,7 @@ test('import preserves more than 730 daily records instead of silently truncatin
   const incoming = payload({ version: 1, days });
 
   assert.ok(incoming.size < 512 * 1024);
-  app.importFile(incoming);
+  await app.importFile(incoming);
 
   const saved = JSON.parse(app.storage.peek(STORAGE_KEY));
   assert.equal(Object.keys(saved.days).length, 731);
@@ -359,18 +379,18 @@ test('import preserves more than 730 daily records instead of silently truncatin
   assert.match(app.status.textContent, /تم استيراد.*نسخة التراجع المستقلة/);
 });
 
-test('oversized import files are rejected before FileReader parses them', () => {
+test('oversized import files are rejected before FileReader parses them', async () => {
   const app = createHarness(dayState());
   const readsBefore = app.readerCount;
-  app.importFile({ size: 8 * 1024 * 1024 + 1, text: '{}' });
+  await app.importFile({ size: 8 * 1024 * 1024 + 1, text: '{}' });
   assert.equal(app.readerCount, readsBefore);
   assert.match(app.status.textContent, /8 ميبيبايت/);
 });
 
-test('a valid import reports success only after the exact state is read back', () => {
+test('a valid import reports success only after the exact state is read back', async () => {
   const app = createHarness(dayState({ wordCounts: { 'word-1': 1 } }));
   const incoming = dayState({ completed: ['day-1'], wordCounts: { 'word-1': 6 } });
-  app.importFile(payload(incoming));
+  await app.importFile(payload(incoming));
 
   const saved = JSON.parse(app.storage.peek(STORAGE_KEY));
   const today = Object.keys(saved.days)[0];
@@ -379,7 +399,7 @@ test('a valid import reports success only after the exact state is read back', (
   assert.match(app.status.textContent, /تم استيراد.*نسخة التراجع المستقلة/);
 });
 
-test('Ihya view is present once, all HTML IDs are unique, and core assets load before app.js', () => {
+test('Ihya view is present once, all HTML IDs are unique, and core assets load before app.js', async () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
   const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
@@ -394,7 +414,7 @@ test('Ihya view is present once, all HTML IDs are unique, and core assets load b
 });
 
 
-test('missing Ihya storage key is a clean first run, but an empty string is corrupt and protected', () => {
+test('missing Ihya storage key is a clean first run, but an empty string is corrupt and protected', async () => {
   const firstRun = createHarness(null);
   firstRun.exportProgress();
   assert.equal(firstRun.downloads.length, 0);
@@ -402,28 +422,28 @@ test('missing Ihya storage key is a clean first run, but an empty string is corr
 
   const app = createHarness(null, { initialRaw: '' });
   assert.equal(app.storage.peek(STORAGE_KEY), '');
-  app.click('toggle-wird', 'day-1');
-  app.exportProgress();
+  await app.click('toggle-wird', 'day-1');
+  await app.exportProgress();
   assert.equal(app.storage.peek(STORAGE_KEY), '');
   assert.equal(app.downloads.length, 0);
   assert.match(app.status.textContent, /تعذر تصدير نسخة موثوقة|تعذر تصدير/);
 });
 
-test('export and import use the same actual 8 MiB byte limit', () => {
+test('export and import use the same actual 8 MiB byte limit', async () => {
   const app = createHarness(dayState({ wordCounts: { 'word-1': 3 } }));
   const text = payload(dayState()).text;
   const oversized = { size: 8 * 1024 * 1024 + 1, text };
   const reads = app.readerCount;
-  app.importFile(oversized);
+  await app.importFile(oversized);
   assert.equal(app.readerCount, reads);
   assert.match(app.status.textContent, /8 ميبيبايت/);
 
-  app.exportProgress();
+  await app.exportProgress();
   assert.ok(app.exportedBlob);
   assert.ok(app.exportedBlob.size > 0 && app.exportedBlob.size <= 8 * 1024 * 1024);
 });
 
-test('731 daily records import without truncation and retain every field', () => {
+test('731 daily records import without truncation and retain every field', async () => {
   const days = Object.create(null);
   const start = new Date();
   start.setHours(12, 0, 0, 0);
@@ -436,13 +456,13 @@ test('731 daily records import without truncation and retain every field', () =>
   const app = createHarness(dayState());
   const incoming = payload({ version: 1, days });
   assert.ok(incoming.size < 8 * 1024 * 1024);
-  app.importFile(incoming);
+  await app.importFile(incoming);
   const saved = JSON.parse(app.storage.peek(STORAGE_KEY));
   assert.deepEqual(saved.days, JSON.parse(JSON.stringify(days)));
   assert.match(app.status.textContent, /تم استيراد.*نسخة التراجع المستقلة/);
 });
 
-test('10,000 daily records export and import completely with no lossy truncation', () => {
+test('10,000 daily records export and import completely with no lossy truncation', async () => {
   const days = Object.create(null);
   const start = new Date();
   start.setHours(12, 0, 0, 0);
@@ -472,40 +492,40 @@ test('10,000 daily records export and import completely with no lossy truncation
   assert.deepEqual(restored.days, JSON.parse(JSON.stringify(days)));
 });
 
-test('future dated Ihya completion records are rejected without replacing current progress', () => {
+test('future dated Ihya completion records are rejected without replacing current progress', async () => {
   const previous = dayState({ wordCounts: { 'word-1': 6 } });
   const app = createHarness(previous);
   const previousRaw = app.storage.peek(STORAGE_KEY);
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
   const key = [tomorrow.getFullYear(), String(tomorrow.getMonth() + 1).padStart(2, '0'), String(tomorrow.getDate()).padStart(2, '0')].join('-');
-  app.importFile(payload({ version: 1, days: { [key]: { completed: ['day-1'], wordCounts: {}, fajrCounts: {} } } }));
+  await app.importFile(payload({ version: 1, days: { [key]: { completed: ['day-1'], wordCounts: {}, fajrCounts: {} } } }));
   assert.equal(app.storage.peek(STORAGE_KEY), previousRaw);
   assert.match(app.status.textContent, /مستقبلي/);
 });
 
-test('cancelled Ihya import does not read or replace any current data', () => {
+test('cancelled Ihya import does not read or replace any current data', async () => {
   const app = createHarness(dayState({ wordCounts: { 'word-1': 4 } }), { confirmResult: false });
   const before = app.storage.peek(STORAGE_KEY);
   const readsBefore = app.readerCount;
-  app.importFile(payload(dayState({ completed: ['day-1'] })));
+  await app.importFile(payload(dayState({ completed: ['day-1'] })));
   assert.equal(app.storage.peek(STORAGE_KEY), before);
   assert.equal(app.readerCount, readsBefore);
   assert.equal(app.confirmCount, 1);
   assert.match(app.status.textContent, /أُلغي الاستيراد/);
 });
 
-test('successful Ihya import keeps a verified prior snapshot and explicit rollback restores it', () => {
+test('successful Ihya import keeps a verified prior snapshot and explicit rollback restores it', async () => {
   const previous = dayState({ completed: ['night-1'], wordCounts: { 'word-1': 4 }, fajrCounts: { 'fajr-1': 8 } });
   const app = createHarness(previous);
   const previousRaw = app.storage.peek(STORAGE_KEY);
   const incoming = dayState({ completed: ['day-1'], wordCounts: { 'word-1': 90 }, fajrCounts: { 'fajr-1': 60 } });
-  app.importFile(payload(incoming));
+  await app.importFile(payload(incoming));
   assert.notEqual(app.storage.peek(STORAGE_KEY), previousRaw);
   assert.equal(app.rollbackVisible, true);
   assert.match(app.status.textContent, /يمكنك التراجع/);
 
-  app.rollbackImport();
+  await app.rollbackImport();
   assert.equal(app.storage.peek(STORAGE_KEY), previousRaw);
   assert.equal(app.rollbackVisible, false);
   const restored = JSON.parse(app.storage.peek(STORAGE_KEY));
@@ -513,22 +533,161 @@ test('successful Ihya import keeps a verified prior snapshot and explicit rollba
   assert.match(app.status.textContent, /أُعيدت نسخة التقدم السابقة/);
 });
 
-test('import write failure restores prior data and never claims success', () => {
+test('import write failure restores prior data and never claims success', async () => {
   const previous = dayState({ wordCounts: { 'word-1': 5 } });
   const app = createHarness(previous, { failProgressWrite: true });
   const previousRaw = app.storage.peek(STORAGE_KEY);
-  app.importFile(payload(dayState({ completed: ['day-1'], wordCounts: { 'word-1': 99 } })));
+  await app.importFile(payload(dayState({ completed: ['day-1'], wordCounts: { 'word-1': 99 } })));
   assert.equal(app.storage.peek(STORAGE_KEY), previousRaw);
   assert.doesNotMatch(app.status.textContent, /تم استيراد/);
   assert.match(app.status.textContent, /تعذر تثبيت التقدم المستورد/);
 });
 
-test('empty, malformed and future Ihya records fail without changing saved progress', () => {
+test('empty, malformed and future Ihya records fail without changing saved progress', async () => {
   const previous = dayState({ wordCounts: { 'word-1': 5 } });
   const app = createHarness(previous);
   const previousRaw = app.storage.peek(STORAGE_KEY);
-  app.importFile({ size: 1, text: '' });
+  await app.importFile({ size: 1, text: '' });
   assert.equal(app.storage.peek(STORAGE_KEY), previousRaw);
-  app.importFile(payload({ version: 1, days: { '2026-02-30': { completed: [], wordCounts: {}, fajrCounts: {} } } }));
+  await app.importFile(payload({ version: 1, days: { '2026-02-30': { completed: [], wordCounts: {}, fajrCounts: {} } } }));
   assert.equal(app.storage.peek(STORAGE_KEY), previousRaw);
+});
+
+
+function makeTransactionSnapshot(previous, next, previousImportRaw = null, nextImportRaw = previousImportRaw, kind = 'save') {
+  const previousProgressRaw = JSON.stringify(previous);
+  const nextProgressRaw = JSON.stringify(next);
+  return {
+    app: 'wird-ihya-awrad-transaction',
+    version: 1,
+    kind,
+    createdAt: '2026-12-06T00:00:00.000Z',
+    previousProgressRaw,
+    previousImportRaw,
+    previousProgress: previous,
+    nextProgressRaw,
+    nextImportRaw
+  };
+}
+
+test('a prepared Ihya save journal is rolled back and verified on cold start', async () => {
+  const previous = dayState({ completed: ['night-1'], wordCounts: { 'word-1': 3 } });
+  const next = dayState({ completed: ['day-1'], wordCounts: { 'word-1': 99 } });
+  const keys = {
+    snapshot: 'wird.ihya-awrad.transactionSnapshot.v1',
+    marker: 'wird.ihya-awrad.transactionInProgress.v1'
+  };
+  const journal = makeTransactionSnapshot(previous, next);
+  const app = createHarness(previous, {
+    initialRaw: JSON.stringify(next),
+    extraStorage: { [keys.snapshot]: JSON.stringify(journal), [keys.marker]: 'prepared' }
+  });
+  await app.flush();
+  assert.equal(app.storage.peek(STORAGE_KEY), JSON.stringify(previous));
+  assert.equal(app.storage.peek(keys.marker), null);
+  assert.equal(app.storage.peek(keys.snapshot), null);
+  assert.match(app.status.textContent, /استُعيدت الحالة السابقة/);
+});
+
+test('a committed Ihya transaction keeps the fully verified new state on cold start', async () => {
+  const previous = dayState({ completed: ['night-1'], wordCounts: { 'word-1': 3 } });
+  const next = dayState({ completed: ['day-1'], wordCounts: { 'word-1': 99 } });
+  const keys = {
+    snapshot: 'wird.ihya-awrad.transactionSnapshot.v1',
+    marker: 'wird.ihya-awrad.transactionInProgress.v1'
+  };
+  const journal = makeTransactionSnapshot(previous, next);
+  const app = createHarness(previous, {
+    initialRaw: JSON.stringify(next),
+    extraStorage: { [keys.snapshot]: JSON.stringify(journal), [keys.marker]: 'committed' }
+  });
+  await app.flush();
+  assert.equal(app.storage.peek(STORAGE_KEY), JSON.stringify(next));
+  assert.equal(app.storage.peek(keys.marker), null);
+  assert.equal(app.storage.peek(keys.snapshot), null);
+  assert.match(app.status.textContent, /اكتملت معاملة الإحياء/);
+});
+
+test('an invalid committed Ihya state restores the last verified state', async () => {
+  const previous = dayState({ completed: ['night-1'], wordCounts: { 'word-1': 3 } });
+  const next = { version: 1, days: { '2026-02-30': { completed: [], wordCounts: {}, fajrCounts: {} } } };
+  const keys = {
+    snapshot: 'wird.ihya-awrad.transactionSnapshot.v1',
+    marker: 'wird.ihya-awrad.transactionInProgress.v1'
+  };
+  const journal = {
+    ...makeTransactionSnapshot(previous, next),
+    nextProgressRaw: JSON.stringify(next)
+  };
+  const app = createHarness(previous, {
+    initialRaw: JSON.stringify(next),
+    extraStorage: { [keys.snapshot]: JSON.stringify(journal), [keys.marker]: 'committed' }
+  });
+  await app.flush();
+  assert.equal(app.storage.peek(STORAGE_KEY), JSON.stringify(previous));
+  assert.equal(app.storage.peek(keys.marker), null);
+  assert.match(app.status.textContent, /الحالة السابقة/);
+});
+
+test('Ihya writes fail closed when the browser cannot provide a shared cross-tab lock', async () => {
+  const previous = dayState({ wordCounts: { 'word-1': 4 } });
+  const app = createHarness(previous, { lockUnavailable: true });
+  const before = app.storage.peek(STORAGE_KEY);
+  await app.click('count-up', 'word-1', 'word');
+  assert.equal(app.storage.peek(STORAGE_KEY), before);
+  assert.match(app.status.textContent, /قفلًا مشتركًا/);
+});
+
+test('a new Ihya write recovers an interrupted journal before making another change', async () => {
+  const previous = dayState({ wordCounts: { 'word-1': 4 } });
+  const next = dayState({ wordCounts: { 'word-1': 8 } });
+  const keys = {
+    snapshot: 'wird.ihya-awrad.transactionSnapshot.v1',
+    marker: 'wird.ihya-awrad.transactionInProgress.v1'
+  };
+  const journal = makeTransactionSnapshot(previous, next);
+  const app = createHarness(previous, {
+    initialRaw: JSON.stringify(next),
+    extraStorage: { [keys.snapshot]: JSON.stringify(journal), [keys.marker]: 'prepared' }
+  });
+  await app.flush();
+  const recoveredRaw = app.storage.peek(STORAGE_KEY);
+  await app.click('count-up', 'word-1', 'word');
+  const finalState = JSON.parse(app.storage.peek(STORAGE_KEY));
+  const today = Object.keys(finalState.days)[0];
+  assert.equal(finalState.days[today].wordCounts['word-1'], 5);
+  assert.notEqual(app.storage.peek(STORAGE_KEY), recoveredRaw);
+});
+
+
+test('concurrent Ihya counter actions serialize and preserve both increments', async () => {
+  const previous = dayState({ wordCounts: { 'word-1': 4 } });
+  const app = createHarness(previous);
+  await Promise.all([
+    app.click('count-up', 'word-1', 'word'),
+    app.click('count-up', 'word-1', 'word')
+  ]);
+  await app.flush();
+  const saved = JSON.parse(app.storage.peek(STORAGE_KEY));
+  const today = Object.keys(saved.days)[0];
+  assert.equal(saved.days[today].wordCounts['word-1'], 6);
+});
+
+test('corrupt Ihya transaction journals block writes without deleting recovery evidence', async () => {
+  const previous = dayState({ wordCounts: { 'word-1': 4 } });
+  const keys = {
+    snapshot: 'wird.ihya-awrad.transactionSnapshot.v1',
+    marker: 'wird.ihya-awrad.transactionInProgress.v1'
+  };
+  const app = createHarness(previous, {
+    initialRaw: JSON.stringify(dayState({ wordCounts: { 'word-1': 9 } })),
+    extraStorage: { [keys.snapshot]: '{"broken":', [keys.marker]: 'prepared' }
+  });
+  await app.flush();
+  const before = app.storage.peek(STORAGE_KEY);
+  await app.click('count-up', 'word-1', 'word');
+  assert.equal(app.storage.peek(STORAGE_KEY), before);
+  assert.equal(app.storage.peek(keys.snapshot), '{"broken":');
+  assert.equal(app.storage.peek(keys.marker), 'prepared');
+  assert.match(app.status.textContent, /غير صحيحة|غير مكتمل|سجل المعاملة/);
 });

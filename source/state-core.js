@@ -12,6 +12,7 @@
 
   const SCHEMA_VERSION = 4;
   const BACKUP_FORMAT_VERSION = 4;
+  const MAX_BACKUP_FILE_BYTES = 8 * 1024 * 1024;
   const DEFAULT_KEYS = Object.freeze({
     main: 'wird.app.state.v1',
     backup: 'wird.app.state.recovery.v1',
@@ -392,6 +393,8 @@
 
   function createStore(storage, options) {
     const keys = Object.assign({}, DEFAULT_KEYS, options && options.keys ? options.keys : {});
+    const isLockHeld = options && typeof options.isLockHeld === 'function'
+      ? options.isLockHeld : null;
     let lastKnownState = null;
     let persistenceAvailable = true;
     let blockedSnapshot = null;
@@ -469,6 +472,9 @@
       if (persistenceAvailable && !recoveryLocked && !blockedSnapshot) {
         return { ok: true, recovered: false, state: lastKnownState };
       }
+      if (isLockHeld && !isLockHeld()) {
+        return { ok: false, blocked: true, error: 'يلزم امتلاك قفل التخزين المشترك قبل استرداد المعاملة.' };
+      }
       if (!blockedSnapshot || !blockedTransaction) {
         return { ok: false, blocked: true, error: 'لا توجد نسخة استرداد دائمة مكتملة يمكن التحقق منها؛ لا تمسح بيانات المتصفح.' };
       }
@@ -516,6 +522,46 @@
       if (snapshot && isStorageSnapshot(snapshot)) blockedSnapshot = snapshot;
       blockedTransaction = { kind, phase, snapshot: blockedSnapshot };
       return { recovered: false, blocked: true, notice };
+    }
+
+    function deferInterruptedRecoveryUntilLock(defaults) {
+      if (!isLockHeld || isLockHeld()) return null;
+      let saveMarker, importMarker;
+      try {
+        saveMarker = get(keys.saveMarker);
+        importMarker = get(keys.importMarker);
+      } catch (error) {
+        const deferred = blockRecovery('save', 'unknown', null,
+          'تعذر فحص سجل المعاملة قبل امتلاك قفل التخزين؛ أُوقف الحفظ دون تعديل البيانات.');
+        return { state: normalizeState(defaults), notice: deferred.notice, persistent: false, blocked: true, recovered: false };
+      }
+      if (saveMarker === null && importMarker === null) return null;
+
+      let kind, phase, snapshotKey, snapshot;
+      if (saveMarker !== null && importMarker === null) {
+        kind = 'save'; phase = saveMarker; snapshotKey = keys.preSave;
+      } else if (importMarker !== null && saveMarker === null) {
+        kind = 'import'; phase = 'prepared'; snapshotKey = keys.preImport;
+      } else {
+        const deferred = blockRecovery('save', 'unknown', null,
+          'عُثر على سجلات معاملات متداخلة؛ لم نجرِ استردادًا دون قفل التخزين.');
+        return { state: normalizeState(defaults), notice: deferred.notice, persistent: false, blocked: true, recovered: false };
+      }
+      try {
+        const raw = get(snapshotKey);
+        snapshot = typeof raw === 'string' && raw.length > 0 ? JSON.parse(raw) : null;
+      } catch (_) { snapshot = null; }
+      const valid = isStorageSnapshot(snapshot);
+      const deferred = blockRecovery(kind, phase, valid ? snapshot : null,
+        'توجد معاملة حفظ أو استيراد في نافذة أخرى؛ أُجّل الاسترداد حتى امتلاك القفل المشترك.');
+      lastKnownState = normalizeState(defaults);
+      return {
+        state: lastKnownState,
+        notice: deferred.notice,
+        persistent: false,
+        blocked: true,
+        recovered: false
+      };
     }
 
     function recoverInterruptedSave(defaults) {
@@ -641,6 +687,8 @@
         };
       }
       try {
+        const deferred = deferInterruptedRecoveryUntilLock(defaults);
+        if (deferred) return deferred;
         const saveRecovery = recoverInterruptedSave(defaults);
         if (saveRecovery.blocked) {
           lastKnownState = normalizeState(defaults);
@@ -652,6 +700,7 @@
           return { state: lastKnownState, notice: importRecovery.notice, persistent: false, blocked: true, recovered: false };
         }
 
+        const mayRepairStorage = !isLockHeld || isLockHeld();
         let raw = get(keys.main);
         let checked = raw === null ? { valid: false, error: 'missing' } : parseStored(raw, defaults);
         const notices = [saveRecovery.notice, importRecovery.notice].filter(Boolean);
@@ -660,12 +709,18 @@
         let source = 'main';
 
         if (!checked.valid && raw !== null) {
-          try { put(keys.corrupt, raw); } catch (_) { /* preserve in-memory warning if quota blocks snapshot */ }
+          if (mayRepairStorage) {
+            try { put(keys.corrupt, raw); } catch (_) { /* preserve in-memory warning if quota blocks snapshot */ }
+          }
           const backupRaw = get(keys.backup);
           const backup = parseStored(backupRaw, defaults);
           if (backup.valid) {
-            if (!put(keys.main, JSON.stringify(backup.state))) throw new Error('backup read-back failed');
-            checked = backup; raw = JSON.stringify(backup.state); notice = 'تعذّر التحقق من الحفظ الأساسي؛ استُعيدت آخر نسخة سليمة.';
+            const backupSerialized = JSON.stringify(backup.state);
+            if (mayRepairStorage && !put(keys.main, backupSerialized)) throw new Error('backup read-back failed');
+            checked = backup; raw = backupSerialized;
+            notice = mayRepairStorage
+              ? 'تعذّر التحقق من الحفظ الأساسي؛ استُعيدت آخر نسخة سليمة.'
+              : 'تعذّر التحقق من الحفظ الأساسي؛ عُرضت نسخة الاسترداد للقراءة فقط حتى تأمين قفل التخزين.';
             recovered = true; source = 'recovery';
           } else {
             lastKnownState = normalizeState(defaults);
@@ -676,8 +731,12 @@
           const backupRaw = get(keys.backup);
           const backup = parseStored(backupRaw, defaults);
           if (backup.valid) {
-            if (!put(keys.main, JSON.stringify(backup.state))) throw new Error('backup restore read-back failed');
-            checked = backup; notice = 'أُعيدت بياناتك من نسخة الاسترداد المحلية.'; recovered = true; source = 'recovery';
+            if (mayRepairStorage && !put(keys.main, JSON.stringify(backup.state))) throw new Error('backup restore read-back failed');
+            checked = backup;
+            notice = mayRepairStorage
+              ? 'أُعيدت بياناتك من نسخة الاسترداد المحلية.'
+              : 'عُرضت نسخة الاسترداد للقراءة فقط حتى تأمين قفل التخزين.';
+            recovered = true; source = 'recovery';
           } else {
             checked = validateState(defaults, defaults); source = 'defaults';
           }
@@ -687,9 +746,13 @@
         lastKnownState = finalState;
         persistenceAvailable = true;
         if (checked.migrated && source === 'main') {
-          const migration = save(finalState);
-          if (!migration.ok) notice = 'تمت قراءة بيانات الإصدار السابق، لكن تعذّر تثبيت ترحيلها الآمن. لم يُعلن الحفظ مكتملًا.';
-          else if (!notice) notice = 'تم تحديث بنية البيانات مع الإبقاء على تقدمك السابق.';
+          if (!mayRepairStorage) {
+            notice = 'قُرئت بيانات الإصدار السابق؛ سيُثبّت الترحيل بعد تأمين قفل التخزين المشترك.';
+          } else {
+            const migration = save(finalState);
+            if (!migration.ok) notice = 'تمت قراءة بيانات الإصدار السابق، لكن تعذّر تثبيت ترحيلها الآمن. لم يُعلن الحفظ مكتملًا.';
+            else if (!notice) notice = 'تم تحديث بنية البيانات مع الإبقاء على تقدمك السابق.';
+          }
         }
         return { state: finalState, notice, persistent: persistenceAvailable, blocked: false, recovered, source };
       } catch (error) {
@@ -700,6 +763,12 @@
     }
 
     function save(input) {
+      if (isLockHeld && !isLockHeld()) {
+        return {
+          ok: false, error: 'A shared storage lock is required before writing application state.',
+          state: lastKnownState, rolledBack: true, blocked: false, status: 'storage_lock_required'
+        };
+      }
       if (!persistenceAvailable || recoveryLocked || blockedSnapshot) {
         return {
           ok: false,
@@ -809,6 +878,12 @@
     }
 
     function importState(input) {
+      if (isLockHeld && !isLockHeld()) {
+        return {
+          ok: false, error: 'A shared storage lock is required before importing application state.',
+          rolledBack: true, blocked: false, status: 'storage_lock_required'
+        };
+      }
       if (recoveryLocked || blockedSnapshot) {
         return {
           ok: false,
@@ -892,6 +967,7 @@
   return Object.freeze({
     SCHEMA_VERSION,
     BACKUP_FORMAT_VERSION,
+    MAX_BACKUP_FILE_BYTES,
     DEFAULT_KEYS,
     WirdValidationError,
     isDateKey,

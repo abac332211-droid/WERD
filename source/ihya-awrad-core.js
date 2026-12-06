@@ -17,6 +17,7 @@
     excerptPrintedPages: Object.freeze([455, 579]),
     pdfPageCount: 125,
     printedPageOffset: 454,
+    pdfDistribution: 'not-included-pending-rights-verification',
     editionMetadata: 'بيانات الطبعة والناشر والمحقق غير مثبتة في بيانات ملف PDF المرفوع.',
     contentRule: 'لا يُنسب محتوى تعبدي إلى هذا المقتطف إلا مع موضعه في الإحياء ومراجعته على صورة الصفحة.'
   });
@@ -325,6 +326,13 @@
       item.citation.pdfPages.every(page => Number.isInteger(page) &&
         page >= 1 && page <= SOURCE.pdfPageCount)
     );
+    // The reviewed excerpt uses one fixed offset: printed page 455 is PDF page 1.
+    // Validate each pair, not just each page range, so plausible but misaligned citations fail.
+    const refsMapped = refsValid && allItems.every(item =>
+      item.citation.printedPages.length === item.citation.pdfPages.length &&
+      item.citation.printedPages.every((page, index) =>
+        item.citation.pdfPages[index] === page - SOURCE.printedPageOffset)
+    );
     const ordered = (items, key) => items.every((item, index) => item[key] === index + 1);
     const fajrContextValid = data.fajrRoutine.length === 2 &&
       data.fajrRoutine.every(item => Number.isInteger(item.count) && item.count > 0 &&
@@ -356,13 +364,13 @@
     });
     const idsValid = ids.every(id => typeof id === 'string' && id.length > 0) &&
       ids.length === uniqueIds.size;
-    const valid = idsValid && refsValid && ordered(data.daytime, 'order') &&
+    const valid = idsValid && refsValid && refsMapped && ordered(data.daytime, 'order') &&
       ordered(data.nighttime, 'groupOrder') && ordered(data.repeatedWords, 'order') &&
       data.daytime.length === 7 && data.nighttime.length === 4 &&
       data.sleep.id === 'sleep-wird' && data.nightRanks.length === 7 &&
       data.nightRanks.every((item, index) => item.rank === index + 1) &&
       data.repeatedWords.length === 10 && fajrContextValid && guidanceValid;
-    return { valid, counts, refsValid, idsValid, fajrContextValid, guidanceValid };
+    return { valid, counts, refsValid, refsMapped, idsValid, fajrContextValid, guidanceValid };
   }
 
   return Object.freeze({
