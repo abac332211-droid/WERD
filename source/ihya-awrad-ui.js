@@ -842,48 +842,45 @@
   }
   async function exportProgress() {
     if (persistenceBlocked) {
-      setStatus('تعذر تصدير نسخة موثوقة: تعذرت قراءة التقدم المحفوظ أو استعادته؛ لم يُنشأ ملف قد يبدو نسخة احتياطية وهو فارغ أو ناقص. لا تمسح بيانات المتصفح.');
+      setStatus('تعذر التصدير: توجد معاملة إحياء غير محسومة؛ لم ننشئ نسخة ناقصة.');
       return false;
     }
-    return withStorageLock(function () {
+    let envelope = null;
+    const prepared = await withStorageLock(async function () {
       if (!ensureRecoveredUnderLock()) return false;
-      let verified;
       try {
-        verified = readStoredProgress();
-        memoryState = verified.state;
-        if (verified.raw === null && Object.keys(verified.state.days).length === 0) {
-          setStatus('لا يوجد تقدم محفوظ في قسم الإحياء لتصديره بعد؛ لم يُنشأ ملف فارغ.');
-          return false;
-        }
+        // Export the entire encrypted vault, not only the Ihya progress key.
+        // This also preserves app state, timer, rollback snapshots and journals.
+        envelope = await vault.createPortableBackup();
+        return true;
       } catch (error) {
-        persistenceBlocked = true;
-        storageAvailable = false;
-        setStatus('تعذر تصدير نسخة موثوقة: ' + error.message + ' لا تمسح بيانات المتصفح.');
+        setStatus('تعذر إنشاء النسخة المشفرة الكاملة: ' + error.message);
         return false;
       }
-      const payload = {
-        app: 'wird-ihya-awrad',
-        version: VERSION,
-        exportedAt: new Date().toISOString(),
-        progress: verified.state
-      };
-      const serialized = JSON.stringify(payload);
+    });
+    if (!prepared || !envelope) return false;
+
+    try {
+      const serialized = JSON.stringify(envelope);
       const blob = new Blob([serialized], { type: 'application/json;charset=utf-8' });
       if (!Number.isFinite(blob.size) || blob.size <= 0 || blob.size > MAX_PROGRESS_FILE_BYTES) {
-        setStatus('تعذر التصدير: حجم النسخة الفعلي يتجاوز الحد الموحد 8 ميبيبايت؛ لم تُحذف أي سجلات.');
+        setStatus('تعذر التصدير: حجم ملف الخزنة المشفرة الفعلي يتجاوز 8 ميبيبايت.');
         return false;
       }
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = 'wird-ihya-progress-' + dateKey() + '.json';
+      anchor.download = 'wird-encrypted-vault-' + dateKey() + '.json';
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
       URL.revokeObjectURL(url);
-      setStatus('جهّز التطبيق ملف تقدم أوراد الإحياء؛ حجم الملف الفعلي ضمن الحد القابل للاستيراد.');
+      setStatus('أُنشئت نسخة مشفرة كاملة من وِرد تشمل الحالة والتقدم والمؤقت وسجلات الاسترداد. استخدم عبارة مرور الخزنة نفسها لاستعادتها على جهاز آخر.');
       return true;
-    });
+    } catch (error) {
+      setStatus('تعذر تجهيز ملف النسخة المشفرة: ' + error.message);
+      return false;
+    }
   }
 
   async function importProgress(file) {
@@ -896,28 +893,53 @@
       setStatus('تعذر الاستيراد: يجب أن يكون حجم الملف الفعلي أكبر من صفر ولا يتجاوز 8 ميبيبايت.');
       return false;
     }
-    if (!window.confirm('سيستبدل هذا الملف تقدم أوراد الإحياء المحفوظ حاليًا. سنحتفظ بنسخة مستقلة قابلة للتحقق للرجوع إلى الحالة السابقة بعد الاستيراد. هل تتابع؟')) {
-      setStatus('أُلغي الاستيراد؛ لم تتغير أي بيانات.');
-      return false;
-    }
 
     try {
       const reader = new FileReader();
       const readText = new Promise(function (resolve, reject) {
         reader.onload = function () { resolve(String(reader.result == null ? '' : reader.result)); };
-        reader.onerror = function () { reject(new Error('تعذرت قراءة ملف التقدم.')); };
+        reader.onerror = function () { reject(new Error('تعذرت قراءة ملف النسخة.')); };
         reader.readAsText(file);
       });
       const text = await readText;
       const actualSize = new Blob([text]).size;
-      if (!Number.isFinite(actualSize) || actualSize <= 0 || actualSize > MAX_PROGRESS_FILE_BYTES) {
+      if (!Number.isFinite(actualSize) || actualSize !== file.size || actualSize <= 0 || actualSize > MAX_PROGRESS_FILE_BYTES) {
         throw new Error('حجم محتوى الملف المقروء لا يطابق حجمه الفعلي أو يتجاوز 8 ميبيبايت.');
       }
       const input = JSON.parse(text);
+
+      if (input && input.format === 'wird-encrypted-vault-backup') {
+        const importedRecords = await vault.decodePortableBackup(input);
+        if (!window.confirm('هذه نسخة كاملة مشفرة من وِرد، وستستبدل الحالة الحالية وتقدم الإحياء والمؤقت وسجلات الاسترداد. ستُحفظ النسخة السابقة مشفرة في سجل التراجع داخل الخزنة. هل تتابع؟')) {
+          setStatus('أُلغي الاستيراد؛ لم تتغير أي بيانات.');
+          return false;
+        }
+        const imported = await withStorageLock(async function () {
+          await vault.replaceRecords(importedRecords);
+          const latest = readStoredProgress();
+          memoryState = latest.state;
+          persistenceBlocked = false;
+          storageAvailable = true;
+          recoveryPending = false;
+          updateRollbackButton();
+          updateRecoveryButton();
+          render();
+          return true;
+        });
+        if (!imported) return false;
+        setStatus('تم استيراد الخزنة الكاملة المشفرة والتحقق من القراءة الراجعة. أُدرجت بيانات التطبيق والمؤقت وسجلات الإحياء.');
+        return true;
+      }
+
+      // Compatibility path for historical progress-only JSON files.
       if (!input || input.app !== 'wird-ihya-awrad' || input.version !== VERSION) {
-        throw new Error('ملف النسخة ليس نسخة تقدم أوراد الإحياء.');
+        throw new Error('ملف النسخة ليس نسخة خزنة مشفرة أو نسخة تقدم إحياء قديمة مدعومة.');
       }
       const candidate = normalizeState(input.progress);
+      if (!window.confirm('تحذير: هذه نسخة تقدم إحياء قديمة غير مشفرة ولا تحتوي بقية بيانات التطبيق. تجنب مشاركتها أو حفظها في مكان عام. هل تريد استيرادها إلى الخزنة المشفرة الحالية؟')) {
+        setStatus('أُلغي الاستيراد؛ لم تتغير أي بيانات.');
+        return false;
+      }
       return await withStorageLock(function () {
         if (!ensureRecoveredUnderLock()) return false;
         let current;
@@ -936,7 +958,7 @@
         const ok = runJournaledTransaction('import', serialized, snapshotText);
         if (!ok) return false;
         render();
-        setStatus('تم استيراد تقدم أوراد الإحياء؛ أُثبت سجل المعاملة ونسخة التراجع المستقلة وتحققنا من البيانات بعد الحفظ. يمكنك التراجع عن آخر استيراد.');
+        setStatus('تم استيراد تقدم الإحياء القديم إلى الخزنة المشفرة. احتفظ بنسخة احتياطية كاملة مشفرة بدل الملف القديم غير المشفر.');
         return true;
       });
     } catch (error) {
@@ -945,10 +967,24 @@
     }
   }
 
-  function init() {
+
+  async function init() {
     if (initialized) return;
     initialized = true;
-    loadState();
+    try {
+      await vault.ready;
+      const loaded = await withStorageLock(function () {
+        loadState();
+        updateRollbackButton();
+        updateRecoveryButton();
+        render();
+        return true;
+      });
+      if (!loaded) throw new Error('تعذر تهيئة تقدم الإحياء داخل قفل التخزين المشترك.');
+    } catch (error) {
+      setStatus('تعذر فتح تقدم الإحياء داخل الخزنة المشفرة؛ لم نقرأ أو نكتب بيانات غير محمية. ' + error.message);
+      return;
+    }
     document.addEventListener('click', function (event) {
       const button = event.target.closest('[data-ihya-action]');
       if (button) return handleAction(button);
@@ -964,18 +1000,16 @@
       return result;
     });
     if (window.addEventListener) {
-      window.addEventListener('storage', function (event) {
-        if (event.key === STORAGE_KEY) {
-          setStatus('تغير تقدم الإحياء في نافذة أخرى؛ لن نكتب فوقه. أعد المحاولة بعد تحديث الحالة.');
-        }
-        if (event.key === TXN_MARKER_KEY && event.newValue !== null) {
-          setStatus('تجري معاملة لحفظ تقدم الإحياء في نافذة أخرى؛ أُوقف التعديل مؤقتًا.');
-        }
+      window.addEventListener('wird:vault-committed', function () {
+        void withStorageLock(function () {
+          loadState();
+          updateRollbackButton();
+          updateRecoveryButton();
+          render();
+          return true;
+        }, true);
       });
     }
-    updateRollbackButton();
-    updateRecoveryButton();
-    render();
     if (recoveryPending) void retryRecovery(true);
   }
 
