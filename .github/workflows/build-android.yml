@@ -7,7 +7,7 @@ on:
       - 'source/**'
       - '.github/workflows/build-android.yml'
   pull_request:
-    branches: [main]
+    branches: [main, integration/ihya-1.5.0]
     paths:
       - 'source/**'
       - '.github/workflows/build-android.yml'
@@ -65,6 +65,10 @@ jobs:
       - name: Sync Capacitor
         working-directory: source
         run: npx cap sync android
+
+      - name: Apply explicit Android backup exclusions
+        working-directory: source
+        run: python3 scripts/configure-android-backup.py
 
       - name: Build debug APK
         working-directory: source/android
