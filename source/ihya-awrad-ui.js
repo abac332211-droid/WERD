@@ -4,6 +4,8 @@
 (function (root) {
   'use strict';
 
+  const vault = window.WirdVault;
+  const storage = vault.storage;
   const STORAGE_KEY = 'wird.ihya-awrad.progress.v1';
   const VERSION = 1;
   const MAX_COUNT = 100000;
@@ -122,7 +124,7 @@
   }
   function loadState() {
     try {
-      const storage = window.localStorage;
+      const storage = storage;
       const markerBefore = storage.getItem(TXN_MARKER_KEY);
       if (markerBefore !== null) {
         storageAvailable = false;
@@ -175,7 +177,7 @@
   }
 
   function readStoredProgress() {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = storage.getItem(STORAGE_KEY);
     if (raw === null) return { raw: null, state: { version: VERSION, days: Object.create(null) } };
     if (typeof raw !== 'string' || raw.length === 0) throw new Error('بيانات تقدم الإحياء فارغة أو تالفة.');
     return { raw: raw, state: normalizeState(JSON.parse(raw)) };
@@ -190,7 +192,7 @@
   }
 
   function readPreviousImportSnapshot() {
-    const raw = window.localStorage.getItem(PRE_IMPORT_KEY);
+    const raw = storage.getItem(PRE_IMPORT_KEY);
     if (raw === null) return null;
     if (raw.length === 0) throw new Error('نسخة ما قبل الاستيراد فارغة ولا يمكن التحقق منها.');
     const snapshot = JSON.parse(raw);
@@ -259,7 +261,7 @@
   }
 
   function recoverInterruptedTransaction() {
-    const storage = window.localStorage;
+    const storage = storage;
     const marker = storage.getItem(TXN_MARKER_KEY);
     if (marker === null) {
       recoveryPending = false;
@@ -353,7 +355,20 @@
           setStatus('تجري عملية حفظ في نافذة أخرى؛ لم ننفذ هذا التعديل. أعد المحاولة بعد انتهائها.');
           return false;
         }
-        return callback();
+        try {
+          await vault.reload();
+          const result = await callback();
+          if (!await vault.flush()) {
+            try { await vault.reload(); loadState(); render(); } catch (_) {}
+            setStatus('تعذر تثبيت تقدم الإحياء في خزنة IndexedDB المشفرة؛ عُرضت آخر حالة مؤكدة ولم نعلن نجاح التعديل.');
+            updateRecoveryButton();
+            return false;
+          }
+          return result;
+        } catch (error) {
+          setStatus('تعذر إعادة قراءة الخزنة أو حفظ تقدم الإحياء المشفر: ' + (error && error.message ? error.message : 'خطأ غير معروف'));
+          return false;
+        }
       }
     ).catch(function (error) {
       setStatus('تعذر تأمين الكتابة بين النوافذ: ' + (error && error.message ? error.message : 'خطأ غير معروف'));
@@ -363,7 +378,7 @@
 
   async function retryRecovery(ifAvailable) {
     let markerPresent = false;
-    try { markerPresent = window.localStorage.getItem(TXN_MARKER_KEY) !== null; } catch (_) {}
+    try { markerPresent = storage.getItem(TXN_MARKER_KEY) !== null; } catch (_) {}
     if (!recoveryPending && !markerPresent) return false;
     recoveryPending = markerPresent || recoveryPending;
     return withStorageLock(function () {
@@ -387,7 +402,7 @@
 
   function ensureRecoveredUnderLock() {
     let marker;
-    try { marker = window.localStorage.getItem(TXN_MARKER_KEY); }
+    try { marker = storage.getItem(TXN_MARKER_KEY); }
     catch (error) {
       persistenceBlocked = true;
       storageAvailable = false;
@@ -413,7 +428,7 @@
       setStatus('الحفظ والاستيراد متوقفان حفاظًا على بيانات سابقة تعذرت قراءتها أو استعادتها.');
       return false;
     }
-    const storage = window.localStorage;
+    const storage = storage;
     let current;
     let previousImportRaw;
     try {
