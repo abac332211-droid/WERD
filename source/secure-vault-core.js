@@ -845,14 +845,10 @@
     createVault, deriveAesKey, encryptEnvelope, decryptEnvelope, objectToMap, mapToObject
   });
 
-
-  return api;
-
   if (root && root.document && !root.WirdVault) {
-    const vault = api.createVault({ env: root });
-    root.WirdVault = vault;
-    vault.ready.catch(error => {
+    const showFailure = error => {
       const doc = root.document;
+      if (!doc || !doc.body) return;
       const panel = doc.createElement('section');
       panel.setAttribute('role', 'alert');
       panel.setAttribute('aria-live', 'assertive');
@@ -861,9 +857,32 @@
       heading.textContent = 'تعذر فتح خزنة وِرد الآمنة';
       const detail = doc.createElement('p');
       detail.textContent = (error && error.message ? error.message : 'حدث خطأ غير متوقع.') +
-        ' لم تُحذف البيانات القديمة ولم تُستبدل. لا تمسح بيانات التطبيق أو المتصفح؛ أعد المحاولة بعد معالجة السبب.';
+        ' لم تُحذف البيانات القديمة ولم تُستبدل. لا تمسح بيانات التطبيق أو المتصفح؛ عالج السبب ثم أعد المحاولة.';
       panel.append(heading, detail);
       doc.body.replaceChildren(panel);
-    });
+    };
+    try {
+      const vault = api.createVault({ env: root });
+      root.WirdVault = vault;
+      vault.ready.catch(showFailure);
+    } catch (error) {
+      const failed = Promise.reject(error);
+      failed.catch(showFailure);
+      root.WirdVault = {
+        ready: failed,
+        storage: {
+          getItem() { return null; },
+          setItem() { throw error; },
+          removeItem() { throw error; }
+        },
+        get isOpen() { return false; },
+        get isBlocked() { return true; },
+        async reload() { throw error; },
+        async flush() { return false; },
+        async replaceRecords() { throw error; }
+      };
+    }
   }
+
+  return api;
 });
