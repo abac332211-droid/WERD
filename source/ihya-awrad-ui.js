@@ -365,7 +365,7 @@
           catch (error) {
             persistenceBlocked = true;
             storageAvailable = false;
-            setStatus('تعذر إعادة قراءة تقدم الإحياء المحفوظ قبل التعديل: ' + error.message);
+            setStatus('تعذر قراءة تقدم الإحياء المحفوظ قبل التعديل: ' + error.message);
             updateRecoveryButton();
             return false;
           }
