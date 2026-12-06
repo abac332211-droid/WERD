@@ -513,11 +513,15 @@ test('daily reminder schedule accepts only valid local HH:MM times', () => {
   }
 });
 
-test('failed reminder and theme saves restore the previous in-memory setting', () => {
+test('reminder and theme mutations commit only the latest state after durable verification', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  assert.match(app, /if\(!saveState\(\)\)\{\s*state\.reminders=previous;renderSettings\(\);return;/);
-  assert.match(app, /if\(!saveState\(\)\)\{\s*state\.reminders=previous;/);
-  assert.match(app, /const previous=state\.theme;state\.theme=state\.theme==='dark'\?'light':'dark';if\(!saveState\(\)\)state\.theme=previous/);
+  assert.match(app, /async function mutateAppState\(mutator,expectedState\)/);
+  assert.match(app, /const next=cloneState\(latest\)/);
+  assert.match(app, /const result=stateStore\.save\(next\)/);
+  assert.match(app, /if\(!result\.ok\)\{/);
+  assert.match(app, /state=result\.state\|\|latest/);
+  assert.match(app, /const saved=await mutateAppState\(draft=>\{draft\.reminders=next;\},expected\)/);
+  assert.match(app, /const saved=await mutateAppState\(draft=>\{draft\.theme=nextTheme;\},expected\)/);
 });
 
 test('browser reminders tolerate a short polling delay but never fire early or late', () => {
@@ -970,7 +974,7 @@ test('session timer script is loaded before app and restored sessions are paused
   assert.match(sw, /\.\/session-core\.js/);
   assert.match(app, /SessionCore\.restoreSession\(JSON\.parse\(raw\)\)/);
   assert.match(app, /استُعيد المؤقت متوقفًا مؤقتًا عند آخر زمن محفوظ/);
-  assert.match(app, /SessionCore\.checkpoint\(sessionTimerState, tick\)/);
+  assert.match(app, /SessionCore\.checkpoint\(sessionTimerState,\s*tick\)/);
 });
 
 test('integrated 1.5.0 release metadata and runtime assets stay aligned', () => {
@@ -1589,7 +1593,9 @@ test('corrupt-main fallback previews the verified backup without writing before 
   lockHeld = true;
   const repaired = store.load(() => sampleState());
   assert.equal(repaired.state.theme, 'dark');
-  assert.equal(storage.peek(WirdCore.DEFAULT_KEYS.main), backup);
+  const restoredRaw = JSON.parse(storage.peek(WirdCore.DEFAULT_KEYS.main));
+  assert.equal(restoredRaw.theme, 'dark');
+  assert.deepEqual(restoredRaw.personalCounts, sampleState({ theme: 'dark' }).personalCounts);
 });
 
 

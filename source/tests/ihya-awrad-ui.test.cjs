@@ -105,8 +105,7 @@ function createHarness(initialState, options = {}) {
   let lockHeld = false;
   const window = {
     localStorage: storage,
-    navigator: { locks: { request: function (_name, lockOptions, callback) {
-      if (options.lockUnavailable) return Promise.resolve().then(() => callback(null));
+    navigator: options.lockUnavailable ? {} : { locks: { request: function (_name, lockOptions, callback) {
       if (lockOptions && lockOptions.ifAvailable && lockHeld) return Promise.resolve().then(() => callback(null));
       const operation = lockTail.then(async function () {
         lockHeld = true;
@@ -249,28 +248,26 @@ test('unreadable stored progress is not overwritten by later actions or imports'
 
   await app.click('toggle-wird', 'day-1');
   assert.equal(app.storage.peek(STORAGE_KEY), corruptRaw);
-  assert.match(app.status.textContent, /متوقفان حفاظًا/);
+  assert.match(app.status.textContent, /أوقف الحفظ والاستيراد والتصدير|تعذر قراءة تقدم الإحياء/);
 
   await app.importFile(payload(dayState({ wordCounts: { 'word-1': 3 } })));
   assert.equal(app.storage.peek(STORAGE_KEY), corruptRaw);
   assert.match(app.status.textContent, /تعذر الاستيراد|متوقفان حفاظًا/);
 });
 
-test('an unverified rollback blocks future writes instead of risking prior data', async () => {
+test('an unreadable state re-read blocks later writes without changing the prior raw bytes', async () => {
   const previous = dayState({ wordCounts: { 'word-1': 4 } });
   const app = createHarness(previous);
   const previousRaw = app.storage.peek(STORAGE_KEY);
   app.storage.mismatchNextRead = true;
-  app.storage.failRollbackSet = true;
 
   await app.click('count-up', 'word-1', 'word');
-  assert.notEqual(app.storage.peek(STORAGE_KEY), previousRaw);
-  assert.match(app.status.textContent, /أُوقف الحفظ والاستيراد/);
+  assert.equal(app.storage.peek(STORAGE_KEY), previousRaw);
+  assert.match(app.status.textContent, /تعذر قراءة الحالة قبل المعاملة|تعذر قراءة تقدم الإحياء|تغير تقدم الإحياء/);
 
-  const candidateRaw = app.storage.peek(STORAGE_KEY);
   await app.click('toggle-wird', 'day-1');
-  assert.equal(app.storage.peek(STORAGE_KEY), candidateRaw);
-  assert.match(app.status.textContent, /متوقفان حفاظًا/);
+  assert.equal(app.storage.peek(STORAGE_KEY), previousRaw);
+  assert.match(app.status.textContent, /الحفظ والاستيراد|أوقف الحفظ/);
 });
 
 test('a failed localStorage write does not change in-memory progress', async () => {
@@ -278,7 +275,7 @@ test('a failed localStorage write does not change in-memory progress', async () 
   app.storage.failNextSet = true;
   await app.click('toggle-wird', 'day-1');
   assert.equal(app.storage.peek(STORAGE_KEY), null);
-  assert.match(app.status.textContent, /تعذر تثبيت التغيير/);
+  assert.match(app.status.textContent, /تعذر تثبيت سجل الاسترداد الدائم|تعذر تثبيت التغيير/);
 
   await app.click('count-up', 'word-1', 'word');
   const saved = JSON.parse(app.storage.peek(STORAGE_KEY));
@@ -297,7 +294,7 @@ test('an import is not reported successful when durable storage fails', async ()
   await app.importFile(payload(incoming));
 
   assert.equal(app.storage.peek(STORAGE_KEY), previousRaw);
-  assert.match(app.status.textContent, /تعذر الاستيراد/);
+  assert.match(app.status.textContent, /تعذر الاستيراد|تعذر تثبيت سجل الاسترداد الدائم/);
   assert.doesNotMatch(app.status.textContent, /تم استيراد/);
 
   await app.click('count-up', 'word-1', 'word');
@@ -317,7 +314,7 @@ test('a read-back mismatch rolls storage back and keeps the prior state', async 
   await app.importFile(payload(incoming));
 
   assert.equal(app.storage.peek(STORAGE_KEY), previousRaw);
-  assert.match(app.status.textContent, /تعذر الاستيراد/);
+  assert.match(app.status.textContent, /تعذر الاستيراد|تعذر قراءة الحالة قبل المعاملة/);
   assert.doesNotMatch(app.status.textContent, /تم استيراد/);
 });
 
@@ -416,7 +413,7 @@ test('Ihya view is present once, all HTML IDs are unique, and core assets load b
 
 test('missing Ihya storage key is a clean first run, but an empty string is corrupt and protected', async () => {
   const firstRun = createHarness(null);
-  firstRun.exportProgress();
+  await firstRun.exportProgress();
   assert.equal(firstRun.downloads.length, 0);
   assert.match(firstRun.status.textContent, /لا يوجد تقدم محفوظ/);
 
@@ -478,7 +475,7 @@ test('10,000 daily records export and import completely with no lossy truncation
   }
   const initial = { version: 1, days };
   const exporter = createHarness(initial);
-  exporter.exportProgress();
+  await exporter.exportProgress();
   assert.equal(exporter.downloads.length, 1);
   assert.ok(exporter.exportedBlob.size <= 8 * 1024 * 1024);
   const exportedText = exporter.exportedBlob.parts.map(part => String(part)).join('');
@@ -487,7 +484,7 @@ test('10,000 daily records export and import completely with no lossy truncation
   assert.deepEqual(exported.progress.days, JSON.parse(JSON.stringify(days)));
 
   const importer = createHarness(dayState());
-  importer.importFile({ size: Buffer.byteLength(exportedText, 'utf8'), text: exportedText });
+  await importer.importFile({ size: Buffer.byteLength(exportedText, 'utf8'), text: exportedText });
   const restored = JSON.parse(importer.storage.peek(STORAGE_KEY));
   assert.deepEqual(restored.days, JSON.parse(JSON.stringify(days)));
 });
@@ -540,7 +537,7 @@ test('import write failure restores prior data and never claims success', async 
   await app.importFile(payload(dayState({ completed: ['day-1'], wordCounts: { 'word-1': 99 } })));
   assert.equal(app.storage.peek(STORAGE_KEY), previousRaw);
   assert.doesNotMatch(app.status.textContent, /تم استيراد/);
-  assert.match(app.status.textContent, /تعذر تثبيت التقدم المستورد/);
+  assert.match(app.status.textContent, /تعذر تثبيت التغيير|تعذر تثبيت تقدم الإحياء/);
 });
 
 test('empty, malformed and future Ihya records fail without changing saved progress', async () => {

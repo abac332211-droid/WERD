@@ -279,7 +279,7 @@
       persistenceBlocked = true;
       storageAvailable = false;
       recoveryPending = true;
-      return { ok: false, error: error.message + ' احتفظ ببيانات المتصفح ولا تمسحها.' };
+      return { ok: false, error: 'سجل المعاملة الدائم غير قابل للقراءة أو غير صحيح؛ احتفظ ببيانات المتصفح ولا تمسحها.' };
     }
     const snapshot = parsed.snapshot;
     let chosenState = null;
