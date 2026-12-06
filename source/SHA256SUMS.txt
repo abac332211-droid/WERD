@@ -13,7 +13,7 @@ ad39275b10afbb452d0ab35f57aa5b2c89ca162ce631e4c3d09fd37295c30b46  ./CONTENT-REVI
 1172de2176f5e9f9b46afb2d0ab81948b8e637e9a0332cee3a1576dd4d8be60c  ./icon-512.png
 2b8afe00e8c428991dc6411c662dc201934d561d8160c9684a5fd1ef237a75be  ./icon.svg
 0af49a47e63c8ce4ca7ab937744ee3a12fb2b7cc23406ef631197d14085ee9a6  ./ihya-awrad-core.js
-3dbe8bdee61f7de05e5aedb5691b40ea331ecc720f2ffb6bd26eddb5952e79e4  ./ihya-awrad-ui.js
+0e1f3befa14453d6abe0f6ef6a85fa84c8a6ed18de040f01c336ba45e1d30da1  ./ihya-awrad-ui.js
 5850188490c76a47879091a193faa27187bb2c17c14a59c31d46d0b2f65490ab  ./index.html
 a293d73476fcf7b39d3422f36cf2bf8c1cf92842b68c2cd030eeee3f4ad12085  ./manifest.webmanifest
 6a10210f790036c4152d891bdb98de3107f29be79663f0a00992d7ecc5c1be71  ./native-bridge-entry.mjs
@@ -40,7 +40,7 @@ fff13913c02adc4f277debb9c8703048eb00c5a76060f88dda9b51de036d7c11  ./secure-stora
 88b41cab71fa7c9f06875ed1a825fb98d66dfe62fdb0182130904d24a76dcb45  ./state-core.js
 5f9cbead4d4fa6bd78188e632360ebba4b5e1e46cc70c2beec430bc38c5b4972  ./styles.css
 cb17f95f63d0461d1645da83d7dfdb3aa32ad60f2c7bb0fa70611073bc183599  ./sw.js
-6bf15541b9b9f0a2fb34fe39590b703a5f0044664b014e2e6db116a334256bd3  ./tests/ihya-awrad-ui.test.cjs
+9f129fc45717aab5c8d8f4fdca25497ed83923337b03d59ac1a01d7bed1d2da0  ./tests/ihya-awrad-ui.test.cjs
 0df1eddb7b52575171c1e379d0d0d7bf8a3d8a2a33c0b0493972abd2c7b31dc3  ./tests/regression.test.cjs
 b5b5678f58545ff34286e97243de3af0e1611808abc732cf2f5ca0456afc06ca  ./tests/secure-storage.test.cjs
 6d355b8e568b85d55976bb81c1bfcdfd152287cb681da8d3716a66028cc70de1  ./THIRD-PARTY-NOTICES.md
