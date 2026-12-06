@@ -1692,3 +1692,31 @@ test('failure to verify a corrupt evidence archive never permits primary recover
   assert.equal(storage.getItem(WirdCore.DEFAULT_KEYS.backup), backup);
   assert.equal(storage.getItem(WirdCore.DEFAULT_KEYS.corrupt), null);
 });
+
+
+test('encrypted storage is loaded before the app and Android build applies Keystore and backup exclusions', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  const entry = fs.readFileSync(path.join(root, 'native-bridge-entry.mjs'), 'utf8');
+  const androidWorkflow = fs.readFileSync(path.join(root, '..', '.github/workflows/build-android.yml'), 'utf8');
+  const configure = fs.readFileSync(path.join(root, 'scripts/configure-android-security.py'), 'utf8');
+  const java = fs.readFileSync(path.join(root, 'resources/android/java/WirdSecureStoragePlugin.java.tpl'), 'utf8');
+  const extraction = fs.readFileSync(path.join(root, 'resources/android/xml/wird_data_extraction_rules.xml'), 'utf8');
+  const legacyBackup = fs.readFileSync(path.join(root, 'resources/android/xml/wird_full_backup_rules.xml'), 'utf8');
+
+  assert.ok(html.indexOf('native-bridge.bundle.js') < html.indexOf('secure-storage-core.js'));
+  assert.ok(html.indexOf('secure-storage-core.js') < html.indexOf('ihya-awrad-ui.js'));
+  assert.ok(html.indexOf('secure-storage-core.js') < html.indexOf('app.js'));
+  assert.ok(sw.includes("'./secure-storage-core.js'"));
+  assert.match(entry, /registerPlugin\('WirdSecureStorage'\)/);
+  assert.ok(androidWorkflow.indexOf('npx cap sync android') < androidWorkflow.indexOf('configure-android-security.py'));
+  assert.ok(androidWorkflow.indexOf('configure-android-security.py') < androidWorkflow.indexOf('assembleDebug'));
+  assert.match(configure, /allowBackup.*false/);
+  assert.match(configure, /wird_data_extraction_rules/);
+  assert.match(java, /AndroidKeyStore/);
+  assert.match(java, /AES\/GCM\/NoPadding/);
+  assert.match(java, /AtomicFile/);
+  assert.match(extraction, /cloud-backup/);
+  assert.match(extraction, /device-transfer/);
+  assert.match(legacyBackup, /full-backup-content/);
+});
