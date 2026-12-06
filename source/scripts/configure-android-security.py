@@ -9,11 +9,24 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 ANDROID = ROOT / "android"
 MANIFEST = ANDROID / "app/src/main/AndroidManifest.xml"
+VARIABLES = ANDROID / "variables.gradle"
 JAVA_TEMPLATE = ROOT / "resources/android/java/WirdSecureStoragePlugin.java.tpl"
 XML_SOURCE = ROOT / "resources/android/xml"
 
 if not MANIFEST.is_file():
     raise SystemExit("Generated AndroidManifest.xml was not found.")
+if not VARIABLES.is_file():
+    raise SystemExit("Generated Android variables.gradle was not found.")
+
+variables_text = VARIABLES.read_text(encoding="utf-8")
+min_sdk_pattern = re.compile(r"(?m)^(\\s*minSdkVersion\\s*=\\s*)(\\d+)(\\s*)$")
+min_sdk_matches = list(min_sdk_pattern.finditer(variables_text))
+if len(min_sdk_matches) != 1:
+    raise SystemExit("Expected exactly one minSdkVersion entry in generated variables.gradle.")
+min_sdk_match = min_sdk_matches[0]
+if int(min_sdk_match.group(2)) < 23:
+    variables_text = variables_text[:min_sdk_match.start()] + min_sdk_match.group(1) + "23" + min_sdk_match.group(3) + variables_text[min_sdk_match.end():]
+    VARIABLES.write_text(variables_text, encoding="utf-8")
 main_files = list((ANDROID / "app/src/main").rglob("MainActivity.java"))
 if len(main_files) != 1:
     raise SystemExit(f"Expected exactly one generated MainActivity.java, found {len(main_files)}.")
