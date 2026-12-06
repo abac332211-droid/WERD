@@ -43,7 +43,7 @@ function createNativeStore(options = {}) {
   return { store, legacy, backend };
 }
 
-test('Android migration encrypts all WERD keys and removes legacy values only after verified read-back', async () => {
+test('Android storage adapter persists all WERD keys and removes legacy values only after verified read-back', async () => {
   const legacy = new MemoryStorage({
     'wird.app.state.v1': JSON.stringify({ schemaVersion: 4, theme: 'dark' }),
     'wird.ihya-awrad.progress.v1': JSON.stringify({ version: 1, days: {} }),
