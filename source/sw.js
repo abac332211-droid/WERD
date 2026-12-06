@@ -8,6 +8,7 @@ const REQUIRED_APP_SHELL = [
   './index.html',
   './styles.css',
   './state-core.js',
+  './secure-storage-core.js',
   './adhkar-source-core.js',
   './ihya-awrad-core.js',
   './ihya-awrad-ui.js',
