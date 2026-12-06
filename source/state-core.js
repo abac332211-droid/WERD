@@ -881,6 +881,7 @@
       return {
         persistent: persistenceAvailable,
         blocked: recoveryLocked || !!blockedSnapshot || !persistenceAvailable,
+        recoverable: !!blockedSnapshot && !!blockedTransaction,
         keys: Object.assign({}, keys)
       };
     }
