@@ -55,18 +55,20 @@ if "registerPlugin(WirdSecureStoragePlugin.class);" not in main_text:
             raise SystemExit("Existing onCreate method does not contain the expected super call.")
         main_text = main_text.replace(target, "registerPlugin(WirdSecureStoragePlugin.class);\n        " + target, 1)
     else:
-        class_match = re.search(r"(public\s+class\s+MainActivity\s+extends\s+BridgeActivity\s*)\{", main_text)
+        if "import android.os.Bundle;" not in main_text:
+            main_text = main_text.replace(import_line, "import android.os.Bundle;\\n" + import_line, 1)
+        # Recompute offsets after editing imports; a stale match would splice
+        # the class into the middle of an import statement.
+        class_match = re.search(r"(public\\s+class\\s+MainActivity\\s+extends\\s+BridgeActivity\\s*)\\{", main_text)
         if not class_match:
             raise SystemExit("Could not safely patch MainActivity class declaration.")
-        if "import android.os.Bundle;" not in main_text:
-            main_text = main_text.replace(import_line, "import android.os.Bundle;\n" + import_line, 1)
         replacement = (
-            class_match.group(1) + "{\n"
-            "    @Override\n"
-            "    public void onCreate(Bundle savedInstanceState) {\n"
-            "        registerPlugin(WirdSecureStoragePlugin.class);\n"
-            "        super.onCreate(savedInstanceState);\n"
-            "    }\n"
+            class_match.group(1) + "{\\n"
+            "    @Override\\n"
+            "    public void onCreate(Bundle savedInstanceState) {\\n"
+            "        registerPlugin(WirdSecureStoragePlugin.class);\\n"
+            "        super.onCreate(savedInstanceState);\\n"
+            "    }\\n"
             "}"
         )
         main_text = main_text[:class_match.start()] + replacement + main_text[class_match.end():]
