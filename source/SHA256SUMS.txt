@@ -20,7 +20,7 @@ a293d73476fcf7b39d3422f36cf2bf8c1cf92842b68c2cd030eeee3f4ad12085  ./manifest.web
 8a4acf0b00f523af4e91cc03b4122812a49080898a4ca62ca3220eb46756712f  ./native-bridge.bundle.js
 792df308b351ffecb08af2f84941506fd3afe48cb2da7f8de9ee759992a85deb  ./native-reminders.js
 a96b16aa767d142d8f2e5d97a5d30cb27cc39b7d6b0bf255ea9040fc329d4c14  ./package-lock.json
-1375f92e7b9d9112c2e37ba3e22862b4b18dc23d4f7bbf4e80ce2d8f178ce45a  ./package.json
+300e7712bc938c5d626315c0e38b2764e31bf4ae0206d193325e02b5ca493a6f  ./package.json
 72f5d4156fdcb3cb2f48c9cdb646aea1fa08ed05be674d0f333e1ddbde5a9209  ./QA-REPORT.md
 fdbb71c0c14f14bb7ad04ed1402b0208eb0aeb2fd0e123eb1852e99145f74f4f  ./README.md
 6a0a772b0307ac8b27ecaf6fdba8dd920f5b8a9a9f0cd104b46fc83ace024521  ./reminder-core.js

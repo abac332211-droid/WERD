@@ -1,0 +1,35 @@
+name: Resolve WERD dependency lockfile (temporary)
+on:
+  push:
+    branches: [integration/ihya-1.5.0]
+    paths:
+      - 'source/package.json'
+      - '.github/workflows/resolve-dependency-lock.yml'
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Resolve lockfile without executing package scripts
+        working-directory: source
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Capture audit report
+        working-directory: source
+        shell: bash
+        run: npm audit --json > npm-audit.json || true
+      - name: Upload resolved lockfile and audit report
+        uses: actions/upload-artifact@v6
+        with:
+          name: werd-resolved-dependencies
+          path: |
+            source/package-lock.json
+            source/npm-audit.json
+          if-no-files-found: error
+          retention-days: 2
