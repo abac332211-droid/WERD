@@ -287,7 +287,7 @@ test('an unreadable state re-read blocks later writes without changing the prior
 
   await app.click('toggle-wird', 'day-1');
   assert.equal(app.storage.peek(STORAGE_KEY), previousRaw);
-  assert.match(app.status.textContent, /تعذر قراءة الحالة قبل المعاملة|الحفظ والاستيراد|أوقف الحفظ/);
+  assert.match(app.status.textContent, /تعذر قراءة الحالة قبل المعاملة|الحفظ والاستيراد|أوقف الحفظ|تعذر قراءة تقدم الإحياء/);
 });
 
 test('a failed localStorage write does not change in-memory progress', async () => {
@@ -334,7 +334,7 @@ test('a read-back mismatch rolls storage back and keeps the prior state', async 
   await app.importFile(payload(incoming));
 
   assert.equal(app.storage.peek(STORAGE_KEY), previousRaw);
-  assert.match(app.status.textContent, /تعذر الاستيراد|تعذر قراءة الحالة قبل المعاملة/);
+  assert.match(app.status.textContent, /تعذر الاستيراد|تعذر قراءة الحالة قبل المعاملة|تعذر قراءة تقدم الإحياء/);
   assert.doesNotMatch(app.status.textContent, /تم استيراد/);
 });
 
@@ -372,7 +372,7 @@ test('export creates a file when the in-memory progress came from a valid read',
   await app.exportProgress();
 
   assert.equal(app.downloads.length, 1);
-  assert.match(app.downloads[0], /^wird-ihya-progress-\d{4}-\d{2}-\d{2}\.json$/);
+  assert.match(app.downloads[0], /^wird-ihya-encrypted-progress-\d{4}-\d{2}-\d{2}\.json$/);
   assert.match(app.status.textContent, /أُنشئت نسخة تقدم الإحياء مشفّرة/);
 });
 
