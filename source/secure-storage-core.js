@@ -497,7 +497,6 @@
       const legacy = readLegacy();
       data = cloneMap(legacy);
       committed = new Map();
-      opened = true;
       if (legacy.size) {
         const serialized = serializeMap(data);
         await nativeBackend.saveAll({ data: serialized });
@@ -506,6 +505,7 @@
         committed = cloneMap(data);
         removeLegacyAfterVerified(legacy);
       }
+      opened = true;
     }
 
     async function initializePwa() {
