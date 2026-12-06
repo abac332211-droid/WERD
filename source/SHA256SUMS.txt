@@ -41,6 +41,6 @@ fff13913c02adc4f277debb9c8703048eb00c5a76060f88dda9b51de036d7c11  ./secure-stora
 5f9cbead4d4fa6bd78188e632360ebba4b5e1e46cc70c2beec430bc38c5b4972  ./styles.css
 cb17f95f63d0461d1645da83d7dfdb3aa32ad60f2c7bb0fa70611073bc183599  ./sw.js
 65fddd56dffacca789d3996d3c9450f37fbd2f63d159d9f3a5a96deb4cc5bcdb  ./tests/ihya-awrad-ui.test.cjs
-39ad45550614a6ef5d9f8f6be5635b2c233b0fd6a02c60bb69f94756ad2ea7cd  ./tests/regression.test.cjs
+8738377840cc50b34c62b6f7db5402fe21002a021d8108cab13f6032f6fb685e  ./tests/regression.test.cjs
 b5b5678f58545ff34286e97243de3af0e1611808abc732cf2f5ca0456afc06ca  ./tests/secure-storage.test.cjs
 6d355b8e568b85d55976bb81c1bfcdfd152287cb681da8d3716a66028cc70de1  ./THIRD-PARTY-NOTICES.md
