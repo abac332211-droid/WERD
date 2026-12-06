@@ -934,7 +934,8 @@ async function restoreNativeReminderSchedules(){
 }
 
 async function exportBackup(){
-  await withStorageLock(async()=>{
+  let envelope=null;
+  const prepared=await withStorageLock(async()=>{
     const current=loadLatestStateUnderLock();
     if(!current.ok){
       document.getElementById('backupStatus').textContent='لم تُتحقق سلامة الحالة المحفوظة؛ لم ننشئ نسخة قد تبدو كاملة. '+current.error;
@@ -942,75 +943,103 @@ async function exportBackup(){
     }
     setLoadedState(current.loaded);
     try{
-      const payload=window.WirdCore.createBackup(current.loaded.state,new Date().toISOString());
-      const serialized=JSON.stringify(payload,null,2);
-      const blob=new Blob([serialized],{type:'application/json'});
-      const limit=window.WirdCore.MAX_BACKUP_FILE_BYTES;
-      if(!Number.isFinite(blob.size)||blob.size<=0||blob.size>limit){
-        document.getElementById('backupStatus').textContent='تعذر التصدير: الحجم الفعلي للنسخة يتجاوز الحد الموحد 8 ميبيبايت؛ لم يُنشأ ملف ناقص.';
-        return false;
-      }
-      const url=URL.createObjectURL(blob);
-      const a=document.createElement('a');a.href=url;a.download=`wird-backup-${todayKey()}.json`;
-      document.body.appendChild(a);a.click();a.remove();
-      setTimeout(()=>URL.revokeObjectURL(url),1000);
-      document.getElementById('backupStatus').textContent='أُنشئت نسخة احتياطية بصيغة الإصدار 4؛ حجمها ضمن حد الاستيراد نفسه (8 ميبيبايت).';
+      // One portable encrypted image includes app state, Ihya progress,
+      // timer state, and recovery journals.
+      envelope=await vault.createPortableBackup();
       return true;
     }catch(error){
-      document.getElementById('backupStatus').textContent='تعذر إنشاء نسخة: '+error.message;
+      document.getElementById('backupStatus').textContent='تعذر إنشاء النسخة المشفرة الكاملة: '+error.message;
       return false;
     }
   });
+  if(!prepared||!envelope)return false;
+  try{
+    const serialized=JSON.stringify(envelope);
+    const blob=new Blob([serialized],{type:'application/json'});
+    const limit=window.WirdSecureVaultCore.MAX_BACKUP_FILE_BYTES;
+    if(!Number.isFinite(blob.size)||blob.size<=0||blob.size>limit){
+      document.getElementById('backupStatus').textContent='تعذر التصدير: الحجم الفعلي للخزنة المشفرة يتجاوز 8 ميبيبايت؛ لم يُنشأ ملف ناقص.';
+      return false;
+    }
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');a.href=url;a.download=`wird-encrypted-vault-${todayKey()}.json`;
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    document.getElementById('backupStatus').textContent='أُنشئت نسخة مشفرة كاملة من وِرد تشمل الحالة والتقدم والمؤقت وسجلات الاسترداد. استخدم عبارة مرور الخزنة نفسها عند استعادتها على جهاز آخر.';
+    return true;
+  }catch(error){
+    document.getElementById('backupStatus').textContent='تعذر تجهيز ملف النسخة المشفرة: '+error.message;
+    return false;
+  }
 }
 async function importBackup(file){
   if(!file)return;
-  if(!Number.isFinite(file.size)||file.size<=0||file.size>window.WirdCore.MAX_BACKUP_FILE_BYTES){
-    document.getElementById('backupStatus').textContent='يجب أن يكون حجم ملف النسخة الفعلي أكبر من صفر ولا يتجاوز 8 ميبيبايت، وهو حد التصدير نفسه.';
-    document.getElementById('importData').value='';return;
+  const limit=window.WirdSecureVaultCore.MAX_BACKUP_FILE_BYTES;
+  if(!Number.isFinite(file.size)||file.size<=0||file.size>limit){
+    document.getElementById('backupStatus').textContent='يجب أن يكون حجم ملف النسخة الفعلي أكبر من صفر ولا يتجاوز 8 ميبيبايت.';
+    document.getElementById('importData').value='';
+    return;
   }
   const reader=new FileReader();
   reader.onload=async()=>{
     try{
       const text=String(reader.result==null?'':reader.result);
       const actualSize=new Blob([text]).size;
-      if(actualSize!==file.size||actualSize<=0||actualSize>window.WirdCore.MAX_BACKUP_FILE_BYTES){
-        throw new Error('حجم محتوى الملف المقروء لا يطابق حجمه الفعلي أو يتجاوز 8 ميبيبايت.');
-      }
+      if(actualSize!==file.size||actualSize<=0||actualSize>limit)throw new Error('حجم محتوى الملف المقروء لا يطابق حجمه الفعلي أو يتجاوز 8 ميبيبايت.');
       const data=JSON.parse(text);
+
+      if(data&&data.format==='wird-encrypted-vault-backup'){
+        const importedRecords=await vault.decodePortableBackup(data);
+        if(!confirm('هذه نسخة مشفرة كاملة من وِرد، وستستبدل الحالة والتقدم والمؤقت وسجلات الاسترداد الحالية. ستُحفظ النسخة السابقة مشفرة في سجل التراجع داخل الخزنة. هل تتابع؟'))return;
+        const imported=await withStorageLock(async()=>{
+          await vault.replaceRecords(importedRecords);
+          const latest=stateStore.load(defaultState);
+          if(latest.blocked||latest.corrupt||!latest.persistent){
+            setLoadedState(latest);
+            document.getElementById('backupStatus').textContent=latest.notice||'تعذر التحقق من بيانات النسخة قبل اعتمادها.';
+            return false;
+          }
+          setLoadedState(latest);
+          startupBlocked=false;startupCorrupt=false;startupNotice='';
+          activeTab=state.activeTab||'today';
+          sessionTimerState=restoreSessionTimer();
+          render();
+          return true;
+        });
+        if(!imported)return false;
+        document.getElementById('backupStatus').textContent='تم استيراد الخزنة الكاملة وفك تشفيرها والتحقق من القراءة الراجعة. أُدرجت بيانات التطبيق والإحياء والمؤقت.';
+        if(window.WirdNativeReminders&&window.WirdNativeReminders.isNative())void restoreNativeReminderSchedules();
+        showToast('تم استيراد الخزنة المشفرة والتحقق منها.');
+        return true;
+      }
+
+      // Backward compatibility: old state-only JSON backups remain importable,
+      // but are explicitly identified as plaintext and never exported again.
       const checked=window.WirdCore.validateBackup(data);
       if(!checked.valid)throw new Error(checked.error||'بيانات النسخة غير صالحة');
-      if(!confirm('سيُستبدل التقدم والأوراد الحالية بمحتوى النسخة المستوردة. تُنشأ نقطة رجوع ويُتحقق من الحفظ قبل اعتمادها. هل تتابع؟'))return;
-
-      await withStorageLock(async()=>{
+      if(!confirm('تحذير: هذه نسخة قديمة غير مشفرة وتحتوي حالة التطبيق فقط، ولا تشمل تقدم الإحياء أو المؤقت. تجنب مشاركتها أو حفظها في مكان عام. هل تريد استيرادها داخل الخزنة المشفرة الحالية؟'))return;
+      const imported=await withStorageLock(async()=>{
         const storeStatus=stateStore.getStatus();
-        if(storeStatus.blocked && !storeStatus.recoverable && !startupCorrupt){
-          document.getElementById('backupStatus').textContent='الاستيراد متوقف؛ توجد معاملة استرداد غير قابلة للتحقق. احتفظ ببيانات المتصفح.';
+        if(storeStatus.blocked&&!storeStatus.recoverable&&!startupCorrupt){
+          document.getElementById('backupStatus').textContent='الاستيراد متوقف؛ توجد معاملة استرداد غير قابلة للتحقق. احتفظ بالبيانات الحالية.';
           return false;
         }
-        if(storeStatus.blocked && storeStatus.recoverable){
+        if(storeStatus.blocked&&storeStatus.recoverable){
           const recovery=stateStore.recoverPersistence();
           if(!recovery.ok){
             document.getElementById('backupStatus').textContent='تعذرت إعادة محاولة الاسترداد: '+recovery.error;
             return false;
           }
         }
-        // Re-read under the shared lock. When the main value is corrupt,
-        // load() first preserves it in the corrupt-data key before allowing
-        // this user-confirmed import to replace the active state.
         const latest=stateStore.load(defaultState);
         if(latest.corruptArchiveConflict){
           setLoadedState(latest);
-          document.getElementById('backupStatus').textContent=latest.notice||'توجد ملفات فساد محفوظة لم نتمكن من أرشفة الحالة الحالية دون استبدال بيانات سابقة؛ أوقفنا الاستيراد.';
+          document.getElementById('backupStatus').textContent=latest.notice||'تعذر أرشفة الحالة التالفة دون استبدال بيانات سابقة.';
           return false;
         }
-        if(latest.blocked && !latest.corrupt){
+        if(latest.blocked&&!latest.corrupt||!latest.persistent&&!latest.corrupt){
           setLoadedState(latest);
-          document.getElementById('backupStatus').textContent='تعذر التحقق من الحالة قبل الاستيراد: '+(latest.notice||'التخزين محظور.');
-          return false;
-        }
-        if(!latest.persistent && !latest.corrupt){
-          setLoadedState(latest);
-          document.getElementById('backupStatus').textContent='تعذر التحقق من سلامة التخزين قبل الاستيراد؛ لم نغيّر البيانات.';
+          document.getElementById('backupStatus').textContent='تعذر التحقق من التخزين قبل الاستيراد؛ لم نغيّر البيانات.';
           return false;
         }
         setLoadedState(latest);
@@ -1018,22 +1047,30 @@ async function importBackup(file){
         if(!result.ok){
           document.getElementById('backupStatus').textContent=result.rolledBack
             ?'فشل الاستيراد وأُعيدت الحالة السابقة بعد التحقق.'
-            :'فشل الاستيراد؛ تعذّر تأكيد التراجع. احتفظ ببيانات المتصفح ولا تمسحها.';
+            :'فشل الاستيراد؛ تعذر تأكيد التراجع. بقيت الخزنة في وضع الحماية.';
           return false;
         }
         state=result.state;startupNotice='';startupCorrupt=false;startupBlocked=false;
+        activeTab=state.activeTab||'today';
         render();
-        document.getElementById('backupStatus').textContent='تم الاستيراد والتحقق من القراءة الراجعة. '+(checked.migrated?'حُدّثت بنية النسخة القديمة.':'');
-        if(window.WirdNativeReminders&&window.WirdNativeReminders.isNative())void restoreNativeReminderSchedules();
-        showToast('تم استيراد النسخة والتحقق منها.');
         return true;
       });
-    }catch(error){document.getElementById('backupStatus').textContent='تعذر الاستيراد: '+error.message;}
-    finally{document.getElementById('importData').value='';}
+      if(imported){
+        document.getElementById('backupStatus').textContent='استُوردت النسخة القديمة غير المشفرة إلى الخزنة الجديدة، مع الإبقاء على تقدم الإحياء والمؤقت الحاليين.';
+        showToast('تم استيراد حالة التطبيق القديمة إلى الخزنة المشفرة.');
+      }
+      return imported;
+    }catch(error){
+      document.getElementById('backupStatus').textContent='تعذر الاستيراد: '+error.message;
+      return false;
+    }finally{
+      document.getElementById('importData').value='';
+    }
   };
-  reader.onerror=()=>{document.getElementById('backupStatus').textContent='تعذرت قراءة الملف المحدد.';document.getElementById('importData').value='';};
+  reader.onerror=()=>{document.getElementById('backupStatus').textContent='تعذرت قراءة ملف النسخة.';document.getElementById('importData').value='';};
   reader.readAsText(file);
 }
+
 async function bootWirdApp(){
   await vault.ready;
   const booted=await withStorageLock(async()=>{
