@@ -490,8 +490,8 @@
         const legacy = readLegacy();
         verifyLegacyCovered(legacy, data);
         committed = cloneMap(data);
-        opened = true;
         removeLegacyAfterVerified(legacy);
+        opened = true;
         return;
       }
       const legacy = readLegacy();
@@ -522,9 +522,9 @@
         data = cloneMap(openedMap);
         committed = cloneMap(data);
         committedEnvelope = envelope;
-        opened = true;
         ensurePwaVaultMarker();
         removeLegacyAfterVerified(legacy);
+        opened = true;
         return;
       }
 
@@ -554,9 +554,9 @@
       data = cloneMap(initial);
       committed = cloneMap(initial);
       committedEnvelope = readBack;
-      opened = true;
       ensurePwaVaultMarker();
       removeLegacyAfterVerified(legacy);
+      opened = true;
     }
 
     async function initialize() {
