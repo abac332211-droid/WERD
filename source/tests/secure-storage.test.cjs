@@ -64,6 +64,19 @@ test('Android storage adapter persists all WERD keys and removes legacy values o
   assert.equal(legacy.getItem('unrelated.key'), 'leave untouched');
 });
 
+test('native Android without the Keystore plugin fails closed instead of falling back to PWA storage', async () => {
+  const legacy = new MemoryStorage({ 'wird.app.state.v1': '{"theme":"dark"}' });
+  const store = SecureStorage.createSecureStorage({
+    env: { crypto: webcrypto, WirdNativeBridge: { isNative: true, platform: 'android' } },
+    crypto: webcrypto,
+    legacyStorage: legacy
+  });
+
+  await assert.rejects(store.ready, /إضافة التخزين الآمن غير موجودة/);
+  assert.equal(store.isOpen, false);
+  assert.equal(legacy.getItem('wird.app.state.v1'), '{"theme":"dark"}');
+});
+
 test('failed first migration keeps every legacy value and does not report the vault open', async () => {
   const legacy = new MemoryStorage({ 'wird.app.state.v1': '{"schemaVersion":4}' });
   const backend = nativeBackend();
