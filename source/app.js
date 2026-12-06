@@ -1252,7 +1252,7 @@ window.addEventListener('appinstalled',()=>showToast('تم تثبيت وِرد �
 window.addEventListener('hashchange',()=>switchTab(location.hash.replace('#',''),false));
 window.addEventListener('focus', () => { void refreshStoreFromAnotherWindow(); void maybeRemind(); void tickSessionTimer(false); syncSessionTimerTicker(); });
 document.addEventListener('visibilitychange', () => { void refreshStoreFromAnotherWindow(); void maybeRemind(); tickSessionTimer(false); syncSessionTimerTicker(); });
-window.addEventListener('storage',event=>{if(event.key===STORAGE_KEY||event.key==='wird.app.state.saveInProgress.v1'||event.key==='wird.app.importInProgress.v1')void refreshStoreFromAnotherWindow();if(event.key===SESSION_TIMER_KEY)void refreshSessionTimerFromAnotherWindow();});
+window.addEventListener('wird:secure-storage-updated',()=>{void refreshStoreFromAnotherWindow();void refreshSessionTimerFromAnotherWindow();});
 
 // تسجيل التخزين المؤقت للعمل دون اتصال عند تشغيل التطبيق عبر HTTPS أو localhost.
 if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')){
