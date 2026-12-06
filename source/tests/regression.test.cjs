@@ -1712,6 +1712,8 @@ test('encrypted storage is loaded before the app and Android build applies Keyst
   assert.ok(androidWorkflow.indexOf('npx cap sync android') < androidWorkflow.indexOf('configure-android-security.py'));
   assert.ok(androidWorkflow.indexOf('configure-android-security.py') < androidWorkflow.indexOf('assembleDebug'));
   assert.match(configure, /allowBackup.*false/);
+  assert.match(configure, /minSdkVersion/);
+  assert.match(configure, /23/);
   assert.match(configure, /wird_data_extraction_rules/);
   assert.match(java, /AndroidKeyStore/);
   assert.match(java, /AES\/GCM\/NoPadding/);
