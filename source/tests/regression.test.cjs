@@ -1318,3 +1318,117 @@ test('failed snapshot read does not delete prior keys and locks future save/impo
   assert.equal(setup.store.save(sampleState()).blocked, true);
   assert.equal(setup.store.importState(sampleState()).blocked, true);
 });
+
+
+test('ordinary save journal restores the exact previous state when a fresh store starts after an unverified rollback', () => {
+  const setup = seededTransactionStore({
+    failWrites: [
+      { key: WirdCore.DEFAULT_KEYS.main, count: 1, mode: 'mutate-then-throw' },
+      { key: WirdCore.DEFAULT_KEYS.main, count: 2, mode: 'throw' }
+    ]
+  });
+  const failed = setup.store.save(sampleState({ theme: 'dark' }));
+  assert.equal(failed.ok, false);
+  assert.equal(failed.status, 'save_failed_rollback_unverified');
+  assert.equal(failed.blocked, true);
+  assert.equal(setup.storage.peek(WirdCore.DEFAULT_KEYS.saveMarker), 'prepared');
+  assert.ok(setup.storage.peek(WirdCore.DEFAULT_KEYS.preSave));
+
+  // Simulate a full app/process restart: only durable storage is shared.
+  const restartedStore = storeFor(setup.storage);
+  const loaded = restartedStore.load(() => sampleState({ theme: 'dark' }));
+  assert.equal(loaded.blocked, false);
+  assert.equal(loaded.persistent, true);
+  assert.equal(loaded.recovered, true);
+  assert.equal(loaded.state.theme, 'light');
+  assert.equal(setup.storage.peek(WirdCore.DEFAULT_KEYS.main), setup.main);
+  assert.equal(setup.storage.peek(WirdCore.DEFAULT_KEYS.backup), setup.backup);
+  assert.equal(setup.storage.peek(WirdCore.DEFAULT_KEYS.saveMarker), null);
+  assert.equal(setup.storage.peek(WirdCore.DEFAULT_KEYS.preSave), null);
+});
+
+test('a second cold start can retry durable recovery after the first restart cannot restore storage', () => {
+  const setup = seededTransactionStore({
+    failWrites: [
+      { key: WirdCore.DEFAULT_KEYS.main, count: 1, mode: 'mutate-then-throw' },
+      { key: WirdCore.DEFAULT_KEYS.main, count: 2, mode: 'throw' },
+      { key: WirdCore.DEFAULT_KEYS.main, count: 3, mode: 'throw' }
+    ]
+  });
+  const failed = setup.store.save(sampleState({ theme: 'dark' }));
+  assert.equal(failed.blocked, true);
+
+  const firstRestart = storeFor(setup.storage);
+  const blocked = firstRestart.load(() => sampleState({ theme: 'dark' }));
+  assert.equal(blocked.blocked, true);
+  assert.equal(firstRestart.getStatus().recoverable, true);
+  assert.equal(setup.storage.peek(WirdCore.DEFAULT_KEYS.saveMarker), 'prepared');
+
+  const secondRestart = storeFor(setup.storage);
+  const recovered = secondRestart.load(() => sampleState({ theme: 'dark' }));
+  assert.equal(recovered.blocked, false);
+  assert.equal(recovered.recovered, true);
+  assert.equal(recovered.state.theme, 'light');
+  assert.equal(setup.storage.peek(WirdCore.DEFAULT_KEYS.main), setup.main);
+  assert.equal(setup.storage.peek(WirdCore.DEFAULT_KEYS.saveMarker), null);
+});
+
+test('manual recovery retries a durable prepared transaction without requiring another reload', () => {
+  const setup = seededTransactionStore({
+    failWrites: [
+      { key: WirdCore.DEFAULT_KEYS.main, count: 1, mode: 'mutate-then-throw' },
+      { key: WirdCore.DEFAULT_KEYS.main, count: 2, mode: 'throw' },
+      { key: WirdCore.DEFAULT_KEYS.main, count: 3, mode: 'throw' }
+    ]
+  });
+  setup.store.save(sampleState({ theme: 'dark' }));
+
+  const restartedStore = storeFor(setup.storage);
+  const blocked = restartedStore.load(() => sampleState({ theme: 'dark' }));
+  assert.equal(blocked.blocked, true);
+
+  const recovered = restartedStore.recoverPersistence();
+  assert.equal(recovered.ok, true);
+  assert.equal(recovered.recovered, true);
+  assert.equal(recovered.state.theme, 'light');
+  assert.equal(restartedStore.getStatus().persistent, true);
+  assert.equal(restartedStore.getStatus().recoverable, false);
+  assert.equal(setup.storage.peek(WirdCore.DEFAULT_KEYS.saveMarker), null);
+});
+
+test('committed save journal keeps the verified new state and only finishes cleanup after restart', () => {
+  const previous = JSON.stringify(sampleState({ theme: 'light' }));
+  const committed = JSON.stringify(sampleState({ theme: 'dark' }));
+  const snapshot = JSON.stringify({ main: previous, backup: previous });
+  const storage = transactionalFaultStorage({
+    [WirdCore.DEFAULT_KEYS.main]: committed,
+    [WirdCore.DEFAULT_KEYS.backup]: previous,
+    [WirdCore.DEFAULT_KEYS.preSave]: snapshot,
+    [WirdCore.DEFAULT_KEYS.saveMarker]: 'committed'
+  });
+  const store = storeFor(storage);
+  const loaded = store.load(() => sampleState());
+  assert.equal(loaded.blocked, false);
+  assert.equal(loaded.recovered, true);
+  assert.equal(loaded.state.theme, 'dark');
+  assert.equal(storage.peek(WirdCore.DEFAULT_KEYS.main), committed);
+  assert.equal(storage.peek(WirdCore.DEFAULT_KEYS.saveMarker), null);
+  assert.equal(storage.peek(WirdCore.DEFAULT_KEYS.preSave), null);
+});
+
+test('prepared save marker with missing snapshot fails closed and does not overwrite either data key', () => {
+  const main = JSON.stringify(sampleState({ theme: 'dark' }));
+  const backup = JSON.stringify(sampleState({ theme: 'light' }));
+  const storage = transactionalFaultStorage({
+    [WirdCore.DEFAULT_KEYS.main]: main,
+    [WirdCore.DEFAULT_KEYS.backup]: backup,
+    [WirdCore.DEFAULT_KEYS.saveMarker]: 'prepared'
+  });
+  const store = storeFor(storage);
+  const loaded = store.load(() => sampleState());
+  assert.equal(loaded.blocked, true);
+  assert.equal(store.getStatus().persistent, false);
+  assert.equal(store.getStatus().recoverable, false);
+  assert.equal(storage.peek(WirdCore.DEFAULT_KEYS.main), main);
+  assert.equal(storage.peek(WirdCore.DEFAULT_KEYS.backup), backup);
+});
