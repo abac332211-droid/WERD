@@ -1,39 +1,42 @@
-# Roadmap — WERD 1.5.0+
+# خارطة طريق وِرد 1.5.0 وما بعدها
 
-## Product boundary
+## حدود المنتج ومصادر المحتوى
 
-The only religious-content source is *Ihya Ulum al-Din*, specifically the available excerpt of “Kitab Tartib al-Awrad fi al-Awqat wa Tafsil Ihya al-Layl”. No outside adhkar catalog or devotional source is to be integrated.
+- أذكار الصباح والمساء مصدرها الوحيد «الورد اللطيف» للإمام عبد الله بن علوي الحداد، مع نص مستقل للصباح وآخر للمساء.
+- قسم أوراد *إحياء علوم الدين* مستقل ولا يختلط بأذكار الصباح والمساء.
+- مقتطف PDF للإحياء غير متوفر في موارد الفرع، وحقوق إعادة توزيعه غير مثبتة؛ لذلك لا يُضمّن أو يُتاح للتنزيل.
+- القرآن يُقرأ في المصحف؛ حقول المتابعة القديمة محفوظة للتوافق ولا تعرضها الواجهة.
+- الأوراد الشخصية والمسبحة ومؤقت الجلسة أدوات يدخل المستخدم بياناتها بنفسه.
+- مشروع Muhasabah مثال بصري فقط؛ لم تُنقل منه شفرة أو محتوى أو منطق تخزين.
 
-The Muhasabah repository is a visual example only. No feature, content, source code, state model or accountability workflow is to be transferred from it.
+## نطاق كتالوج الإحياء الحالي
 
-## Current Ihya scope
+- سبعة أوراد للنهار، وأربعة أوراد معتادة لليل، وورد النوم بصورة مستقلة.
+- الكلمات العشر للذكر المكرر مع إرشاد التكرار المرن وفق الموضع المشار إليه.
+- السياق الخاص بما قبل إقامة فريضة الصبح دون تعميمه على جميع الأوقات.
+- مراتب إحياء الليل السبع بوصفها أوصافًا لا نقاطًا أو تصنيفات للمستخدم.
+- مراجع للصفحات المطبوعة وصفحات PDF؛ فحص الإزاحة الحسابي لا يغني عن رؤية المصدر ومراجعته.
 
-- Seven daytime awrad, four ordinary night awrad, and sleep wird separately.
-- Ten repeated phrases with flexible repetition guidance as worded in the source.
-- Contextual pre-Fajr routine, not generalized to all morning adhkar.
-- Seven night revival ranks as descriptive options, never scores.
-- Printed-page and PDF-page references for every content record.
+## المراحل التالية
 
-## Next phases
-
-| Phase | Deliverable | Acceptance gate |
+| المرحلة | المخرج | بوابة القبول |
 |---|---|---|
-| A | Full source edition identification | Obtain reliable edition title and publishing metadata; do not infer missing fields |
-| B | Complete referenced sections | Obtain the relevant *Ihya* pages for Kitab al-Da'awat and Kitab al-Taharah; no substitute sources |
-| C | Scholarly transcription review | Review exact words, context, counts and chronology against page images |
-| D | Usability refinement | Improve day/night/sleep navigation, search and font controls without adding devotional material |
-| E | Personal utilities | Preserve user-authored awrad, misbahah and session timer without attributing them to the author |
-| F | Persistence review | Test save failures, rollback failures, corrupted state, import size and actual dates |
-| G | Browser/PWA review | Test RTL rendering, keyboard/screen reader access, offline launch and cache upgrade |
-| H | Android review | Build Debug APK, inspect its assets, install on a real device and test reminders/restart |
-| I | Stable release | Close all source, data, device and documentation gates before merging or publishing |
+| A | تحديد طبعة الإحياء | إثبات عنوان الطبعة والناشر والمحقق؛ لا تخمين |
+| B | استكمال الإحالات | توفير صفحات كتاب الدعوات وكتاب الطهارة من الإحياء نفسه |
+| C | المراجعة العلمية | مراجع مستقل يقابل الألفاظ والأعداد والسياق على صور الصفحات |
+| D | تحسين الاستخدام | تنقل أوضح بين النهار والليل والنوم، دون إضافة محتوى تعبدي |
+| E | الأدوات الشخصية | حفظ الأوراد الشخصية والمسبحة والمؤقت دون نسبة محتواها للمؤلف |
+| F | سلامة التخزين | اختبارات القفل والتزامن والانقطاع والتلف والاستيراد والنسخ |
+| G | مراجعة المتصفح/PWA | RTL والوصولية والعمل دون اتصال وترقية Cache |
+| H | مراجعة Android | بناء Debug وفحص الأصول ثم اختبار الهاتف في آخر مرحلة ميدانية |
+| I | إصدار مستقر | إغلاق بوابات المصدر والبيانات والجهاز والتوثيق وبناء إنتاجي موقع |
 
-## Non-negotiable rules
+## قواعد لا تتغير
 
-1. A text match does not prove the accompanying count or time.
-2. OCR is only a search aid; accepted text must be checked on page images.
-3. Do not complete a cited passage from a different book or from memory.
-4. Do not invent fixed clock times for zawal, midnight or other time events.
-5. Personal counters and user-entered text never imply religious merit or attribution.
-6. Retain legacy state only for non-destructive migration; do not render removed features.
-7. Do not claim production readiness from CI or a Debug APK alone.
+1. تشابه النص لا يثبت العدد أو وقت الأداء.
+2. OCR أداة بحث فقط؛ النص المقبول يقابل على صورة الصفحة.
+3. لا تُستكمل إحالة من كتاب آخر أو من الذاكرة.
+4. لا تُخترع ساعات ثابتة للزوال أو منتصف الليل.
+5. العداد الشخصي لا يدل على فضل أو قبول.
+6. تُبقى حقول الحالة القديمة للترحيل غير المتلف ما دامت لازمة للاستعادة.
+7. لا تعني نجاحات CI أن المنتج جاهز للإنتاج أو أن اختبار الهاتف قد تم.

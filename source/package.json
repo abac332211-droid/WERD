@@ -2,7 +2,7 @@
   "name": "wird-adhkar-quran",
   "version": "1.5.0",
   "private": true,
-  "description": "Arabic local-first PWA with selectable morning/evening adhkar sources, Ihya awrad and personal user tools",
+  "description": "Arabic local-first PWA for the Haddad morning/evening wird, separate Ihya awrad, and personal user tools",
   "scripts": {
     "test": "node --test tests/*.test.cjs",
     "check": "node --check state-core.js && node --check adhkar-source-core.js && node --check ihya-awrad-core.js && node --check ihya-awrad-ui.js && node --check awrad-core.js && node --check session-core.js && node --check native-bridge-entry.mjs && node --check reminder-core.js && node --check native-reminders.js && node --check app.js && node --check sw.js",

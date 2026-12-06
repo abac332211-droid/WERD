@@ -1,51 +1,50 @@
-# WERD — Implementation Status
+# WERD — حالة التنفيذ
 
-**Integration branch:** `integration/ihya-1.5.0`  
-**Verified application head:** `96e0a7fb60122f757535f7e6c84cefe018292d8c`  
-**Main baseline:** `a4e3f4e748f5b0bd539b16b72c87dabb18c56cf7` (unchanged)  
-**Review PR:** https://github.com/abac332211-droid/WERD/pull/5 (open, draft, not merged)  
-**Status:** Source verification, PWA package and Android Debug build passed on the verified application head. Real-device and scholarly gates remain open.
+**فرع التكامل:** `integration/ihya-1.5.0`  
+**رأس الفرع الحالي والمختبَر:** `67570ad020942a9d884ff71e99a4ed088868d45e`  
+**main:** `402a2d5f4f5d15c0951ef59290bd7f0542472e47` — لم يتغير.  
+**PR #5:** مفتوح ومسودة وغير مدمج.  
+**الحالة:** اجتازت الاختبارات والبناء الآليان؛ الاختبارات الميدانية والمراجعة العلمية لا تزالان مفتوحتين.
 
-## Fixes from the comprehensive audit
+## إصلاحات التدقيق
 
-- **A-01 Quran plan:** unchanged page/day values are a no-op; they do not write, reset logs or change plan start. Actual plan changes require confirmation.
-- **A-02 State store:** exact raw main/backup rollback read-back, explicit rollback status, session write lock when restore cannot be proved, and an explicit recovery method. Mock storage covers write/read faults and absent keys.
-- **A-03 Ihya backup size:** unified 8 MiB import/export maximum, checked against actual final Blob size; no silent truncation. Automated round-trip tests include 731 and 10,000 daily records.
-- **A-04 Ihya import:** explicit replacement confirmation, separately stored verified pre-import snapshot, post-write verification and a visible undo action. The undo transaction is tested; a dedicated module-reload test remains to be added.
-- **A-05 Empty/corrupt storage:** missing key is first run; empty string and malformed JSON are corruption and block writes/exports.
-- **A-06 Completion dates:** future completion records rejected for Quran and Ihya; future Quran plan start is still permitted. Calendar-day calculations use date ordinals and are tested across time zones and DST transitions.
-- **A-07 Save messages:** Quran UI reports success only after store verification; failure re-renders the persisted state and does not show a success toast.
-- **A-08 Service worker:** required and optional App Shell assets split; required failure prevents install and retains the old cache. The automated test simulates failures; real-browser verification remains pending.
-- **A-09 PWA workflow:** moved to root `.github/workflows/verify-pwa.yml`; installs/verifies from `source`, builds the browser bridge, creates and validates a ZIP and uploads an artifact.
-- **A-10 Timer:** monotonic `performance.now()` for live measurement, nominal one-second checkpoints, and restore-to-paused at the last measured checkpoint. Time while the process is closed is never invented; time since the last successful checkpoint may not be counted if the process stops unexpectedly.
-- **A-11 Catalog and Quran:** production catalog validation and tests for group sizes, IDs, references, special Fajr context, future dates and DST-safe calendar math.
+- **A-01 — خطة القرآن القديمة:** حفظ القيم نفسها لا يكتب ولا يمسح السجل؛ تغيير الخطة يتطلب تأكيدًا.
+- **A-02 — مخزن الحالة:** التراجع يتحقق من القيم الخام السابقة، وعند تعذر إثباته تُحظر الكتابة حتى الاسترداد الصريح.
+- **A-03 — النسخ الاحتياطية:** حد موحد 8 MiB لتقدم الإحياء في الاستيراد والتصدير، بفحص الحجم الفعلي دون إسقاط السجلات.
+- **A-04 — استيراد الإحياء:** تأكيد الاستبدال، ونسخة ما قبل الاستيراد، وكتابة متحققة، وتراجع صريح.
+- **A-05 — التخزين التالف:** المفتاح الغائب يختلف عن النص الفارغ أو JSON غير الصالح؛ لا تُعامل البيانات التالفة على أنها أول تشغيل.
+- **A-06 — التواريخ:** رفض سجلات الإنجاز المستقبلية والتحقق من التاريخ التقويمي؛ وحساب الأيام لا يعتمد على فروق التوقيت الصيفي بصورة خاطئة.
+- **A-07 — رسائل النجاح:** لا تعرض الواجهة نجاحًا قبل نجاح الحفظ والتحقق منه.
+- **A-08 — App Shell:** الموارد الأساسية والاختيارية مفصولة؛ فشل مورد أساسي يمنع تثبيت Cache ناقص.
+- **A-09 — CI للويب:** Workflow PWA في المسار الجذري، ويجمع ZIP ويفحصه ويرفعه.
+- **A-10 — المؤقت:** قياس الزمن الحي بساعة monotonic ونقاط حفظ دورية؛ يستعاد المؤقت متوقفًا عند آخر نقطة مؤكدة، دون اختلاق مدة الإغلاق.
+- **A-11 — الكتالوج:** تحقق مباشر من بنية كتالوج الإحياء ومجموعاته وإحالات الصفحات والسياقات الخاصة.
 
-## Latest verification evidence
+## تحسينات سلامة البيانات
 
-- [Verify/PWA run 47271931008](https://github.com/abac332211-droid/WERD/actions/runs/47271931008): successful on application head `96e0a7f`.
-- Node tests: **103 passed, 0 failed**.
-- SHA-256 manifest: **37/37 verified** against the exact PR head.
-- PWA ZIP: passed archive test and uploaded as Artifact ID `15811112504`.
-- Inner PWA ZIP SHA-256: `36233b39b28ae5d72e8059f6c4f11ccbf9c19491ebb1f6e7d6540d3d3951789f`.
-- [PWA Artifact](https://github.com/abac332211-droid/WERD/actions/runs/47271931008/artifacts/15811112504).
+- قفل Web Locks مشترك بين الحالة الرئيسية وتقدم الإحياء ومؤقت الجلسة. رفض آمن للكتابة عند غياب القفل.
+- سجل معاملة دائم لتقدم الإحياء، مع تعافٍ بعد الانقطاع والتحقق من القراءة الراجعة.
+- مقارنة النسخة المقروءة قبل الكتابة تمنع نافذة قديمة من تجاوز تحديث نافذة أخرى.
+- ملف المؤقت التالف لا يُستبدل إلا بإجراء إعادة تهيئة صريح وبعد تأكيد المستخدم.
+- أرشيفان منفصلان لعينات فساد الحالة الرئيسية؛ امتلاؤهما أو فشل التحقق يوقف الاسترداد والاستيراد بدل إتلاف عينات سابقة.
+- مفاتيح وحقول التوافق القديمة باقية للقراءة والترحيل والاستعادة؛ إيقاف الواجهة لا يحذف بيانات المستخدم.
 
-## Android Debug evidence
+## أحدث أدلة CI
 
-- [Android Debug run 47271931061](https://github.com/abac332211-droid/WERD/actions/runs/47271931061) passed on the same application head `96e0a7f`.
-- Artifact ID `15810982843`; [download artifact](https://github.com/abac332211-droid/WERD/actions/runs/47271931061/artifacts/15810982843).
-- Extracted APK: 3,922,216 bytes; SHA-256 `a091d9dc28d3dc508054b52986e9b6838b6db1bac1a163935919eb3e2b37c269`.
-- Artifact ZIP: 3,536,959 bytes; SHA-256 `b3a595f893da2f1beec3838dc6a91223e8d14a5d0c0a30b72fdbf340fd06ad76`.
-- Both ZIP integrity checks passed. This is a Debug APK, not a signed production release.
+- [PWA run 47678460273](https://github.com/abac332211-droid/WERD/actions/runs/47678460273): نجاح.
+- [Android Debug run 47678460314](https://github.com/abac332211-droid/WERD/actions/runs/47678460314): نجاح.
+- الاختبارات: **126/126**.
+- بصمات SHA-256: **40/40**.
+- PWA Artifact ID: `16000201071`، الحجم 390,049 بايت.
+- Android Debug Artifact ID: `15999089875`، الحجم 3,829,790 بايت.
 
-## Remaining field/scientific gates
+## ما بقي قبل الاعتماد النهائي
 
-1. Install on a physical Android device; verify RTL, navigation, persistence, import/export and restart.
-2. Test notifications after app closure and device reboot.
-3. Test PWA in a real browser: offline start, cache upgrade and restored data.
-4. Complete independent scholarly review of wording, counts, contexts and page references.
-5. Supply the source pages for Kitab al-Da'awat and Kitab al-Taharah from the same Ihya edition.
-6. Verify edition, publisher and editor from the book itself; do not infer missing bibliographic metadata.
-7. Produce a signed production build.
-8. Add an explicit test that reloads the Ihya UI module after a successful import and compares restored state with persisted bytes.
+1. اختبار PWA على متصفح حقيقي: التشغيل دون اتصال، ترقية Cache، واستعادة البيانات.
+2. اختبار الوصولية: لوحة المفاتيح وقارئات الشاشة والتباين والتكبير.
+3. مراجعة مستقلة للنصوص والأعداد والسياقات وبيانات الطبعة.
+4. التحقق من حقوق PDF الإحياء قبل توفيره أو توزيعه؛ حاليًا هو غير موجود في موارد الفرع ولا يدخل في الحزم.
+5. اختبار APK على هاتف فعلي في آخر مرحلة ميدانية: RTL والتنقل والتخزين والاستيراد والتصدير والإغلاق القسري وإعادة التشغيل والتذكيرات.
+6. إنشاء بناء إنتاجي موقع.
 
-CI success does not replace physical-device or scholarly review. PR #5 remains draft and must not be merged yet.
+لا تُفسّر نتائج CI على أنها اختبار جهاز أو مراجعة شرعية. لا يُدمج PR #5 ولا يُغيّر `main` قبل إغلاق البوابات.
