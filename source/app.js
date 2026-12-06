@@ -15,19 +15,14 @@ const defaultState = () => ({
 });
 let storageLockHeld = false;
 const STORAGE_LOCK_NAME = 'wird-storage-coordinator-v1';
-const unavailableStorage = {
-  getItem(){throw new Error('localStorage unavailable');},
-  setItem(){throw new Error('localStorage unavailable');},
-  removeItem(){throw new Error('localStorage unavailable');}
-};
-let storageBackend;
-try { storageBackend = window.localStorage; } catch (_) { storageBackend = unavailableStorage; }
+const vault = window.WirdVault;
+const storageBackend = vault.storage;
 const stateStore = window.WirdCore.createStore(storageBackend, {keys:{main:STORAGE_KEY},isLockHeld:()=>storageLockHeld});
-const startupState = stateStore.load(defaultState);
-let startupBlocked = !!startupState.blocked;
-let startupCorrupt = !!startupState.corrupt;
-let startupNotice = startupState.notice || '';
-let state = startupState.state;
+let startupState = null;
+let startupBlocked = false;
+let startupCorrupt = false;
+let startupNotice = '';
+let state = defaultState();
 let activeTab = state.activeTab || 'today';
 let installPrompt = null;
 let toastTimer = null;
@@ -39,7 +34,7 @@ let sessionTimerStoredRaw = null;
 let sessionTimerNeedsRecoveryPersist = false;
 let sessionTimerPersistenceBlocked = false;
 let sessionTimerStorageUnreadable = false;
-let sessionTimerState = restoreSessionTimer();
+let sessionTimerState = SessionCore.createSession();
 let sessionTimerInterval = null;
 let awradSelectedDate = todayKey();
 let awradFilter = 'all';
@@ -63,11 +58,26 @@ async function withStorageLock(callback,ifAvailable=false){
     return await locks.request(STORAGE_LOCK_NAME,{mode:'exclusive',ifAvailable},async lock=>{
       if(!lock){showToast('توجد عملية حفظ في نافذة أخرى؛ لم ننفذ التغيير. أعد المحاولة بعد انتهائها.');return false;}
       storageLockHeld=true;
-      try{return await callback();}
-      finally{storageLockHeld=false;}
+      try{
+        await vault.reload();
+        const result=await callback();
+        if(!await vault.flush()){
+          try{
+            await vault.reload();
+            const latest=stateStore.load(defaultState);
+            setLoadedState(latest);
+            activeTab=state.activeTab||'today';
+            sessionTimerState=restoreSessionTimer();
+            render();
+          }catch(_){}
+          showToast('تعذر تثبيت المعاملة المشفرة في IndexedDB؛ أُعيد العرض إلى آخر حالة مؤكدة ولم نعلن نجاح التغيير.');
+          return false;
+        }
+        return result;
+      }finally{storageLockHeld=false;}
     });
   }catch(error){
-    showToast('تعذر الحصول على قفل التخزين المشترك؛ لم ننفذ أي كتابة.');
+    showToast('تعذر الحصول على قفل التخزين المشترك أو إعادة قراءة الخزنة؛ لم ننفذ أي كتابة.');
     return false;
   }
 }
@@ -1024,7 +1034,17 @@ async function importBackup(file){
   reader.onerror=()=>{document.getElementById('backupStatus').textContent='تعذرت قراءة الملف المحدد.';document.getElementById('importData').value='';};
   reader.readAsText(file);
 }
-// التنقل والأحداث
+async function bootWirdApp(){
+  await vault.ready;
+  const booted=await withStorageLock(async()=>{
+    startupState=stateStore.load(defaultState);
+    setLoadedState(startupState);
+    activeTab=state.activeTab||'today';
+    sessionTimerState=restoreSessionTimer();
+    return true;
+  });
+  if(!booted||!vault.isOpen)throw new Error('تعذر فتح الخزنة داخل قفل التخزين المشترك.');
+  // التنقل والأحداث
 
 document.addEventListener('click',event=>{
   const tab=event.target.closest('[data-tab]');
@@ -1188,7 +1208,7 @@ window.addEventListener('appinstalled',()=>showToast('تم تثبيت وِرد �
 window.addEventListener('hashchange',()=>switchTab(location.hash.replace('#',''),false));
 window.addEventListener('focus', () => { void refreshStoreFromAnotherWindow(); void maybeRemind(); void tickSessionTimer(false); syncSessionTimerTicker(); });
 document.addEventListener('visibilitychange', () => { void refreshStoreFromAnotherWindow(); void maybeRemind(); tickSessionTimer(false); syncSessionTimerTicker(); });
-window.addEventListener('storage',event=>{if(event.key===STORAGE_KEY||event.key==='wird.app.state.saveInProgress.v1'||event.key==='wird.app.importInProgress.v1')void refreshStoreFromAnotherWindow();if(event.key===SESSION_TIMER_KEY)void refreshSessionTimerFromAnotherWindow();});
+window.addEventListener('wird:vault-committed',()=>{void refreshStoreFromAnotherWindow();void refreshSessionTimerFromAnotherWindow();});
 
 // تسجيل التخزين المؤقت للعمل دون اتصال عند تشغيل التطبيق عبر HTTPS أو localhost.
 if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')){
@@ -1213,3 +1233,19 @@ if(startupBlocked&&stateStore.getStatus().recoverable){
 }
 void tickSessionTimer(false);syncSessionTimerTicker();
 if(startupNotice) setTimeout(()=>showToast(startupNotice),350);
+
+}
+
+function showVaultBootFailure(error){
+  const panel=document.createElement('section');
+  panel.setAttribute('role','alert');
+  panel.setAttribute('aria-live','assertive');
+  panel.style.cssText='max-width:620px;margin:12vh auto;padding:24px;border:1px solid #b45309;border-radius:16px;background:#fffefa;color:#263c31;direction:rtl;line-height:1.9;font-family:inherit;';
+  const heading=document.createElement('h1');
+  heading.textContent='تعذر تهيئة تطبيق وِرد';
+  const detail=document.createElement('p');
+  detail.textContent=(error&&error.message?error.message:'حدث خطأ غير متوقع.')+' لم تُحذف بياناتك ولم تُستبدل. لا تمسح بيانات التطبيق أو المتصفح؛ عالج السبب ثم أعد التحميل.';
+  panel.append(heading,detail);
+  document.body.replaceChildren(panel);
+}
+void bootWirdApp().catch(showVaultBootFailure);
