@@ -20,17 +20,14 @@
 
 ## التحقق الآلي
 
-على شجرة التطبيق وقفل التبعيات اللذين أُودعا في الرأس \`6c089ccc7015f1e5be5932417432bc12a793282d\`، بتاريخ 6 ديسمبر 2026:
+على الرأس e217bbd45219dbdb7c7a2f868f9d7766153b22fd بتاريخ 6 ديسمبر 2026:
 
-- [تشغيل التحقق الشامل 47683167498](https://github.com/abac332211-droid/WERD/actions/runs/47683167498): **نجاح**.
-- تدقيق التبعيات: **0 vulnerabilities**.
-- اختبارات Node: **126/126**؛ بصمات المصدر: **41/41 SHA-256**.
-- PWA ZIP: سليم، 391,476 بايت، SHA-256 \`cca44fb0100a40ecde48e88b8b186372b1c2e3e62022be72f342a5246d758513\`.
-- Android: Capacitor \`7.6.11\`، Local Notifications \`7.0.7\`؛ نجحت إضافة المنصة ومزامنتها وGradle \`assembleDebug\`.
-- APK Debug: 4,517,876 بايت، SHA-256 \`68532987e6fbe7cc8d6fdc2b824bc63a25fcfce80db6543b2d44a22983a80a85\`.
-- لم يثبت هذا التشغيل عمل التطبيق على هاتف فعلي، ولم ينتج APK إنتاجيًا موقعًا.
+- [PWA — run 47684142881](https://github.com/abac332211-droid/WERD/actions/runs/47684142881): نجاح؛ 0 ثغرات معلنة، 126/126 اختبارًا، و41/41 بصمة SHA-256، وفحص ZIP ورفع الأثر. Artifact ID: 16001344813.
+- [Android Debug — run 47684136886](https://github.com/abac332211-droid/WERD/actions/runs/47684136886): نجاح؛ 0 ثغرات معلنة، 126/126 اختبارًا، و41/41 بصمة، وGradle assembleDebug ناجح. Artifact ID: 16002635357.
+- إصدارات Capacitor core/android/cli: 7.6.11، وإضافة الإشعارات: 7.0.7. التبعيات المثبتة: tar 8.1.3 وglob 14.0.7 وminimatch 11.0.10.
+- Android الناتج APK Debug وليس إصدارًا إنتاجيًا موقعًا؛ ولم يُختبر على هاتف فعلي.
 
-التفاصيل وبقية حدود الاختبار في \`source/QA-REPORT.md\`.
+التفاصيل وبقية حدود الاختبار في source/QA-REPORT.md.
 
 ## حالة الخصوصية والتخزين
 
