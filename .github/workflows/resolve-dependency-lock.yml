@@ -1,18 +1,21 @@
-name: Validate WERD audited dependencies (temporary)
+name: Validate WERD secured dependency upgrade (temporary)
 on:
   push:
     branches: [integration/ihya-1.5.0]
     paths:
-      - 'source/package-lock.json'
+      - 'source/package.json'
       - '.github/workflows/resolve-dependency-lock.yml'
 permissions:
-  contents: read
+  contents: write
 jobs:
   validate:
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          ref: integration/ihya-1.5.0
+          persist-credentials: true
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
@@ -23,15 +26,19 @@ jobs:
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
+      - name: Resolve the lockfile (no lifecycle scripts)
+        working-directory: source
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install, audit, verify, and build browser bridge
         working-directory: source
         run: |
           npm ci --no-audit --no-fund
           npm audit --audit-level=high
+          npm run checksums:write
           npm run verify
           npm run build:native
-      - name: Prepare PWA package
+      - name: Prepare and validate PWA package
         shell: bash
         run: |
           set -euo pipefail
@@ -57,10 +64,23 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
-      - name: Upload validation artifacts
+      - name: Commit generated lockfile and integrity manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add source/package-lock.json source/SHA256SUMS.txt
+          if git diff --cached --quiet; then
+            echo "Lockfile and integrity manifest already current."
+          else
+            git commit -m "chore(deps): lock tested Capacitor 7 and audited transitive packages"
+            git push origin HEAD:refs/heads/integration/ihya-1.5.0
+          fi
+      - name: Upload PWA and Android validation artifacts
         uses: actions/upload-artifact@v6
         with:
-          name: werd-audited-validation
+          name: werd-capacitor-7-validation
           path: |
             release/werd-pwa.zip
             source/android/app/build/outputs/apk/debug/app-debug.apk

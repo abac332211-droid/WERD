@@ -26,7 +26,7 @@ a293d73476fcf7b39d3422f36cf2bf8c1cf92842b68c2cd030eeee3f4ad12085  ./manifest.web
 8a4acf0b00f523af4e91cc03b4122812a49080898a4ca62ca3220eb46756712f  ./native-bridge.bundle.js
 792df308b351ffecb08af2f84941506fd3afe48cb2da7f8de9ee759992a85deb  ./native-reminders.js
 0c0017c006c52e0fe7e0971266866e0e29cb5d514fe533379b059dfa381b86cc  ./package-lock.json
-7ccd777d70c4fb1e6cd49ee634643b551af5b35001115bef1c42baccbaee9267  ./package.json
+79fdaadbd15f84573a24681045921153fce99b26564331f982d8464ce4d322fe  ./package.json
 6a0a772b0307ac8b27ecaf6fdba8dd920f5b8a9a9f0cd104b46fc83ace024521  ./reminder-core.js
 6d8305e62fb7b79c891010ca253c7df0ad970aa4a62d34e71c412e86648acfaa  ./resources/al-wird-al-latif-alhaddad.pdf
 f966adf0279366f1141cc6c2c0f7e7e85eb4f239533171db4d07fb9c10defba4  ./resources/android/drawable/ic_stat_wird.xml
