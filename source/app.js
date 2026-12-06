@@ -962,7 +962,7 @@ async function exportBackup(){
     const a=document.createElement('a');a.href=url;a.download=`wird-encrypted-backup-${todayKey()}.json`;
     document.body.appendChild(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
-    document.getElementById('backupStatus').textContent='أُنشئت نسخة احتياطية مشفّرة بصيغة الحالة v4. استخدم عبارة المرور المستقلة نفسها عند استيرادها؛ لا تُحفظ العبارة داخل الملف.';
+    document.getElementById('backupStatus').textContent='أُنشئت نسخة احتياطية مشفّرة بصيغة الإصدار 4 (v4). استخدم عبارة المرور المستقلة نفسها عند استيرادها؛ لا تُحفظ العبارة داخل الملف.';
     return true;
   }catch(error){
     document.getElementById('backupStatus').textContent='تعذر إنشاء النسخة الاحتياطية المشفرة: '+error.message;
