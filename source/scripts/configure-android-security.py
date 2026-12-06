@@ -56,18 +56,18 @@ if "registerPlugin(WirdSecureStoragePlugin.class);" not in main_text:
         main_text = main_text.replace(target, "registerPlugin(WirdSecureStoragePlugin.class);\n        " + target, 1)
     else:
         if "import android.os.Bundle;" not in main_text:
-            main_text = main_text.replace(import_line, "import android.os.Bundle;\\n" + import_line, 1)
+            main_text = main_text.replace(import_line, "import android.os.Bundle;\n" + import_line, 1)
         # Recompute offsets after import insertion, then prepend the lifecycle
         # override just inside the generated BridgeActivity class.
-        class_match = re.search(r"public\\s+class\\s+MainActivity\\s+extends\\s+BridgeActivity\\s*\\{", main_text)
+        class_match = re.search(r"public\s+class\s+MainActivity\s+extends\s+BridgeActivity\s*\{", main_text)
         if not class_match:
             raise SystemExit("Could not safely patch MainActivity class declaration.")
         registration = (
-            "\\n    @Override\\n"
-            "    public void onCreate(Bundle savedInstanceState) {\\n"
-            "        registerPlugin(WirdSecureStoragePlugin.class);\\n"
-            "        super.onCreate(savedInstanceState);\\n"
-            "    }\\n"
+            "\n    @Override\n"
+            "    public void onCreate(Bundle savedInstanceState) {\n"
+            "        registerPlugin(WirdSecureStoragePlugin.class);\n"
+            "        super.onCreate(savedInstanceState);\n"
+            "    }\n"
         )
         main_text = main_text[:class_match.end()] + registration + main_text[class_match.end():]
 main_file.write_text(main_text, encoding="utf-8")
