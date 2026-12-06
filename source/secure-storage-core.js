@@ -622,7 +622,7 @@
     });
   }
 
-  return Object.freeze({
+  const api = Object.freeze({
     FORMAT,
     VERSION,
     KDF_ITERATIONS,
@@ -632,4 +632,16 @@
     createPortableEnvelope,
     openPortableEnvelope
   });
+
+  // Browser/Capacitor entry point. Node tests import the factory without
+  // creating a browser vault or prompting for a passphrase.
+  if (root && root.document && !root.WirdSecureStorage) {
+    const instance = createSecureStorage({ env: root });
+    root.WirdSecureStorage = instance;
+    // Consumers await this promise; attaching a handler also avoids an
+    // unhandled-rejection warning while the UI is still initializing.
+    instance.ready.catch(() => {});
+  }
+
+  return api;
 });
