@@ -166,7 +166,7 @@
     return JSON.parse(decoder().decode(plain));
   }
 
-  function askPassphrase(isNewVault, env) {
+  function askPassphrase(isNewVault, env, initialError) {
     const doc = env && env.document ? env.document : (root && root.document);
     if (!doc || !doc.body) return Promise.reject(new Error('لا يمكن عرض شاشة فتح الخزنة في هذه البيئة.'));
     return new Promise((resolve, reject) => {
@@ -211,6 +211,7 @@
         form.appendChild(confirmLabel);
       }
       const error = doc.createElement('p');
+      error.textContent = initialError || '';
       error.className = 'wird-secure-error';
       error.setAttribute('role', 'alert');
       const buttons = doc.createElement('div');
@@ -421,27 +422,16 @@
         vaultSalt = salt;
         return new Map();
       }
+      let previousError = '';
       while (true) {
-        const passphrase = await askPassphrase(false, env);
+        const passphrase = await askPassphrase(false, env, previousError);
         try {
           const openedVault = await decryptVault(envelope, passphrase);
           vaultKey = openedVault.key;
           vaultSalt = base64ToBytes(envelope.salt);
-          passphrase.length = 0;
           return openedVault.map;
         } catch (error) {
-          passphrase.length = 0;
-          // A wrong passphrase and a damaged authenticated record both fail closed.
-          // Show the error, but do not replace the persisted envelope with an empty one.
-          const retry = env && env.document ? env.document.createElement('p') : null;
-          if (retry) {
-            retry.textContent = error.message || 'تعذر فتح الخزنة.';
-            retry.setAttribute('role', 'alert');
-            retry.style.color = '#a12e20';
-            // The next dialog is intentionally separate, so the previous error is visible.
-            env.document.body.appendChild(retry);
-            setTimeout(() => retry.remove(), 4500);
-          }
+          previousError = 'تعذر فتح الخزنة. قد تكون عبارة المرور غير صحيحة أو ملف الخزنة تالفًا. لم نغيّر البيانات.';
           if (creating) throw error;
         }
       }
@@ -494,16 +484,11 @@
       }
 
       const legacy = readLegacy();
-      const passphrase = await askPassphrase(true, env);
-      if (passphrase.length < 12) throw new Error('عبارة المرور قصيرة؛ استخدم 12 محرفًا على الأقل.');
-      const confirmPhrase = await askPassphraseConfirm(env);
-      if (passphrase !== confirmPhrase) {
-        throw new Error('عبارتا المرور غير متطابقتين. لم تُحذف بيانات الإصدار السابق.');
-      }
+      let passphrase = await askPassphrase(true, env);
       const cryptoApi = getCrypto({ crypto: cryptoObject || env.crypto });
       vaultSalt = cryptoApi.getRandomValues(new Uint8Array(16));
       vaultKey = await deriveKey(passphrase, vaultSalt, { crypto: cryptoApi }, KDF_ITERATIONS);
-      // Strings are immutable in JavaScript; references are dropped immediately after key derivation.
+      passphrase = null;
       const initial = cloneMap(legacy);
       const record = await encryptVault(initial);
       const recordText = JSON.stringify(record);
@@ -513,7 +498,7 @@
         await idbPut(null);
         throw new Error('فشل التحقق من تخزين الخزنة الجديدة؛ بقيت بيانات الإصدار السابق كما هي.');
       }
-      const verified = await decryptVault(readBack, passphrase);
+      const verified = await decryptVaultWithCurrentKey(readBack);
       if (!equalMaps(verified.map, initial)) {
         await idbPut(null);
         throw new Error('فشل التحقق من محتويات الخزنة الجديدة؛ بقيت بيانات الإصدار السابق كما هي.');
@@ -523,12 +508,6 @@
       committedEnvelope = readBack;
       opened = true;
       removeLegacyAfterVerified(legacy);
-    }
-
-    async function askPassphraseConfirm(envArg) {
-      const doc = envArg && envArg.document ? envArg.document : (root && root.document);
-      if (!doc || !doc.body) throw new Error('لا يمكن عرض تأكيد عبارة المرور.');
-      return askPassphrase(true, envArg).then(value => value);
     }
 
     async function initialize() {
