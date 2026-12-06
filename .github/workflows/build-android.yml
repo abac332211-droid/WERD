@@ -2,7 +2,7 @@ name: Build WERD Android APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, integration/ihya-1.5.0, security/secure-storage-v1]
     paths:
       - 'source/**'
       - '.github/workflows/build-android.yml'
@@ -47,7 +47,7 @@ jobs:
         working-directory: source
         run: |
           mkdir -p web/resources
-          cp index.html styles.css state-core.js adhkar-source-core.js ihya-awrad-core.js ihya-awrad-ui.js awrad-core.js session-core.js reminder-core.js native-reminders.js native-bridge.bundle.js app.js sw.js manifest.webmanifest icon.svg icon-192.png icon-512.png web/
+          cp index.html styles.css state-core.js secure-storage-core.js adhkar-source-core.js ihya-awrad-core.js ihya-awrad-ui.js awrad-core.js session-core.js reminder-core.js native-reminders.js native-bridge.bundle.js app.js sw.js manifest.webmanifest icon.svg icon-192.png icon-512.png web/
           cp resources/al-wird-al-latif-alhaddad.pdf web/resources/
 
       - name: Add Android platform
@@ -64,6 +64,10 @@ jobs:
       - name: Sync Capacitor
         working-directory: source
         run: npx cap sync android
+
+      - name: Apply Android secure storage and backup policy
+        working-directory: source
+        run: python3 scripts/configure-android-security.py
 
       - name: Build debug APK
         working-directory: source/android
