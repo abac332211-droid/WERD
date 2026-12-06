@@ -43,6 +43,26 @@ public class WirdSecureStoragePlugin extends Plugin {
         return new AtomicFile(file);
     }
 
+    private boolean hasKeyAlias() throws Exception {
+        KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
+        keyStore.load(null);
+        return keyStore.containsAlias(KEY_ALIAS);
+    }
+
+    private void deleteKeyWhenNoStore() {
+        try {
+            AtomicFile file = getAtomicFile();
+            File base = file.getBaseFile();
+            File backup = new File(base.getPath() + ".bak");
+            if (base.exists() || backup.exists()) return;
+            KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
+            keyStore.load(null);
+            if (keyStore.containsAlias(KEY_ALIAS)) keyStore.deleteEntry(KEY_ALIAS);
+        } catch (Exception ignored) {
+            // A leftover alias is safer than touching any uncertain user data.
+        }
+    }
+
     private SecretKey getOrCreateKey(boolean mayCreate) throws Exception {
         KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
         keyStore.load(null);
@@ -66,7 +86,14 @@ public class WirdSecureStoragePlugin extends Plugin {
 
     private byte[] readPlaintext() throws Exception {
         AtomicFile file = getAtomicFile();
-        if (!file.getBaseFile().exists()) return null;
+        File base = file.getBaseFile();
+        File atomicBackup = new File(base.getPath() + ".bak");
+        if (!base.exists() && !atomicBackup.exists()) {
+            if (hasKeyAlias()) {
+                throw new IllegalStateException("The Android Keystore key exists but the encrypted data file is missing. The vault was not reset.");
+            }
+            return null;
+        }
 
         byte[] blob;
         try (FileInputStream input = file.openRead();
@@ -186,6 +213,7 @@ public class WirdSecureStoragePlugin extends Plugin {
             call.resolve(result);
         } catch (Exception error) {
             if (output != null) file.failWrite(output);
+            deleteKeyWhenNoStore();
             call.reject("تعذر حفظ مخزن Android المشفر والتحقق منه.", error);
         } finally {
             if (encrypted != null) Arrays.fill(encrypted, (byte) 0);
