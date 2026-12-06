@@ -988,6 +988,11 @@ async function importBackup(file){
         // load() first preserves it in the corrupt-data key before allowing
         // this user-confirmed import to replace the active state.
         const latest=stateStore.load(defaultState);
+        if(latest.corruptArchiveConflict){
+          setLoadedState(latest);
+          document.getElementById('backupStatus').textContent=latest.notice||'توجد ملفات فساد محفوظة لم نتمكن من أرشفة الحالة الحالية دون استبدال بيانات سابقة؛ أوقفنا الاستيراد.';
+          return false;
+        }
         if(latest.blocked && !latest.corrupt){
           setLoadedState(latest);
           document.getElementById('backupStatus').textContent='تعذر التحقق من الحالة قبل الاستيراد: '+(latest.notice||'التخزين محظور.');

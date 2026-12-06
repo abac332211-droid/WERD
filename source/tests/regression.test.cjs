@@ -1626,3 +1626,69 @@ test('backup import re-reads corrupt main state under lock before replacing it',
   assert.match(app, /if\(!latest\.persistent && !latest\.corrupt\)/);
   assert.match(app, /setLoadedState\(latest\)/);
 });
+
+
+test('a second distinct corrupt main value is archived without overwriting the first corrupt evidence', () => {
+  const first = '{first-corrupt-state';
+  const second = '{second-corrupt-state';
+  const backup = JSON.stringify(sampleState({ theme: 'dark' }));
+  const storage = new MemoryStorage({
+    [WirdCore.DEFAULT_KEYS.main]: second,
+    [WirdCore.DEFAULT_KEYS.backup]: backup,
+    [WirdCore.DEFAULT_KEYS.corrupt]: first
+  });
+  const loaded = storeFor(storage).load(() => sampleState());
+  assert.equal(loaded.recovered, true);
+  assert.equal(storage.getItem(WirdCore.DEFAULT_KEYS.corrupt), first);
+  assert.equal(storage.getItem(WirdCore.DEFAULT_KEYS.corruptArchive), second);
+  assert.equal(JSON.parse(storage.getItem(WirdCore.DEFAULT_KEYS.main)).theme, 'dark');
+});
+
+test('a third distinct corrupt main value is preserved and blocks automatic recovery/import', () => {
+  const first = '{first-corrupt-state';
+  const second = '{second-corrupt-state';
+  const third = '{third-corrupt-state';
+  const backup = JSON.stringify(sampleState({ theme: 'dark' }));
+  const storage = new MemoryStorage({
+    [WirdCore.DEFAULT_KEYS.main]: third,
+    [WirdCore.DEFAULT_KEYS.backup]: backup,
+    [WirdCore.DEFAULT_KEYS.corrupt]: first,
+    [WirdCore.DEFAULT_KEYS.corruptArchive]: second
+  });
+  const store = storeFor(storage);
+  const loaded = store.load(() => sampleState());
+  assert.equal(loaded.corrupt, true);
+  assert.equal(loaded.corruptArchiveConflict, true);
+  assert.equal(loaded.persistent, false);
+  assert.equal(storage.getItem(WirdCore.DEFAULT_KEYS.main), third);
+  assert.equal(storage.getItem(WirdCore.DEFAULT_KEYS.backup), backup);
+  assert.equal(storage.getItem(WirdCore.DEFAULT_KEYS.corrupt), first);
+  assert.equal(storage.getItem(WirdCore.DEFAULT_KEYS.corruptArchive), second);
+  const imported = store.importState(sampleState({ theme: 'light' }));
+  assert.equal(imported.ok, false);
+  assert.equal(imported.status, 'corrupt_archive_conflict');
+});
+
+test('backup import UI refuses to overwrite a third corrupt value when both evidence slots are occupied', () => {
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.match(app, /if\(latest\.corruptArchiveConflict\)/);
+  assert.match(app, /أوقفنا الاستيراد/);
+});
+
+
+test('failure to verify a corrupt evidence archive never permits primary recovery overwrite', () => {
+  const damaged = '{unarchived-damaged-primary';
+  const backup = JSON.stringify(sampleState({ theme: 'dark' }));
+  const storage = new MemoryStorage({
+    [WirdCore.DEFAULT_KEYS.main]: damaged,
+    [WirdCore.DEFAULT_KEYS.backup]: backup
+  });
+  storage.failWrite = key => key === WirdCore.DEFAULT_KEYS.corrupt;
+  const store = storeFor(storage);
+  const loaded = store.load(() => sampleState());
+  assert.equal(loaded.corruptArchiveConflict, true);
+  assert.equal(loaded.persistent, false);
+  assert.equal(storage.getItem(WirdCore.DEFAULT_KEYS.main), damaged);
+  assert.equal(storage.getItem(WirdCore.DEFAULT_KEYS.backup), backup);
+  assert.equal(storage.getItem(WirdCore.DEFAULT_KEYS.corrupt), null);
+});

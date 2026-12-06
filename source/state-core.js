@@ -19,6 +19,7 @@
     preImport: 'wird.app.preImport.v1',
     importMarker: 'wird.app.importInProgress.v1',
     corrupt: 'wird.app.state.corrupt.v1',
+    corruptArchive: 'wird.app.state.corruptArchive.v1',
     preSave: 'wird.app.preSave.v1',
     saveMarker: 'wird.app.saveInProgress.v1'
   });
@@ -400,6 +401,7 @@
     let blockedSnapshot = null;
     let blockedTransaction = null;
     let recoveryLocked = false;
+    let corruptArchiveConflict = false;
 
     function get(key) { return storage.getItem(key); }
     function put(key, value) {
@@ -710,7 +712,33 @@
 
         if (!checked.valid && raw !== null) {
           if (mayRepairStorage) {
-            try { put(keys.corrupt, raw); } catch (_) { /* preserve in-memory warning if quota blocks snapshot */ }
+            // Preserve each distinct corrupt byte sequence. Never overwrite an
+            // earlier diagnostic snapshot; if both archive slots are occupied,
+            // leave the live primary untouched and require manual intervention.
+            let archived = false;
+            try {
+              const first = get(keys.corrupt);
+              const second = get(keys.corruptArchive);
+              if (first === null) archived = put(keys.corrupt, raw);
+              else if (first === raw || second === raw) archived = true;
+              else if (second === null) archived = put(keys.corruptArchive, raw);
+            } catch (_) {
+              archived = false;
+            }
+            if (!archived) {
+              corruptArchiveConflict = true;
+              lastKnownState = normalizeState(defaults);
+              persistenceAvailable = false;
+              return {
+                state: lastKnownState,
+                notice: 'عُثر على ملف رئيسي تالف، لكن أرشيفَي الفساد محفوظان مسبقًا أو تعذر التحقق من حفظ نسخة جديدة. لم نغيّر الملف الرئيسي أو الأرشيف؛ احتفظ ببيانات المتصفح ولا تستورد نسخة فوقها قبل نسخها يدويًا.',
+                persistent: false,
+                blocked: false,
+                recovered: false,
+                corrupt: true,
+                corruptArchiveConflict: true
+              };
+            }
           }
           const backupRaw = get(keys.backup);
           const backup = parseStored(backupRaw, defaults);
@@ -884,6 +912,15 @@
           rolledBack: true, blocked: false, status: 'storage_lock_required'
         };
       }
+      if (corruptArchiveConflict) {
+        return {
+          ok: false,
+          error: 'Import is blocked because the current corrupt state could not be preserved without replacing an earlier corrupt archive.',
+          rolledBack: false,
+          blocked: true,
+          status: 'corrupt_archive_conflict'
+        };
+      }
       if (recoveryLocked || blockedSnapshot) {
         return {
           ok: false,
@@ -955,7 +992,7 @@
     function getStatus() {
       return {
         persistent: persistenceAvailable,
-        blocked: recoveryLocked || !!blockedSnapshot || !persistenceAvailable,
+        blocked: recoveryLocked || !!blockedSnapshot || !persistenceAvailable || corruptArchiveConflict,
         recoverable: !!blockedSnapshot && !!blockedTransaction,
         keys: Object.assign({}, keys)
       };
