@@ -248,7 +248,7 @@ test('unreadable stored progress is not overwritten by later actions or imports'
 
   await app.click('toggle-wird', 'day-1');
   assert.equal(app.storage.peek(STORAGE_KEY), corruptRaw);
-  assert.match(app.status.textContent, /أوقف الحفظ والاستيراد والتصدير|تعذر قراءة تقدم الإحياء/);
+  assert.match(app.status.textContent, /أُوقف الحفظ والاستيراد والتصدير|تعذر قراءة تقدم الإحياء/);
 
   await app.importFile(payload(dayState({ wordCounts: { 'word-1': 3 } })));
   assert.equal(app.storage.peek(STORAGE_KEY), corruptRaw);
@@ -267,7 +267,7 @@ test('an unreadable state re-read blocks later writes without changing the prior
 
   await app.click('toggle-wird', 'day-1');
   assert.equal(app.storage.peek(STORAGE_KEY), previousRaw);
-  assert.match(app.status.textContent, /الحفظ والاستيراد|أوقف الحفظ/);
+  assert.match(app.status.textContent, /تعذر قراءة الحالة قبل المعاملة|الحفظ والاستيراد|أوقف الحفظ/);
 });
 
 test('a failed localStorage write does not change in-memory progress', async () => {
