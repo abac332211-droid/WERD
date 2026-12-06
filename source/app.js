@@ -1075,7 +1075,11 @@ async function startWirdApp(){
       sessionTimerState=restoreSessionTimer();
       return true;
     });
-    if(!initialized && secureStorage.isBlocked){
+    if(!initialized){
+      showSecureStorageFailure(new Error('تعذر الحصول على قفل التخزين المشترك؛ لم نقرأ الحالة أو نكتب فوقها. أعد المحاولة في متصفح يدعم Web Locks.'));
+      return;
+    }
+    if(secureStorage.isBlocked){
       showSecureStorageFailure(new Error('تعذر تأكيد حالة التخزين؛ بقيت البيانات السابقة محفوظة ولم تُستبدل.'));
       return;
     }
