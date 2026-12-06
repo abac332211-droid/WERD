@@ -17,7 +17,9 @@
     backup: 'wird.app.state.recovery.v1',
     preImport: 'wird.app.preImport.v1',
     importMarker: 'wird.app.importInProgress.v1',
-    corrupt: 'wird.app.state.corrupt.v1'
+    corrupt: 'wird.app.state.corrupt.v1',
+    preSave: 'wird.app.preSave.v1',
+    saveMarker: 'wird.app.saveInProgress.v1'
   });
   // Retired tabs are migration inputs only; Quran progress fields remain preserved and exportable.
   const LEGACY_TAB_IDS = new Set(['quran', 'adhkar', 'muhasabah']);
@@ -393,6 +395,7 @@
     let lastKnownState = null;
     let persistenceAvailable = true;
     let blockedSnapshot = null;
+    let blockedTransaction = null;
     let recoveryLocked = false;
 
     function get(key) { return storage.getItem(key); }
@@ -404,9 +407,20 @@
     }
     function remove(key) { storage.removeItem(key); return get(key) === null; }
 
+    function isStorageSnapshot(value) {
+      return isPlainObject(value) &&
+        Object.prototype.hasOwnProperty.call(value, 'main') &&
+        Object.prototype.hasOwnProperty.call(value, 'backup') &&
+        (value.main === null || typeof value.main === 'string') &&
+        (value.backup === null || typeof value.backup === 'string');
+    }
+
     // A rollback is proved only by comparing a fresh read of both keys with
     // the exact bytes captured before the transaction (including null).
     function restoreSnapshot(snapshot) {
+      if (!isStorageSnapshot(snapshot)) {
+        return { ok: false, mainVerified: false, backupVerified: false };
+      }
       const expectedMain = snapshot.main === null ? null : String(snapshot.main);
       const expectedBackup = snapshot.backup === null ? null : String(snapshot.backup);
       const write = (key, value) => {
@@ -431,50 +445,187 @@
       return { ok: mainVerified && backupVerified, mainVerified, backupVerified };
     }
 
+    function baselineFromSnapshot(snapshot, defaults) {
+      let main = snapshot.main === null ? { valid: false } : parseStored(snapshot.main, defaults);
+      if (main.valid) return main;
+      let backup = snapshot.backup === null ? { valid: false } : parseStored(snapshot.backup, defaults);
+      if (backup.valid) return backup;
+      if (snapshot.main === null && snapshot.backup === null) {
+        return validateState(lastKnownState || defaults, defaults);
+      }
+      return { valid: false, error: 'No validated state exists in the restored transaction snapshot.' };
+    }
+
+    function clearTransaction(markerKey, snapshotKey) {
+      let markerRemoved = false;
+      try { markerRemoved = remove(markerKey); } catch (_) { markerRemoved = false; }
+      if (!markerRemoved) return false;
+      // An orphaned snapshot is harmless once its marker is gone.
+      try { remove(snapshotKey); } catch (_) { /* safe orphan snapshot */ }
+      return true;
+    }
+
     function recoverPersistence() {
-      if (persistenceAvailable) return { ok: true, recovered: false, state: lastKnownState };
-      if (!blockedSnapshot) {
-        return { ok: false, blocked: true, error: 'No verified transaction snapshot is available for recovery; reload only after preserving the browser data.' };
+      if (persistenceAvailable && !recoveryLocked && !blockedSnapshot) {
+        return { ok: true, recovered: false, state: lastKnownState };
       }
-      const restored = restoreSnapshot(blockedSnapshot);
-      if (!restored.ok) {
-        return { ok: false, blocked: true, error: 'Previous storage values could not be restored and verified.' };
+      if (!blockedSnapshot || !blockedTransaction) {
+        return { ok: false, blocked: true, error: 'لا توجد نسخة استرداد دائمة مكتملة يمكن التحقق منها؛ لا تمسح بيانات المتصفح.' };
       }
-      const baseline = blockedSnapshot.main === null
-        ? validateState(lastKnownState)
-        : parseStored(blockedSnapshot.main);
+
+      let baseline;
+      if (blockedTransaction.kind === 'save' && blockedTransaction.phase === 'committed') {
+        let current = parseStored(get(keys.main));
+        if (!current.valid) {
+          const backup = parseStored(get(keys.backup));
+          if (!backup.valid || !put(keys.main, JSON.stringify(backup.state))) {
+            return { ok: false, blocked: true, error: 'تعذر التحقق من الحالة المحفوظة أو نسخة الاسترداد بعد اكتمال الحفظ.' };
+          }
+          current = backup;
+        }
+        baseline = current;
+      } else {
+        const restored = restoreSnapshot(blockedSnapshot);
+        if (!restored.ok) {
+          return { ok: false, blocked: true, error: 'تعذرت استعادة القيم السابقة والتحقق منها؛ بقي سجل الاسترداد محفوظًا.' };
+        }
+        baseline = baselineFromSnapshot(blockedSnapshot, lastKnownState || {});
+      }
+
       if (!baseline.valid) {
-        return { ok: false, blocked: true, error: 'Restored main state did not validate.' };
+        return { ok: false, blocked: true, error: 'استُعيدت القيم الخام، لكن تعذر التحقق من وجود حالة سليمة لاستئناف التطبيق.' };
+      }
+
+      const markerKey = blockedTransaction.kind === 'import' ? keys.importMarker : keys.saveMarker;
+      const snapshotKey = blockedTransaction.kind === 'import' ? keys.preImport : keys.preSave;
+      if (!clearTransaction(markerKey, snapshotKey)) {
+        return { ok: false, blocked: true, error: 'استُعيدت البيانات، لكن تعذر إغلاق سجل المعاملة الدائم؛ أُبقي التطبيق في وضع الحماية.' };
+      }
+
+      lastKnownState = baseline.state;
+      persistenceAvailable = true;
+      recoveryLocked = false;
+      blockedSnapshot = null;
+      blockedTransaction = null;
+      return { ok: true, recovered: true, state: lastKnownState };
+    }
+
+    function blockRecovery(kind, phase, snapshot, notice) {
+      persistenceAvailable = false;
+      recoveryLocked = true;
+      if (snapshot && isStorageSnapshot(snapshot)) blockedSnapshot = snapshot;
+      blockedTransaction = { kind, phase, snapshot: blockedSnapshot };
+      return { recovered: false, blocked: true, notice };
+    }
+
+    function recoverInterruptedSave(defaults) {
+      const marker = get(keys.saveMarker);
+      if (marker === null) return { recovered: false, blocked: false, notice: '' };
+      if (marker !== 'prepared' && marker !== 'committed') {
+        return blockRecovery('save', 'unknown', null,
+          'عُثر على علامة معاملة حفظ غير معروفة؛ أُوقف التطبيق دون تعديل البيانات.');
+      }
+
+      let snapshot;
+      try {
+        const raw = get(keys.preSave);
+        if (typeof raw !== 'string' || raw.length === 0) throw new Error('missing save snapshot');
+        snapshot = JSON.parse(raw);
+      } catch (_) {
+        return blockRecovery('save', marker, null,
+          'تعذر قراءة سجل الحفظ الدائم؛ لم نكتب فوق البيانات، واحتفظ ببيانات المتصفح.');
+      }
+      if (!isStorageSnapshot(snapshot)) {
+        return blockRecovery('save', marker, null,
+          'سجل الحفظ الدائم غير مكتمل؛ أُوقف التطبيق حفاظًا على البيانات.');
+      }
+
+      blockedSnapshot = snapshot;
+      blockedTransaction = { kind: 'save', phase: marker, snapshot };
+
+      if (marker === 'prepared') {
+        const restored = restoreSnapshot(snapshot);
+        if (!restored.ok) {
+          return blockRecovery('save', marker, snapshot,
+            'اكتُشفت عملية حفظ غير مكتملة وتعذر إثبات استعادة الحالة السابقة؛ يمكنك إعادة محاولة الاسترداد دون حذف بيانات المتصفح.');
+        }
+        const baseline = baselineFromSnapshot(snapshot, defaults);
+        if (!baseline.valid) {
+          return blockRecovery('save', marker, snapshot,
+            'أُعيدت القيم السابقة، لكن تعذر التحقق من صلاحية الحالة؛ بقي التطبيق في وضع الحماية.');
+        }
+        if (!clearTransaction(keys.saveMarker, keys.preSave)) {
+          return blockRecovery('save', marker, snapshot,
+            'أُعيدت الحالة السابقة، لكن تعذر إغلاق سجل المعاملة؛ بقي التطبيق في وضع الحماية.');
+        }
+        lastKnownState = baseline.state;
+        persistenceAvailable = true;
+        recoveryLocked = false;
+        blockedSnapshot = null;
+        blockedTransaction = null;
+        return { recovered: true, blocked: false, notice: 'اكتُشفت عملية حفظ غير مكتملة بعد إعادة التشغيل، وأُعيدت آخر حالة سابقة سليمة.' };
+      }
+
+      // A committed marker means every data write and validation completed before
+      // the process stopped. Keep that state and only finish transaction cleanup.
+      let committed = parseStored(get(keys.main), defaults);
+      if (!committed.valid) {
+        const backup = parseStored(get(keys.backup), defaults);
+        if (!backup.valid || !put(keys.main, JSON.stringify(backup.state))) {
+          return blockRecovery('save', marker, snapshot,
+            'سجل المعاملة يشير إلى اكتمال الحفظ، لكن تعذر التحقق من الحالة والنسخة الاحتياطية.');
+        }
+        committed = backup;
+      }
+      if (!clearTransaction(keys.saveMarker, keys.preSave)) {
+        return blockRecovery('save', marker, snapshot,
+          'الحالة المحفوظة سليمة، لكن تعذر إغلاق سجل المعاملة؛ بقي التطبيق في وضع الحماية.');
+      }
+      lastKnownState = committed.state;
+      persistenceAvailable = true;
+      recoveryLocked = false;
+      blockedSnapshot = null;
+      blockedTransaction = null;
+      return { recovered: true, blocked: false, notice: 'اكتُشفت عملية حفظ مكتملة انقطع التطبيق قبل إنهاء سجلها؛ تم اعتماد الحالة والتحقق منها.' };
+    }
+
+    function recoverInterruptedImport(defaults) {
+      const marker = get(keys.importMarker);
+      if (marker === null) return { recovered: false, blocked: false, notice: '' };
+      if (marker !== '1') {
+        return blockRecovery('import', 'prepared', null,
+          'عُثر على علامة استيراد غير معروفة؛ لم نجرِ تغييرات تلقائية على البيانات.');
+      }
+      let snapshot;
+      try { snapshot = JSON.parse(get(keys.preImport) || 'null'); }
+      catch (_) {
+        return blockRecovery('import', 'prepared', null,
+          'تعذر استرداد عملية استيراد متوقفة؛ احتفظ بملفات المتصفح ولا تمسح بياناته.');
+      }
+      if (!isStorageSnapshot(snapshot)) {
+        return blockRecovery('import', 'prepared', null,
+          'ملف التراجع غير مكتمل؛ لم تُجرَ تغييرات تلقائية على بياناتك.');
+      }
+      blockedSnapshot = snapshot;
+      blockedTransaction = { kind: 'import', phase: 'prepared', snapshot };
+      if (!restoreSnapshot(snapshot).ok) {
+        return blockRecovery('import', 'prepared', snapshot,
+          'فشل التحقق من استرجاع الحالة السابقة؛ بقيت بيانات الاسترداد محفوظة ويمكن إعادة المحاولة.');
+      }
+      const baseline = baselineFromSnapshot(snapshot, defaults);
+      if (!baseline.valid) {
+        return blockRecovery('import', 'prepared', snapshot,
+          'أُعيدت القيم السابقة، لكن تعذر التحقق من صلاحية الحالة؛ بقي التطبيق في وضع الحماية.');
+      }
+      if (!clearTransaction(keys.importMarker, keys.preImport)) {
+        return blockRecovery('import', 'prepared', snapshot,
+          'أُعيدت الحالة السابقة، لكن تعذر إغلاق سجل الاستيراد؛ بقي التطبيق في وضع الحماية.');
       }
       lastKnownState = baseline.state;
       persistenceAvailable = true;
       recoveryLocked = false;
       blockedSnapshot = null;
-      return { ok: true, recovered: true, state: lastKnownState };
-    }
-
-    function recoverInterruptedImport() {
-      const marker = get(keys.importMarker);
-      if (marker !== '1') return { recovered: false, blocked: false };
-      let snapshot;
-      try { snapshot = JSON.parse(get(keys.preImport) || 'null'); }
-      catch (_) {
-        persistenceAvailable = false;
-        recoveryLocked = true;
-        return { recovered: false, blocked: true, notice: 'تعذر استرداد عملية استيراد متوقفة؛ احتفظ بملفات المتصفح ولا تمسح بياناته.' };
-      }
-      if (!snapshot || !Object.prototype.hasOwnProperty.call(snapshot, 'main') || !Object.prototype.hasOwnProperty.call(snapshot, 'backup')) {
-        persistenceAvailable = false;
-        recoveryLocked = true;
-        return { recovered: false, blocked: true, notice: 'ملف التراجع غير مكتمل؛ لم تُجرَ تغييرات تلقائية على بياناتك.' };
-      }
-      if (!restoreSnapshot(snapshot).ok) {
-        persistenceAvailable = false;
-        recoveryLocked = true;
-        blockedSnapshot = snapshot;
-        return { recovered: false, blocked: true, notice: 'فشل التحقق من استرجاع الحالة السابقة؛ بقيت بيانات الاسترداد محفوظة.' };
-      }
-      try { remove(keys.importMarker); remove(keys.preImport); } catch (_) { /* safe orphan snapshot */ }
+      blockedTransaction = null;
       return { recovered: true, blocked: false, notice: 'اكتُشفت عملية استيراد غير مكتملة، وأُعيدت الحالة السابقة.' };
     }
 
@@ -483,24 +634,29 @@
       if (blockedSnapshot) {
         return {
           state: lastKnownState || normalizeState(defaults),
-          notice: 'الحفظ متوقف بعد تعذر إثبات التراجع؛ استخدم مسار الاسترداد المخصص أو أعد تشغيل التطبيق بعد حفظ نسخة البيانات.',
+          notice: 'الحفظ متوقف بعد تعذر إثبات التراجع؛ استخدم زر إعادة محاولة استرداد البيانات، ولا تمسح بيانات المتصفح.',
           persistent: false,
           blocked: true,
           recovered: false
         };
       }
       try {
-        const recovery = recoverInterruptedImport();
-        if (recovery.blocked) {
-          persistenceAvailable = false;
+        const saveRecovery = recoverInterruptedSave(defaults);
+        if (saveRecovery.blocked) {
           lastKnownState = normalizeState(defaults);
-          return { state: lastKnownState, notice: recovery.notice, persistent: false, blocked: true, recovered: false };
+          return { state: lastKnownState, notice: saveRecovery.notice, persistent: false, blocked: true, recovered: false };
+        }
+        const importRecovery = recoverInterruptedImport(defaults);
+        if (importRecovery.blocked) {
+          lastKnownState = normalizeState(defaults);
+          return { state: lastKnownState, notice: importRecovery.notice, persistent: false, blocked: true, recovered: false };
         }
 
         let raw = get(keys.main);
         let checked = raw === null ? { valid: false, error: 'missing' } : parseStored(raw, defaults);
-        let notice = recovery.notice || '';
-        let recovered = recovery.recovered;
+        const notices = [saveRecovery.notice, importRecovery.notice].filter(Boolean);
+        let notice = notices.join(' ');
+        let recovered = saveRecovery.recovered || importRecovery.recovered;
         let source = 'main';
 
         if (!checked.valid && raw !== null) {
@@ -544,7 +700,7 @@
     }
 
     function save(input) {
-      if (!persistenceAvailable) {
+      if (!persistenceAvailable || recoveryLocked || blockedSnapshot) {
         return {
           ok: false,
           error: 'Persistence is blocked because a prior rollback or recovery could not be verified.',
@@ -555,43 +711,99 @@
       }
       let next;
       try { next = normalizeState(input); }
-      catch (error) { return { ok: false, error: `validation: ${error.message}`, state: lastKnownState, rolledBack: true }; }
-      let previousMain = null;
-      let previousBackup = null;
-      let snapshotCaptured = false;
+      catch (error) { return { ok: false, error: 'validation: ' + error.message, state: lastKnownState, rolledBack: true }; }
+
+      let snapshot = null;
+      let transactionStarted = false;
+      let markerState = null;
       try {
-        previousMain = get(keys.main);
-        previousBackup = get(keys.backup);
-        snapshotCaptured = true;
-        if (previousMain !== null) {
-          const oldCheck = parseStored(previousMain);
-          if (oldCheck.valid && !put(keys.backup, previousMain)) throw new Error('backup read-back failed');
+        snapshot = { main: get(keys.main), backup: get(keys.backup) };
+        const snapshotText = JSON.stringify(snapshot);
+        if (!put(keys.preSave, snapshotText)) throw new Error('durable save snapshot read-back failed');
+        if (!put(keys.saveMarker, 'prepared')) throw new Error('save transaction marker read-back failed');
+        transactionStarted = true;
+
+        if (snapshot.main !== null) {
+          const oldCheck = parseStored(snapshot.main);
+          if (oldCheck.valid && !put(keys.backup, snapshot.main)) throw new Error('backup read-back failed');
         }
         const serialized = JSON.stringify(next);
         if (!put(keys.main, serialized)) throw new Error('main read-back mismatch');
         const verified = parseStored(get(keys.main));
         if (!verified.valid) throw new Error('saved state failed validation');
+
+        // The committed marker is the durable decision point. A crash before it
+        // rolls back; a crash after it keeps the fully verified new state.
+        let committed = false;
+        try { committed = put(keys.saveMarker, 'committed'); }
+        catch (_) {
+          try { committed = get(keys.saveMarker) === 'committed'; } catch (_) { committed = false; }
+        }
+        if (!committed) throw new Error('save commit marker could not be verified');
+
         lastKnownState = verified.state;
         persistenceAvailable = true;
+        recoveryLocked = false;
+        blockedSnapshot = null;
+        blockedTransaction = null;
+        // Cleanup is best-effort after the durable commit decision. If interrupted,
+        // load() recognizes "committed" and safely finishes cleanup.
+        try { remove(keys.saveMarker); } catch (_) { /* committed marker is recoverable */ }
+        try { remove(keys.preSave); } catch (_) { /* harmless orphan after commit */ }
         return { ok: true, state: lastKnownState, rolledBack: false };
       } catch (error) {
-        const rollback = snapshotCaptured
-          ? restoreSnapshot({ main: previousMain, backup: previousBackup })
-          : { ok: false, mainVerified: false, backupVerified: false };
-        if (!rollback.ok) {
+        let markerReadable = true;
+        try { markerState = get(keys.saveMarker); } catch (_) { markerReadable = false; }
+        if (markerState === 'committed') {
+          const current = parseStored(get(keys.main));
+          if (current.valid) {
+            lastKnownState = current.state;
+            persistenceAvailable = true;
+            recoveryLocked = false;
+            blockedSnapshot = null;
+            blockedTransaction = null;
+            try { remove(keys.saveMarker); } catch (_) { /* committed marker is recoverable */ }
+            try { remove(keys.preSave); } catch (_) { /* harmless orphan after commit */ }
+            return { ok: true, state: lastKnownState, rolledBack: false, committedAfterReadback: true };
+          }
+        }
+
+        const started = transactionStarted || markerState === 'prepared' || !markerReadable;
+        const rollback = started && snapshot
+          ? restoreSnapshot(snapshot)
+          : (markerReadable && markerState === null && snapshot
+              ? { ok: true, mainVerified: true, backupVerified: true }
+              : { ok: false, mainVerified: false, backupVerified: false });
+
+        let markerCleared = !started;
+        if (rollback.ok && started) {
+          markerCleared = clearTransaction(keys.saveMarker, keys.preSave);
+        } else if (rollback.ok && snapshot) {
+          try { remove(keys.preSave); } catch (_) { /* harmless orphan without marker */ }
+        }
+        const rollbackComplete = rollback.ok && markerCleared;
+        if (!rollbackComplete) {
           persistenceAvailable = false;
           recoveryLocked = true;
-          if (snapshotCaptured) blockedSnapshot = { main: previousMain, backup: previousBackup };
+          if (snapshot) {
+            blockedSnapshot = snapshot;
+            blockedTransaction = { kind: 'save', phase: 'prepared', snapshot };
+          }
+        } else {
+          persistenceAvailable = true;
+          recoveryLocked = false;
+          blockedSnapshot = null;
+          blockedTransaction = null;
         }
         return {
           ok: false,
           error: error.message,
           state: lastKnownState,
-          rolledBack: rollback.ok,
-          rollbackVerified: rollback.ok,
-          rollbackDetails: { main: rollback.mainVerified, backup: rollback.backupVerified },
-          status: rollback.ok ? 'save_failed_rolled_back' : 'save_failed_rollback_unverified',
-          blocked: !rollback.ok
+          rolledBack: rollbackComplete,
+          rollbackVerified: rollbackComplete,
+          rollbackDetails: { main: rollback.mainVerified, backup: rollback.backupVerified, marker: markerCleared },
+          status: rollbackComplete ? 'save_failed_rolled_back' : 'save_failed_rollback_unverified',
+          blocked: !rollbackComplete
         };
       }
     }
@@ -608,7 +820,7 @@
       }
       let next;
       try { next = normalizeState(input); }
-      catch (error) { return { ok: false, error: `validation: ${error.message}`, rolledBack: true }; }
+      catch (error) { return { ok: false, error: 'validation: ' + error.message, rolledBack: true }; }
 
       let snapshot;
       try {
@@ -627,32 +839,51 @@
         try { remove(keys.preImport); } catch (_) { /* harmless orphan snapshot */ }
         lastKnownState = checked.state;
         persistenceAvailable = true;
+        blockedSnapshot = null;
+        blockedTransaction = null;
+        recoveryLocked = false;
         return { ok: true, state: checked.state, rolledBack: false };
       } catch (error) {
         const rollback = snapshot
           ? restoreSnapshot(snapshot)
           : { ok: false, mainVerified: false, backupVerified: false };
-        if (rollback.ok) {
-          try { remove(keys.importMarker); remove(keys.preImport); } catch (_) { /* safe orphan snapshot */ }
-          lastKnownState = snapshot.main === null ? lastKnownState : (parseStored(snapshot.main).state || lastKnownState);
+        let markerCleared = false;
+        if (rollback.ok) markerCleared = clearTransaction(keys.importMarker, keys.preImport);
+        const rollbackComplete = rollback.ok && markerCleared;
+        if (rollbackComplete) {
+          const baseline = baselineFromSnapshot(snapshot, lastKnownState || {});
+          if (baseline.valid) lastKnownState = baseline.state;
+          persistenceAvailable = true;
+          recoveryLocked = false;
+          blockedSnapshot = null;
+          blockedTransaction = null;
         } else {
           persistenceAvailable = false;
           recoveryLocked = true;
-          if (snapshot) blockedSnapshot = snapshot;
+          if (snapshot) {
+            blockedSnapshot = snapshot;
+            blockedTransaction = { kind: 'import', phase: 'prepared', snapshot };
+          }
         }
         return {
           ok: false,
           error: error.message,
-          rolledBack: rollback.ok,
-          rollbackVerified: rollback.ok,
-          rollbackDetails: { main: rollback.mainVerified, backup: rollback.backupVerified },
-          blocked: !rollback.ok,
-          status: rollback.ok ? 'import_failed_rolled_back' : 'import_failed_rollback_unverified'
+          rolledBack: rollbackComplete,
+          rollbackVerified: rollbackComplete,
+          rollbackDetails: { main: rollback.mainVerified, backup: rollback.backupVerified, marker: markerCleared },
+          blocked: !rollbackComplete,
+          status: rollbackComplete ? 'import_failed_rolled_back' : 'import_failed_rollback_unverified'
         };
       }
     }
 
-    function getStatus() { return { persistent: persistenceAvailable, blocked: recoveryLocked || !!blockedSnapshot || !persistenceAvailable, keys: Object.assign({}, keys) }; }
+    function getStatus() {
+      return {
+        persistent: persistenceAvailable,
+        blocked: recoveryLocked || !!blockedSnapshot || !persistenceAvailable,
+        keys: Object.assign({}, keys)
+      };
+    }
 
     return Object.freeze({ load, save, importState, recoverPersistence, getStatus, keys: Object.assign({}, keys) });
   }
