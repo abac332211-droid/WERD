@@ -2,41 +2,41 @@
 
 ## إصدارات البناء
 
-- \`@capacitor/core\`: 7.6.11.
-- \`@capacitor/android\`: 7.6.11.
-- \`@capacitor/cli\`: 7.6.11.
-- \`@capacitor/local-notifications\`: 7.0.7.
+- `@capacitor/core`: 7.6.11.
+- `@capacitor/android`: 7.6.11.
+- `@capacitor/cli`: 7.6.11.
+- `@capacitor/local-notifications`: 7.0.7.
 - Node.js 22 وJDK 21 في مسار Android.
-- تفرض \`overrides\` نسخ \`tar 8.1.3\` و\`glob 14.0.7\` و\`minimatch 11.0.10\` لمعالجة تنبيهات سلسلة بناء CLI. لا تعتمد هذه النسخ قبل إتمام التحقق الآلي من تثبيت الحزم وأوامر Capacitor وبناء APK.
+- تفرض `overrides` نسخ `tar 8.1.3` و`glob 14.0.7` و`minimatch 11.0.10` لمعالجة تنبيهات سلسلة بناء CLI. جرى التحقق منها ضمن `npm ci` و`npm audit` واختبارات المشروع و`cap add/sync` وبناء APK Debug في تشغيل CI رقم [47683167498](https://github.com/abac332211-droid/WERD/actions/runs/47683167498).
 
 ## الجسر وتجهيز المنصة
 
-- يستورد \`native-bridge-entry.mjs\` الإضافات ثم يحوّله esbuild إلى \`native-bridge.bundle.js\`.
-- في المتصفح يبقى الجسر غير الأصلي ويعيد \`isNative: false\`.
-- يجهز CI مجلد WebDir، ثم ينفذ \`npx cap add android\` ونسخ موارد الإشعار و\`npx cap sync android\` قبل Gradle.
-- ملفا التنبيه هما \`ic_stat_wird.xml\` و\`wird_chime.wav\`، ويثبت CI وجودهما في الموارد.
+- يستورد `native-bridge-entry.mjs` الإضافات ثم يحوّله esbuild إلى `native-bridge.bundle.js`.
+- في المتصفح يبقى الجسر غير الأصلي ويعيد `isNative: false`.
+- يجهز CI مجلد WebDir، ثم ينفذ `npx cap add android` ونسخ موارد الإشعار و`npx cap sync android` قبل Gradle.
+- ملفا التنبيه هما `ic_stat_wird.xml` و`wird_chime.wav`، ويثبت CI وجودهما في الموارد.
 
 ## سلوك التذكيرات
 
 1. تذكيران محليان وفق الساعة المحلية: أذكار الصباح وأذكار المساء.
-2. المعرفان الثابتان 8101 و8102؛ إشعار الاختبار 8199؛ قناة الإشعارات \`wird-reminders-v2\`.
-3. الجدولة بنمط التاريخ/الوقت المحلي، مع \`allowWhileIdle: true\` لمحاولة تقليل التأخير في وضع Doze.
+2. المعرفان الثابتان 8101 و8102؛ إشعار الاختبار 8199؛ قناة الإشعارات `wird-reminders-v2`.
+3. الجدولة بنمط التاريخ/الوقت المحلي، مع `allowWhileIdle: true` لمحاولة تقليل التأخير في وضع Doze.
 4. لا يُطلب الإذن عند الإقلاع؛ يطلب عند تفعيل المستخدم للتذكير.
-5. يُتحقق بعد الجدولة من المعرفات المجدولة عبر \`getPending()\`، وبعد الإلغاء من اختفائها.
+5. يُتحقق بعد الجدولة من المعرفات المجدولة عبر `getPending()`، وبعد الإلغاء من اختفائها.
 6. اختبار الإشعار بعد نحو عشر ثوانٍ يتحقق من وجود المعرف في قائمة الانتظار قبل إظهار رسالة النجاح.
 7. عند فتح التطبيق يعيد المزامنة ويعرض حالة الفشل بدل نجاح غير مثبت.
 
 ## سياسة المنبهات والصلاحيات
 
-- لا يضيف المشروع \`SCHEDULE_EXACT_ALARM\` أو \`USE_EXACT_ALARM\` إلى Manifest حتى الآن.
+- لا يضيف المشروع `SCHEDULE_EXACT_ALARM` أو `USE_EXACT_ALARM` إلى Manifest حتى الآن.
 - Android 13+ يتطلب إذن الإشعارات وفق سلوك النظام.
-- \`allowWhileIdle\` لا يعني أن الموعد دقيق أو مضمون؛ دون إذن المنبه الدقيق يمكن للنظام تأخير الإشعار أو تجميعه.
+- `allowWhileIdle` لا يعني أن الموعد دقيق أو مضمون؛ دون إذن المنبه الدقيق يمكن للنظام تأخير الإشعار أو تجميعه.
 - يجب اختبار توقيت الإشعار في Doze وتوفير الطاقة وإعادة التشغيل وتغيير المنطقة الزمنية على جهاز فعلي. هذا مؤجل إلى آخر بوابة ميدانية.
 
 ## بوابات التحقق
 
-- بعد تحديث قفل الحزم: \`npm ci\`، ثم \`npm audit --audit-level=high\`، ثم \`npm run verify\`.
-- يجب إكمال \`npx cap add android\` و\`npx cap sync android\` و\`./gradlew assembleDebug\` قبل اعتبار تحديث Capacitor مقبولًا.
+- اجتاز قفل الحزم: `npm ci` و`npm audit` (0 vulnerabilities في تشغيل التحقق) و`npm run verify` (126/126) و`npx cap add android` و`npx cap sync android` و`./gradlew assembleDebug`؛ راجع `QA-REPORT.md` لرأس التشغيل والأثر.
+- نجاح CI يثبت البناء والاختبارات الآلية على بيئة GitHub Actions، لا يثبت التشغيل أو التوقيت على هاتف فعلي.
 - نجاح CI ينتج APK Debug فقط؛ لا يثبت أن الإشعارات تصل في الوقت المحدد على هاتف فعلي.
 - لا يعلن تكامل Android مكتملًا قبل اختبار مثبت على الجهاز، ويظل هذا الاختبار آخر مرحلة كما اتُّفق عليه.
 

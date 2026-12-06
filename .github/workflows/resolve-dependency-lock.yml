@@ -6,6 +6,8 @@ on:
       - 'source/package.json'
       - 'source/tests/regression.test.cjs'
       - 'source/README.md'
+      - 'source/QA-REPORT.md'
+      - 'README.md'
       - 'source/CAPACITOR-NATIVE-NOTES.md'
       - '.github/workflows/build-android.yml'
       - '.github/workflows/resolve-dependency-lock.yml'

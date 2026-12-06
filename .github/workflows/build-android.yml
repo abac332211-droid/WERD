@@ -2,7 +2,7 @@ name: Build WERD Android APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, integration/ihya-1.5.0]
     paths:
       - 'source/**'
       - '.github/workflows/build-android.yml'
@@ -40,7 +40,7 @@ jobs:
         working-directory: source
         run: |
           npm ci --no-audit --no-fund
-          npm audit --audit-level=high
+          npm audit --audit-level=low
           npm run verify
           npm run build:native
 
