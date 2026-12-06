@@ -15,20 +15,14 @@ const defaultState = () => ({
 });
 let storageLockHeld = false;
 const STORAGE_LOCK_NAME = 'wird-storage-coordinator-v1';
-const unavailableStorage = {
-  getItem(){throw new Error('localStorage unavailable');},
-  setItem(){throw new Error('localStorage unavailable');},
-  removeItem(){throw new Error('localStorage unavailable');}
-};
-let storageBackend;
-try { storageBackend = window.localStorage; } catch (_) { storageBackend = unavailableStorage; }
-const stateStore = window.WirdCore.createStore(storageBackend, {keys:{main:STORAGE_KEY},isLockHeld:()=>storageLockHeld});
-const startupState = stateStore.load(defaultState);
-let startupBlocked = !!startupState.blocked;
-let startupCorrupt = !!startupState.corrupt;
-let startupNotice = startupState.notice || '';
-let state = startupState.state;
-let activeTab = state.activeTab || 'today';
+let storageBackend = null;
+let stateStore = null;
+let startupState = null;
+let startupBlocked = false;
+let startupCorrupt = false;
+let startupNotice = '';
+let state = null;
+let activeTab = 'today';
 let installPrompt = null;
 let toastTimer = null;
 let reminderCheck = null;
@@ -39,7 +33,7 @@ let sessionTimerStoredRaw = null;
 let sessionTimerNeedsRecoveryPersist = false;
 let sessionTimerPersistenceBlocked = false;
 let sessionTimerStorageUnreadable = false;
-let sessionTimerState = restoreSessionTimer();
+let sessionTimerState = null;
 let sessionTimerInterval = null;
 let awradSelectedDate = todayKey();
 let awradFilter = 'all';
@@ -63,11 +57,27 @@ async function withStorageLock(callback,ifAvailable=false){
     return await locks.request(STORAGE_LOCK_NAME,{mode:'exclusive',ifAvailable},async lock=>{
       if(!lock){showToast('توجد عملية حفظ في نافذة أخرى؛ لم ننفذ التغيير. أعد المحاولة بعد انتهائها.');return false;}
       storageLockHeld=true;
-      try{return await callback();}
-      finally{storageLockHeld=false;}
+      try{
+        const result=await callback();
+        const durable=await window.WirdSecureStorage.flush();
+        if(!durable){
+          if(stateStore){
+            const latest=stateStore.load(defaultState);
+            setLoadedState(latest);
+            activeTab=state.activeTab||'today';
+          }
+          if(storageBackend){
+            sessionTimerState=restoreSessionTimer();
+          }
+          if(typeof render==='function')render();
+          showToast('تعذر تثبيت التغيير في الخزنة المشفرة؛ أُعيد العرض إلى آخر حالة مؤكدة وأُوقف الحفظ حتى إعادة التحقق.');
+          return false;
+        }
+        return result;
+      }finally{storageLockHeld=false;}
     });
   }catch(error){
-    showToast('تعذر الحصول على قفل التخزين المشترك؛ لم ننفذ أي كتابة.');
+    showToast('تعذر الحصول على قفل التخزين المشترك أو تثبيت المعاملة؛ لم نعلن نجاح التغيير.');
     return false;
   }
 }
@@ -1024,7 +1034,33 @@ async function importBackup(file){
   reader.onerror=()=>{document.getElementById('backupStatus').textContent='تعذرت قراءة الملف المحدد.';document.getElementById('importData').value='';};
   reader.readAsText(file);
 }
-// التنقل والأحداث
+async function startWirdApp(){
+  const secureStorage=window.WirdSecureStorage;
+  if(!secureStorage){
+    showSecureStorageFailure(new Error('وحدة التخزين المشفر غير محملة.'));
+    return;
+  }
+  try{
+    await secureStorage.ready;
+    storageBackend=secureStorage.storage;
+    stateStore=window.WirdCore.createStore(storageBackend,{keys:{main:STORAGE_KEY},isLockHeld:()=>storageLockHeld});
+    const initialized=await withStorageLock(async()=>{
+      startupState=stateStore.load(defaultState);
+      setLoadedState(startupState);
+      activeTab=state.activeTab||'today';
+      sessionTimerState=restoreSessionTimer();
+      return true;
+    });
+    if(!initialized && secureStorage.isBlocked){
+      showSecureStorageFailure(new Error('تعذر تأكيد حالة التخزين؛ بقيت البيانات السابقة محفوظة ولم تُستبدل.'));
+      return;
+    }
+  }catch(error){
+    showSecureStorageFailure(error);
+    return;
+  }
+
+  // التنقل والأحداث
 
 document.addEventListener('click',event=>{
   const tab=event.target.closest('[data-tab]');
@@ -1213,3 +1249,26 @@ if(startupBlocked&&stateStore.getStatus().recoverable){
 }
 void tickSessionTimer(false);syncSessionTimerTicker();
 if(startupNotice) setTimeout(()=>showToast(startupNotice),350);
+
+}
+
+function showSecureStorageFailure(error){
+  const node=document.createElement('section');
+  node.setAttribute('role','alert');
+  node.setAttribute('aria-live','assertive');
+  node.style.cssText='max-width:560px;margin:12vh auto;padding:24px;border:1px solid #b45309;border-radius:16px;background:#fffefa;color:#263c31;direction:rtl;line-height:1.9;font-family:inherit;';
+  const title=document.createElement('h1');
+  title.textContent='تعذر فتح مخزن وِرد الآمن';
+  const detail=document.createElement('p');
+  detail.textContent=(error&&error.message?error.message:'حدث خطأ غير متوقع.')+' لم تُحذف البيانات القديمة ولم يُستبدل المخزن المشفر. أعد تحميل التطبيق بعد معالجة السبب. لا تمسح بيانات التطبيق أو المتصفح.';
+  node.append(title,detail);
+  document.body.replaceChildren(node);
+}
+
+if(document.readyState==='loading'){
+  document.addEventListener('DOMContentLoaded',()=>{void startWirdApp();},{once:true});
+}else{
+  void startWirdApp();
+}
+
+// Initial boot is gated on secureStorage.ready above; no state is read from a plaintext store.
