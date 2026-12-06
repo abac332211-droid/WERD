@@ -1,0 +1,301 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { webcrypto } = require('node:crypto');
+const Vault = require('../secure-vault-core.js');
+
+class MemoryStorage {
+  constructor(seed = {}) {
+    this.values = new Map(Object.entries(seed));
+  }
+  get length() { return this.values.size; }
+  key(index) { return Array.from(this.values.keys())[index] ?? null; }
+  getItem(key) { return this.values.has(String(key)) ? this.values.get(String(key)) : null; }
+  setItem(key, value) { this.values.set(String(key), String(value)); }
+  removeItem(key) { this.values.delete(String(key)); }
+}
+
+class MemoryAdapter {
+  constructor() {
+    this.primary = null;
+    this.rollback = null;
+    this.forceConflict = false;
+    this.closed = false;
+  }
+  async get(key) {
+    const value = key === 'primary' ? this.primary : this.rollback;
+    return value ? structuredClone(value) : null;
+  }
+  async compareAndSet(expectedRevision, nextRecord) {
+    if (this.forceConflict) {
+      this.forceConflict = false;
+      return false;
+    }
+    const currentRevision = this.primary ? this.primary.revision : 0;
+    if (currentRevision !== expectedRevision) return false;
+    if (this.primary) this.rollback = structuredClone(this.primary);
+    this.primary = structuredClone(nextRecord);
+    return true;
+  }
+  close() { this.closed = true; }
+}
+
+const BACKUP_PHRASE = 'This is a long WERD vault passphrase 2026!';
+
+async function testArgon2idMock(options) {
+  testArgon2idMock.lastOptions = options;
+  const password = new TextEncoder().encode(options.password.normalize('NFKC'));
+  const combined = new Uint8Array(password.length + options.salt.length + 16);
+  combined.set(password, 0);
+  combined.set(options.salt, password.length);
+  const profile = new Uint32Array([
+    options.memorySize, options.iterations, options.parallelism, options.hashLength
+  ]);
+  combined.set(new Uint8Array(profile.buffer), password.length + options.salt.length);
+  const digest = new Uint8Array(await webcrypto.subtle.digest('SHA-256', combined));
+  const output = new Uint8Array(options.hashLength);
+  for (let i = 0; i < output.length; i++) output[i] = digest[i % digest.length];
+  return output;
+}
+testArgon2idMock.lastOptions = null;
+
+function createEnvironment(legacyStorage) {
+  return {
+    crypto: webcrypto,
+    localStorage: legacyStorage,
+    navigator: {
+      locks: {
+        async request(_name, _options, callback) {
+          return callback({ name: _name });
+        }
+      }
+    },
+    addEventListener() {},
+    dispatchEvent() {},
+    WirdCore: {
+      validateState(value) {
+        return value && typeof value === 'object'
+          ? { valid: true, state: value }
+          : { valid: false, error: 'not an object' };
+      }
+    },
+    WirdSessionCore: {
+      restoreSession(value) {
+        return value && value.version === 1
+          ? { valid: true, session: value }
+          : { valid: false, error: 'invalid session' };
+      }
+    }
+  };
+}
+
+function createVaultHarness(options = {}) {
+  const legacyStorage = options.legacyStorage || new MemoryStorage();
+  const adapter = options.adapter || new MemoryAdapter();
+  const env = createEnvironment(legacyStorage);
+  const passphrases = options.passphrases || {};
+  const prompted = [];
+  const vault = Vault.createVault({
+    env,
+    adapter,
+    argon2id: options.argon2id || testArgon2idMock,
+    autoLock: false,
+    requestPassphrase: async ({ mode, error }) => {
+      prompted.push({ mode, error: error || '' });
+      return passphrases[mode] || BACKUP_PHRASE;
+    }
+  });
+  return { vault, legacyStorage, adapter, env, prompted };
+}
+
+function seedLegacy() {
+  return new MemoryStorage({
+    'wird.app.state.v1': JSON.stringify({ schemaVersion: 4, theme: 'dark', privateNote: 'secret-state-marker' }),
+    'wird.ihya-awrad.progress.v1': JSON.stringify({ version: 1, days: { '2026-12-06': { completed: ['day-1'] } } }),
+    'wird.session.timer.v1': JSON.stringify({ version: 1, mode: 'stopwatch', status: 'paused', targetSeconds: 900, elapsedMs: 12345, startedAt: null }),
+    'wird.app.preSave.v1': JSON.stringify({ main: null, backup: null }),
+    'unrelated.preference': 'not-owned-by-WERD'
+  });
+}
+
+test('Argon2id uses the ADR profile and imports a 256-bit AES-GCM key', async () => {
+  const salt = new Uint8Array(16).fill(7);
+  const key = await Vault.deriveAesKey(BACKUP_PHRASE, salt, { crypto: webcrypto }, testArgon2idMock);
+  assert.equal(key.algorithm.name, 'AES-GCM');
+  assert.equal(key.algorithm.length, 256);
+  assert.deepEqual({
+    memorySize: testArgon2idMock.lastOptions.memorySize,
+    iterations: testArgon2idMock.lastOptions.iterations,
+    parallelism: testArgon2idMock.lastOptions.parallelism,
+    hashLength: testArgon2idMock.lastOptions.hashLength
+  }, {
+    memorySize: 19456,
+    iterations: 2,
+    parallelism: 1,
+    hashLength: 32
+  });
+});
+
+test('first migration encrypts every WERD key and deletes plaintext only after verified read-back', async () => {
+  const legacy = seedLegacy();
+  const { vault, adapter, prompted } = createVaultHarness({ legacyStorage: legacy });
+  await vault.ready;
+
+  assert.equal(vault.isOpen, true);
+  assert.equal(adapter.primary.format, 'wird-encrypted-vault');
+  assert.equal(adapter.primary.cipher, 'AES-256-GCM');
+  assert.equal(adapter.primary.kdf.name, 'Argon2id-v1.3');
+  assert.equal(adapter.primary.revision, 1);
+  assert.equal(prompted.filter(item => item.mode === 'create').length, 1);
+
+  const serializedEnvelope = JSON.stringify(adapter.primary);
+  assert.equal(serializedEnvelope.includes('secret-state-marker'), false);
+  assert.equal(serializedEnvelope.includes('2026-12-06'), false);
+  assert.equal(vault.storage.getItem('wird.app.state.v1'), legacy.getItem('wird.app.state.v1'));
+  assert.equal(vault.storage.getItem('wird.ihya-awrad.progress.v1'), legacy.getItem('wird.ihya-awrad.progress.v1'));
+  assert.equal(vault.storage.getItem('wird.session.timer.v1'), legacy.getItem('wird.session.timer.v1'));
+
+  assert.equal(legacy.getItem('wird.app.state.v1'), null);
+  assert.equal(legacy.getItem('wird.ihya-awrad.progress.v1'), null);
+  assert.equal(legacy.getItem('wird.session.timer.v1'), null);
+  assert.equal(legacy.getItem('wird.app.preSave.v1'), null);
+  assert.equal(legacy.getItem('unrelated.preference'), 'not-owned-by-WERD');
+  assert.equal(legacy.getItem('__wird_vault_migration_v1'), 'complete');
+});
+
+test('a failed initial IndexedDB compare-and-set keeps all legacy data and resumes migration', async () => {
+  const legacy = seedLegacy();
+  const adapter = new MemoryAdapter();
+  adapter.forceConflict = true;
+  const first = createVaultHarness({ legacyStorage: legacy, adapter });
+
+  await assert.rejects(first.vault.ready, /ظهرت خزنة أخرى أثناء الترحيل/);
+  assert.equal(adapter.primary, null);
+  assert.notEqual(legacy.getItem('wird.app.state.v1'), null);
+  assert.notEqual(legacy.getItem('wird.ihya-awrad.progress.v1'), null);
+  assert.equal(legacy.getItem('__wird_vault_migration_v1'), 'prepared');
+
+  const second = createVaultHarness({ legacyStorage: legacy, adapter });
+  await second.vault.ready;
+  assert.equal(second.vault.isOpen, true);
+  assert.equal(adapter.primary.revision, 1);
+  assert.equal(legacy.getItem('wird.app.state.v1'), null);
+  assert.equal(legacy.getItem('wird.ihya-awrad.progress.v1'), null);
+  assert.equal(legacy.getItem('__wird_vault_migration_v1'), 'complete');
+});
+
+test('a completed migration marker with a missing IndexedDB vault never creates a blank vault', async () => {
+  const legacy = seedLegacy();
+  const first = createVaultHarness({ legacyStorage: legacy });
+  await first.vault.ready;
+  first.adapter.primary = null;
+
+  const second = createVaultHarness({ legacyStorage: legacy, adapter: first.adapter });
+  await assert.rejects(second.vault.ready, /علامة اكتمال الخزنة موجودة لكن سجل IndexedDB مفقود/);
+  assert.equal(second.adapter.primary, null);
+  assert.equal(legacy.getItem('__wird_vault_migration_v1'), 'complete');
+});
+
+test('a conflicting CAS write is rejected, rolls back memory and can reload the committed revision', async () => {
+  const { vault, adapter } = createVaultHarness({ legacyStorage: new MemoryStorage() });
+  await vault.ready;
+  vault.storage.setItem('wird.private.test', 'must-not-be-reported-saved');
+
+  adapter.forceConflict = true;
+  assert.equal(await vault.flush(), false);
+  assert.equal(vault.isBlocked, true);
+  assert.equal(vault.storage.getItem('wird.private.test'), null);
+
+  assert.equal(await vault.reload(), true);
+  assert.equal(vault.isBlocked, false);
+  assert.equal(vault.storage.getItem('wird.private.test'), null);
+  assert.equal(vault.revision, 1);
+});
+
+test('portable full-vault backup round-trips and does not contain plaintext records', async () => {
+  const legacy = seedLegacy();
+  const { vault, prompted } = createVaultHarness({ legacyStorage: legacy });
+  await vault.ready;
+
+  const backup = await vault.createPortableBackup();
+  const file = JSON.stringify(backup);
+  assert.equal(backup.format, 'wird-encrypted-vault-backup');
+  assert.equal(backup.payloadType, 'complete-vault');
+  assert.equal(backup.kdf.name, 'Argon2id-v1.3');
+  assert.equal(backup.cipher, 'AES-256-GCM');
+  assert.equal(file.includes('secret-state-marker'), false);
+  assert.equal(file.includes('privateNote'), false);
+  assert.equal(file.includes(BACKUP_PHRASE), false);
+
+  const restored = await vault.decodePortableBackup(backup);
+  assert.equal(restored.get('wird.app.state.v1'), JSON.stringify({
+    schemaVersion: 4, theme: 'dark', privateNote: 'secret-state-marker'
+  }));
+  assert.equal(restored.has('wird.ihya-awrad.progress.v1'), true);
+  assert.equal(restored.has('wird.session.timer.v1'), true);
+  assert.equal(prompted.some(item => item.mode === 'backup'), true);
+  assert.equal(prompted.some(item => item.mode === 'unlock'), true);
+});
+
+test('portable backup uses fresh salt and IV and authenticates metadata and ciphertext', async () => {
+  const { vault, env } = createVaultHarness({ legacyStorage: new MemoryStorage() });
+  await vault.ready;
+  const first = await vault.createPortableBackup();
+  const second = await vault.createPortableBackup();
+
+  assert.notEqual(first.salt, second.salt);
+  assert.notEqual(first.iv, second.iv);
+
+  const key = await Vault.deriveAesKey(
+    BACKUP_PHRASE,
+    new Uint8Array(Buffer.from(first.salt, 'base64')),
+    env,
+    testArgon2idMock
+  );
+  const tampered = structuredClone(first);
+  tampered.revision += 1;
+  await assert.rejects(
+    Vault.decryptEnvelope(tampered, key, env, 'backup', Vault.BACKUP_FORMAT)
+  );
+
+  const alteredCiphertext = structuredClone(first);
+  const bytes = Buffer.from(alteredCiphertext.ciphertext, 'base64');
+  bytes[0] ^= 0x01;
+  alteredCiphertext.ciphertext = bytes.toString('base64');
+  await assert.rejects(
+    Vault.decryptEnvelope(alteredCiphertext, key, env, 'backup', Vault.BACKUP_FORMAT)
+  );
+});
+
+test('backup size and passphrase bounds are enforced using actual serialized bytes', async () => {
+  await assert.rejects(
+    Vault.deriveAesKey('short', new Uint8Array(16), { crypto: webcrypto }, testArgon2idMock),
+    /12 إلى 1024/
+  );
+  const large = new Map([['wird.large', 'x'.repeat(8 * 1024 * 1024)]]);
+  const { vault } = createVaultHarness({ legacyStorage: new MemoryStorage() });
+  await vault.ready;
+  await vault.replaceRecords(large);
+  assert.equal(await vault.flush(), false);
+  assert.equal(vault.isBlocked, true);
+  assert.equal(vault.storage.getItem('wird.large'), null);
+});
+
+test('missing Web Locks fails closed before reading or deleting legacy records', async () => {
+  const legacy = seedLegacy();
+  const adapter = new MemoryAdapter();
+  const env = createEnvironment(legacy);
+  delete env.navigator;
+  const vault = Vault.createVault({
+    env,
+    adapter,
+    argon2id: testArgon2idMock,
+    autoLock: false,
+    requestPassphrase: async () => BACKUP_PHRASE
+  });
+  await assert.rejects(vault.ready, /لا يوفر Web Locks/);
+  assert.notEqual(legacy.getItem('wird.app.state.v1'), null);
+  assert.notEqual(legacy.getItem('wird.ihya-awrad.progress.v1'), null);
+  assert.equal(legacy.getItem('__wird_vault_migration_v1'), null);
+});
