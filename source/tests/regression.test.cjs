@@ -499,7 +499,7 @@ test('PWA exposes the embedded Haddad morning/evening text, keeps Ihya separate 
 });
 
 test('all first-party JavaScript files pass the Node syntax checker', () => {
-  for (const file of ['state-core.js','adhkar-source-core.js','ihya-awrad-core.js','ihya-awrad-ui.js','awrad-core.js','session-core.js','reminder-core.js','native-bridge-entry.mjs','native-bridge.bundle.js','native-reminders.js','app.js','sw.js']) {
+  for (const file of ['state-core.js','secure-storage-core.js','adhkar-source-core.js','ihya-awrad-core.js','ihya-awrad-ui.js','awrad-core.js','session-core.js','reminder-core.js','native-bridge-entry.mjs','native-bridge.bundle.js','native-reminders.js','app.js','sw.js']) {
     execFileSync(process.execPath, ['--check', path.join(root, file)], { stdio: 'pipe' });
   }
 });
