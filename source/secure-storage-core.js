@@ -566,14 +566,13 @@
         else await initializePwa();
         if (env && env.BroadcastChannel) {
           channel = new env.BroadcastChannel('wird-secure-storage-v1');
-          channel.onmessage = async event => {
+          channel.onmessage = event => {
             if (!event.data || event.data.type !== 'committed') return;
-            try {
-              await reload();
-              if (env.dispatchEvent && typeof env.CustomEvent === 'function') {
-                env.dispatchEvent(new env.CustomEvent('wird:secure-storage-updated'));
-              }
-            } catch (_) { /* the other tab remains read-only until the next successful unlock */ }
+            // Consumers reacquire the shared Web Lock before calling reload().
+            // Never mutate a tab's in-memory view in response to an unlocked event.
+            if (env.dispatchEvent && typeof env.CustomEvent === 'function') {
+              env.dispatchEvent(new env.CustomEvent('wird:secure-storage-updated'));
+            }
           };
         }
         return true;
