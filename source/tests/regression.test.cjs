@@ -1719,7 +1719,7 @@ test('encrypted storage is loaded before the app and Android build applies Keyst
   const classInsertion = configure.indexOf('main_text = main_text[:class_match.end()] + registration', classMatch);
   assert.ok(addedBundleImport >= 0 && classMatch > addedBundleImport && classInsertion > classMatch,
     'recompute MainActivity match offsets after adding imports');
-  assert.match(configure, /registerPlugin\\(WirdSecureStoragePlugin\\.class\\)/);
+  assert.ok(configure.includes('registerPlugin(WirdSecureStoragePlugin.class);'));
   assert.match(configure, /wird_data_extraction_rules/);
   assert.match(java, /AndroidKeyStore/);
   assert.match(java, /AES\/GCM\/NoPadding/);
