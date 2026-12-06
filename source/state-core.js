@@ -748,8 +748,8 @@
         blockedTransaction = null;
         // Cleanup is best-effort after the durable commit decision. If interrupted,
         // load() recognizes "committed" and safely finishes cleanup.
-        try { remove(keys.saveMarker); } catch (_) { /* committed marker is recoverable */ }
-        try { remove(keys.preSave); } catch (_) { /* harmless orphan after commit */ }
+        // Remove the snapshot only after the marker is confirmed absent.
+        clearTransaction(keys.saveMarker, keys.preSave);
         return { ok: true, state: lastKnownState, rolledBack: false };
       } catch (error) {
         let markerReadable = true;
@@ -762,8 +762,8 @@
             recoveryLocked = false;
             blockedSnapshot = null;
             blockedTransaction = null;
-            try { remove(keys.saveMarker); } catch (_) { /* committed marker is recoverable */ }
-            try { remove(keys.preSave); } catch (_) { /* harmless orphan after commit */ }
+            // Keep the snapshot if marker cleanup cannot be confirmed.
+            clearTransaction(keys.saveMarker, keys.preSave);
             return { ok: true, state: lastKnownState, rolledBack: false, committedAfterReadback: true };
           }
         }
