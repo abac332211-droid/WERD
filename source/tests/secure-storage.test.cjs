@@ -56,8 +56,8 @@ test('Android migration encrypts all WERD keys and removes legacy values only af
   await store.ready;
 
   assert.equal(store.backend, 'android-keystore');
-  assert.equal(JSON.parse(backend.data)['wird.app.state.v1'], legacy.getItem('wird.app.state.v1'));
-  assert.equal(JSON.parse(backend.data)['wird.ihya-awrad.progress.v1'], legacy.getItem('wird.ihya-awrad.progress.v1'));
+  assert.equal(JSON.parse(backend.data)['wird.app.state.v1'], JSON.stringify({ schemaVersion: 4, theme: 'dark' }));
+  assert.equal(JSON.parse(backend.data)['wird.ihya-awrad.progress.v1'], JSON.stringify({ version: 1, days: {} }));
   assert.equal(legacy.getItem('wird.app.state.v1'), null);
   assert.equal(legacy.getItem('wird.ihya-awrad.progress.v1'), null);
   assert.equal(legacy.getItem('wird.session.timer.v1'), null);
