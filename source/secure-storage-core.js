@@ -166,7 +166,7 @@
     return JSON.parse(decoder().decode(plain));
   }
 
-  function askPassphrase(isNewVault, env, initialError) {
+  function askPassphrase(isNewVault, env, initialError, purpose) {
     const doc = env && env.document ? env.document : (root && root.document);
     if (!doc || !doc.body) return Promise.reject(new Error('لا يمكن عرض شاشة فتح الخزنة في هذه البيئة.'));
     return new Promise((resolve, reject) => {
@@ -178,12 +178,19 @@
       form.method = 'dialog';
       const title = doc.createElement('h2');
       title.id = 'wird-secure-title';
-      title.textContent = isNewVault ? 'إنشاء خزنة وِرد المشفّرة' : 'فتح خزنة وِرد';
+      const portable = purpose === 'portable';
+      title.textContent = portable
+        ? (isNewVault ? 'تشفير نسخة وِرد الاحتياطية' : 'فتح النسخة الاحتياطية المشفّرة')
+        : (isNewVault ? 'إنشاء خزنة وِرد المشفّرة' : 'فتح خزنة وِرد');
       const description = doc.createElement('p');
       description.id = 'wird-secure-description';
-      description.textContent = isNewVault
-        ? 'اختر عبارة مرور طويلة يصعب تخمينها. تُستخدم لتشفير بيانات هذا المتصفح ولا تُحفظ في التطبيق. لا يمكن استعادة البيانات إذا فُقدت العبارة.'
-        : 'أدخل عبارة المرور لفتح بياناتك المشفّرة على هذا المتصفح. لا تُحفظ عبارة المرور بعد فتح الخزنة.';
+      description.textContent = portable
+        ? (isNewVault
+          ? 'أنشئ عبارة مرور مستقلة عن عبارة خزنة هذا الجهاز. ستُستخدم لتشفير ملف النسخة الاحتياطية؛ احتفظ بها في مكان آمن، فلا يمكن فتح الملف دونها.'
+          : 'أدخل عبارة المرور التي استُخدمت لتشفير ملف النسخة الاحتياطية. لا تُحفظ عبارة المرور بعد فك التشفير.')
+        : (isNewVault
+          ? 'اختر عبارة مرور طويلة يصعب تخمينها. تُستخدم لتشفير بيانات هذا المتصفح ولا تُحفظ في التطبيق. لا يمكن استعادة البيانات إذا فُقدت العبارة.'
+          : 'أدخل عبارة المرور لفتح بياناتك المشفّرة على هذا المتصفح. لا تُحفظ عبارة المرور بعد فتح الخزنة.');
       const label = doc.createElement('label');
       label.textContent = 'عبارة المرور';
       const password = doc.createElement('input');
@@ -218,7 +225,9 @@
       buttons.className = 'wird-secure-actions';
       const submit = doc.createElement('button');
       submit.type = 'submit';
-      submit.textContent = isNewVault ? 'إنشاء الخزنة' : 'فتح البيانات';
+      submit.textContent = portable
+        ? (isNewVault ? 'تشفير النسخة' : 'فتح النسخة')
+        : (isNewVault ? 'إنشاء الخزنة' : 'فتح البيانات');
       const cancel = doc.createElement('button');
       cancel.type = 'button';
       cancel.textContent = 'إلغاء';
@@ -619,6 +628,10 @@
       reload,
       exportPortable: createPortableEnvelope,
       importPortable: openPortableEnvelope,
+      requestBackupPassphrase(mode) {
+        if (mode !== 'create' && mode !== 'unlock') return Promise.reject(new Error('وضع طلب عبارة مرور النسخة غير صالح.'));
+        return askPassphrase(mode === 'create', env, '', 'portable');
+      },
       close() {
         if (channel) channel.close();
         if (db) db.close();
