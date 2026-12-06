@@ -4,6 +4,10 @@ on:
     branches: [integration/ihya-1.5.0]
     paths:
       - 'source/package.json'
+      - 'source/tests/regression.test.cjs'
+      - 'source/README.md'
+      - 'source/CAPACITOR-NATIVE-NOTES.md'
+      - '.github/workflows/build-android.yml'
       - '.github/workflows/resolve-dependency-lock.yml'
 permissions:
   contents: write
