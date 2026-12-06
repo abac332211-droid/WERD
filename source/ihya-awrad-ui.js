@@ -355,6 +355,21 @@
           setStatus('تجري عملية حفظ في نافذة أخرى؛ لم ننفذ هذا التعديل. أعد المحاولة بعد انتهائها.');
           return false;
         }
+        const refreshed = await secureStorage.reload();
+        if (!refreshed) {
+          setStatus('تعذر إعادة قراءة الخزنة المشفرة داخل القفل؛ لم ننفذ التغيير.');
+          return false;
+        }
+        if (secureBackend.getItem(TXN_MARKER_KEY) === null && !persistenceBlocked) {
+          try { memoryState = readStoredProgress().state; }
+          catch (error) {
+            persistenceBlocked = true;
+            storageAvailable = false;
+            setStatus('تعذر إعادة قراءة تقدم الإحياء المحفوظ قبل التعديل: ' + error.message);
+            updateRecoveryButton();
+            return false;
+          }
+        }
         const result = await callback();
         const durable = await secureStorage.flush();
         if (!durable) {
