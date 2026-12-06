@@ -290,8 +290,11 @@
     const cryptoObject = opts.crypto || (env && env.crypto);
     const idb = opts.indexedDB || (env && env.indexedDB);
     const legacyStorage = opts.legacyStorage || (env && env.localStorage);
-    const nativeBackend = opts.nativeBackend || (env && env.WirdNativeBridge &&
-      env.WirdNativeBridge.isNative === true ? env.WirdNativeBridge.SecureStorage : null);
+    const isNativePlatform = !!(opts.nativeBackend || (env && env.WirdNativeBridge &&
+      env.WirdNativeBridge.isNative === true));
+    const nativeBackend = opts.nativeBackend || (isNativePlatform && env && env.WirdNativeBridge
+      ? env.WirdNativeBridge.SecureStorage
+      : null);
     let data = new Map();
     let committed = new Map();
     let dirty = false;
@@ -561,8 +564,7 @@
 
     async function initialize() {
       try {
-        const isNative = !!nativeBackend;
-        if (isNative) await initializeNative();
+        if (isNativePlatform) await initializeNative();
         else await initializePwa();
         if (env && env.BroadcastChannel) {
           channel = new env.BroadcastChannel('wird-secure-storage-v1');
