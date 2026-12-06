@@ -169,6 +169,7 @@
       format: record.format,
       version: record.version,
       purpose,
+      payloadType: record.payloadType || (purpose === 'vault' ? 'vault-records' : 'complete-vault'),
       revision: record.revision,
       cipher: record.cipher,
       kdf: record.kdf,
@@ -195,6 +196,7 @@
     const envelope = {
       format: format || FORMAT,
       version: VERSION,
+      payloadType: purpose === 'vault' ? 'vault-records' : 'complete-vault',
       revision,
       cipher: CIPHER,
       kdf: kdfMetadata(),
@@ -228,6 +230,7 @@
 
   async function decryptEnvelope(envelope, key, env, purpose, expectedFormat) {
     if (!envelope || envelope.format !== (expectedFormat || FORMAT) ||
+        envelope.payloadType !== (purpose === 'vault' ? 'vault-records' : 'complete-vault') ||
         envelope.version !== VERSION || !Number.isSafeInteger(envelope.revision) ||
         envelope.revision < 1 || envelope.cipher !== CIPHER) {
       throw new Error('تنسيق الخزنة أو رقم إصدارها غير مدعوم؛ لم نكتب فوقها.');
@@ -675,7 +678,7 @@
     }
 
     async function reload() {
-      if (!initialized || !vaultKey || blocked) throw new Error('الخزنة غير مفتوحة أو محظورة.');
+      if (!initialized || !vaultKey) throw new Error('الخزنة غير مفتوحة.');
       const envelope = await adapter.get(PRIMARY_KEY);
       if (!envelope) {
         blocked = true;
@@ -692,7 +695,7 @@
     }
 
     async function flush() {
-      if (!initialized || !vaultKey || blocked) return false;
+      if (!initialized || !vaultKey) return false;
       if (!dirty) return true;
       const candidate = cloneMap(records);
       const nextRevision = revision + 1;
@@ -737,7 +740,7 @@
     }
 
     function installIdleLock() {
-      if (opts.autoLock === false) return;
+      if (opts.autoLock === false || !env || typeof env.addEventListener !== 'function') return;
       const idleMs = Number.isSafeInteger(opts.idleTimeoutMs) ? opts.idleTimeoutMs : 15 * 60 * 1000;
       const activity = () => { lastActivity = Date.now(); };
       ['pointerdown', 'keydown', 'touchstart', 'click'].forEach(name => {
@@ -842,8 +845,11 @@
     createVault, deriveAesKey, encryptEnvelope, decryptEnvelope, objectToMap, mapToObject
   });
 
-  if (root && root.document && !root.WirdVault && root.WirdSecureVaultCore) {
-    const vault = createVault({ env: root });
+
+  return api;
+
+  if (root && root.document && !root.WirdVault) {
+    const vault = api.createVault({ env: root });
     root.WirdVault = vault;
     vault.ready.catch(error => {
       const doc = root.document;
@@ -860,6 +866,4 @@
       doc.body.replaceChildren(panel);
     });
   }
-
-  return api;
 });
