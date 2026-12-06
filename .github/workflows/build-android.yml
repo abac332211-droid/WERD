@@ -31,7 +31,7 @@ jobs:
           cache-dependency-path: source/package-lock.json
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -40,6 +40,7 @@ jobs:
         working-directory: source
         run: |
           npm ci --no-audit --no-fund
+          npm audit --audit-level=high
           npm run verify
           npm run build:native
 
@@ -72,7 +73,7 @@ jobs:
           ./gradlew assembleDebug --no-daemon
 
       - name: Upload debug APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: werd-android-debug-apk
           path: source/android/app/build/outputs/apk/debug/app-debug.apk

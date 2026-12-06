@@ -5,7 +5,7 @@ da16ac3a36b79e27de16a28adf6d9effc37dd9719c8fb80b94a5577e244ab523  ./app.js
 327b3c7f09986ed32982280c40937b7f9f78947b4875b21d816756f24299defb  ./awrad-core.js
 b97485b5e210bba48df47d07c60f33130b5a2d7a4ff46a5380e72cb1938940fb  ./BOOK-INTEGRATION.md
 84b8268e5610a18f5629639511d3004b5fd56d0d753883d6aa8bb4b4b79bca42  ./CAPACITOR-NATIVE-NOTES.md
-8c8d21b5424df022f3b8a77c89d943e6bf65386ad388960575cafa838f4b3ad6  ./capacitor.config.json
+a0a17d6a761b9fe605393d599e24fc0a359b45d203041ca57544f7773bcecb7b  ./capacitor.config.json
 472e1c6aff6f5c2e935595b37c29f9e1a23276ff7d04846192050d9da06bf6f5  ./CHANGELOG.md
 ad39275b10afbb452d0ab35f57aa5b2c89ca162ce631e4c3d09fd37295c30b46  ./CONTENT-REVIEW-STATUS.md
 19b98a5df0ab69637a8e4d98d172a6631b20f0e17490c3eb9d8ecd5e01d88cc2  ./docs/IHYA-DHIKR-CARD-AUDIT.md
@@ -22,7 +22,7 @@ a293d73476fcf7b39d3422f36cf2bf8c1cf92842b68c2cd030eeee3f4ad12085  ./manifest.web
 a96b16aa767d142d8f2e5d97a5d30cb27cc39b7d6b0bf255ea9040fc329d4c14  ./package-lock.json
 1375f92e7b9d9112c2e37ba3e22862b4b18dc23d4f7bbf4e80ce2d8f178ce45a  ./package.json
 72f5d4156fdcb3cb2f48c9cdb646aea1fa08ed05be674d0f333e1ddbde5a9209  ./QA-REPORT.md
-49ea20b721a6a2a60cb0c931d943e73f3f3b2d4c68b9d576d669caffe2c2b44d  ./README.md
+fdbb71c0c14f14bb7ad04ed1402b0208eb0aeb2fd0e123eb1852e99145f74f4f  ./README.md
 6a0a772b0307ac8b27ecaf6fdba8dd920f5b8a9a9f0cd104b46fc83ace024521  ./reminder-core.js
 6d8305e62fb7b79c891010ca253c7df0ad970aa4a62d34e71c412e86648acfaa  ./resources/al-wird-al-latif-alhaddad.pdf
 f966adf0279366f1141cc6c2c0f7e7e85eb4f239533171db4d07fb9c10defba4  ./resources/android/drawable/ic_stat_wird.xml
