@@ -262,6 +262,7 @@ function dayState(fields = {}) {
 test('unreadable stored progress is not overwritten by later actions or imports', async () => {
   const corruptRaw = '{"broken":';
   const app = createHarness(null, { initialRaw: corruptRaw });
+  await app.flush();
   assert.equal(app.storage.peek(STORAGE_KEY), corruptRaw);
   assert.match(app.status.textContent, /الحفظ المحلي غير متاح حاليًا|تعذرت قراءة تقدم الإحياء/);
 
@@ -282,7 +283,7 @@ test('an unreadable state re-read blocks later writes without changing the prior
 
   await app.click('count-up', 'word-1', 'word');
   assert.equal(app.storage.peek(STORAGE_KEY), previousRaw);
-  assert.match(app.status.textContent, /تعذر قراءة الحالة قبل المعاملة|تعذر قراءة تقدم الإحياء|تغير تقدم الإحياء/);
+  assert.match(app.status.textContent, /تعذر قراءة الحالة قبل المعاملة|تعذر قراءة تقدم الإحياء|تعذرت قراءة تقدم الإحياء|تغير تقدم الإحياء/);
 
   await app.click('toggle-wird', 'day-1');
   assert.equal(app.storage.peek(STORAGE_KEY), previousRaw);
@@ -372,7 +373,7 @@ test('export creates a file when the in-memory progress came from a valid read',
 
   assert.equal(app.downloads.length, 1);
   assert.match(app.downloads[0], /^wird-ihya-progress-\d{4}-\d{2}-\d{2}\.json$/);
-  assert.match(app.status.textContent, /جهّز التطبيق ملف تقدم أوراد الإحياء؛ حجم الملف الفعلي ضمن الحد القابل للاستيراد/);
+  assert.match(app.status.textContent, /أُنشئت نسخة تقدم الإحياء مشفّرة/);
 });
 
 test('import preserves more than 730 daily records instead of silently truncating history', async () => {
