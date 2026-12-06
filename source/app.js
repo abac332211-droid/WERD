@@ -619,6 +619,8 @@ function renderSettings(){
   if(startupNotice){document.getElementById('backupStatus').textContent=startupNotice;document.getElementById('backupStatus').classList.add('integrity-warning');}
   if(startupBlocked){document.getElementById('backupStatus').textContent='وضع حماية: توجد عملية استرداد متوقفة لم تُحسم. احتفظ ببيانات المتصفح ولا تمسحها.';}
   else if(startupCorrupt){document.getElementById('backupStatus').textContent='تنبيه سلامة: تعذّر التحقق من الحفظ المحلي. يمكنك استيراد نسخة احتياطية سليمة؛ لن نكتب فوق البيانات التالفة قبل نجاح الاستيراد.';}
+  const retryButton=document.getElementById('retryStorageRecovery');
+  if(retryButton)retryButton.hidden=!(startupBlocked&&stateStore.getStatus().recoverable);
 }
 function maybeRemind(){
   // Native Android/iOS reminders are scheduled by the operating system.
@@ -904,6 +906,16 @@ window.addEventListener('wird:native-notification-action',event=>{
   if(detail.tab==='daily-adhkar'){activeAdhkarKind=detail.reminder==='evening'?'evening':'morning';switchTab('daily-adhkar');}
   else if(detail.tab==='ihya')switchTab('ihya');
   else switchTab('settings');
+});
+document.getElementById('retryStorageRecovery').addEventListener('click',()=>{
+  const result=stateStore.recoverPersistence();
+  if(!result.ok){document.getElementById('backupStatus').textContent='تعذرت إعادة محاولة الاسترداد: '+result.error;return;}
+  if(result.recovered){
+    state=result.state;startupBlocked=false;startupCorrupt=false;
+    startupNotice='استُعيدت آخر حالة سليمة بعد التحقق من سجل المعاملة الدائم.';
+    document.getElementById('backupStatus').classList.remove('integrity-warning');
+    render();showToast('اكتمل استرداد البيانات والتحقق منها.');
+  }
 });
 document.getElementById('exportData').addEventListener('click',exportBackup);
 document.getElementById('importData').addEventListener('change',e=>importBackup(e.target.files[0]));
