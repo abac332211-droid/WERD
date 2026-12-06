@@ -377,11 +377,15 @@
   }
 
   async function retryRecovery(ifAvailable) {
-    let markerPresent = false;
-    try { markerPresent = storage.getItem(TXN_MARKER_KEY) !== null; } catch (_) {}
-    if (!recoveryPending && !markerPresent) return false;
-    recoveryPending = markerPresent || recoveryPending;
     return withStorageLock(function () {
+      let markerPresent = false;
+      try { markerPresent = storage.getItem(TXN_MARKER_KEY) !== null; }
+      catch (_) {
+        setStatus('تعذر قراءة سجل معاملات الإحياء داخل قفل التخزين؛ لم نغيّر أي بيانات.');
+        return false;
+      }
+      if (!recoveryPending && !markerPresent) return false;
+      recoveryPending = markerPresent || recoveryPending;
       const result = recoverInterruptedTransaction();
       if (!result.ok) {
         setStatus('تعذرت إعادة محاولة استرداد تقدم الإحياء: ' + result.error);
