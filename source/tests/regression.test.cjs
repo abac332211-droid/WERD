@@ -655,7 +655,14 @@ test('app exposes native and browser reminder paths without requesting exact-ala
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const workflow = fs.readFileSync(path.join(root, '..', '.github/workflows/build-android.yml'), 'utf8');
-  assert.ok(pkg.dependencies['@capacitor/local-notifications'].startsWith('^6.'));
+  const capacitorVersion = pkg.dependencies['@capacitor/core'];
+  assert.match(capacitorVersion, /^7\\./);
+  assert.equal(pkg.dependencies['@capacitor/android'], capacitorVersion);
+  assert.equal(pkg.devDependencies['@capacitor/cli'], capacitorVersion);
+  assert.match(pkg.dependencies['@capacitor/local-notifications'], /^7\\./);
+  assert.equal(pkg.overrides.tar, '8.1.3');
+  assert.equal(pkg.overrides.glob, '14.0.7');
+  assert.equal(pkg.overrides.minimatch, '11.0.10');
   assert.ok(pkg.devDependencies.esbuild);
   assert.match(html, /native-bridge\.bundle\.js/);
   assert.match(app, /restoreNativeReminderSchedules/);
