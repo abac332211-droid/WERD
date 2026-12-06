@@ -278,6 +278,7 @@
     let data = new Map();
     let committed = new Map();
     let dirty = false;
+    let blocked = false;
     let opened = false;
     let backend = 'pending';
     let db = null;
@@ -538,8 +539,8 @@
       if (!opened) throw new Error('الخزنة غير مفتوحة.');
       if (backend === 'android-keystore') {
         const result = await nativeBackend.getAll();
-        if (!result || typeof result.data !== 'string') throw new Error('تعذر إعادة قراءة الخزنة من Android.');
-        data = objectToMap(JSON.parse(result.data));
+        if (!result || !(result.data === null || typeof result.data === 'string')) throw new Error('تعذر إعادة قراءة الخزنة من Android.');
+        data = result.data === null ? new Map() : objectToMap(JSON.parse(result.data));
       } else {
         const envelope = await idbGet();
         if (!envelope) throw new Error('اختفت الخزنة المشفرة من IndexedDB؛ لم ننشئ مخزنًا فارغًا.');
@@ -549,6 +550,7 @@
       }
       committed = cloneMap(data);
       dirty = false;
+      blocked = false;
       return true;
     }
 
@@ -561,7 +563,7 @@
     }
 
     async function flush() {
-      if (!opened || readyError) return false;
+      if (!opened || readyError || blocked) return false;
       if (!dirty) return true;
       const candidate = cloneMap(data);
       let serialized;
@@ -586,6 +588,7 @@
         }
         committed = candidate;
         dirty = false;
+        blocked = false;
         if (channel) channel.postMessage({ type: 'committed', at: Date.now() });
         if (env && env.dispatchEvent && typeof env.CustomEvent === 'function') {
           env.dispatchEvent(new env.CustomEvent('wird:secure-storage-updated'));
@@ -594,6 +597,7 @@
       } catch (_) {
         data = cloneMap(committed);
         dirty = false;
+        blocked = true;
         if (backend === 'pwa-indexeddb' && committedEnvelope) {
           try { await idbPut(committedEnvelope); } catch (_) { /* preserve the error state; next read will verify */ }
         }
@@ -608,6 +612,7 @@
       ready,
       get backend() { return backend; },
       get isOpen() { return opened; },
+      get isBlocked() { return blocked; },
       get lastError() { return readyError; },
       get dirty() { return dirty; },
       flush,
