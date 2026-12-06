@@ -51,6 +51,12 @@ jobs:
           cp source/resources/al-wird-al-latif-alhaddad.pdf release/werd-pwa/resources/
           (cd release/werd-pwa && zip -9 -q -r ../werd-pwa.zip .)
           unzip -t release/werd-pwa.zip
+      - name: Prepare Capacitor web assets
+        working-directory: source
+        run: |
+          mkdir -p web/resources
+          cp index.html styles.css state-core.js adhkar-source-core.js ihya-awrad-core.js ihya-awrad-ui.js awrad-core.js session-core.js reminder-core.js native-reminders.js native-bridge.bundle.js app.js sw.js manifest.webmanifest icon.svg icon-192.png icon-512.png web/
+          cp resources/al-wird-al-latif-alhaddad.pdf web/resources/
       - name: Add Android platform
         working-directory: source
         run: npx cap add android
