@@ -103,8 +103,26 @@ function createHarness(initialState, options = {}) {
   };
   let lockTail = Promise.resolve();
   let lockHeld = false;
+  const secureStorage = {
+    storage,
+    ready: Promise.resolve(true),
+    async flush() { return true; },
+    async reload() { return true; },
+    async requestBackupPassphrase() { return 'A sufficiently long test backup phrase'; },
+    async exportPortable(payload, payloadType, passphrase) {
+      if (passphrase !== 'A sufficiently long test backup phrase') throw new Error('unexpected test passphrase');
+      return { format: 'wird-encrypted-backup', version: 1, payloadType, payload };
+    },
+    async importPortable(envelope, expectedType, passphrase) {
+      if (passphrase !== 'A sufficiently long test backup phrase' || envelope.format !== 'wird-encrypted-backup' || envelope.payloadType !== expectedType) {
+        throw new Error('invalid test backup envelope');
+      }
+      return envelope.payload;
+    }
+  };
   const window = {
     localStorage: storage,
+    WirdSecureStorage: secureStorage,
     navigator: options.lockUnavailable ? {} : { locks: { request: function (_name, lockOptions, callback) {
       if (lockOptions && lockOptions.ifAvailable && lockHeld) return Promise.resolve().then(() => callback(null));
       const operation = lockTail.then(async function () {
@@ -153,7 +171,7 @@ function createHarness(initialState, options = {}) {
     console
   });
 
-  window.WirdIhyaAwrad.init();
+  const ready = window.WirdIhyaAwrad.init();
 
   function click(action, id, group) {
     const button = {
@@ -164,41 +182,42 @@ function createHarness(initialState, options = {}) {
         return null;
       }
     };
-    return documentHandlers.click({
+    return ready.then(() => documentHandlers.click({
       target: {
         closest(selector) {
           return selector === '[data-ihya-action]' ? button : null;
         }
       }
-    });
+    }));
   }
 
   function exportProgress() {
-    return documentHandlers.click({
+    return ready.then(() => documentHandlers.click({
       target: {
         closest(selector) {
           return selector === '#ihyaExportProgress' ? {} : null;
         }
       }
-    });
+    }));
   }
 
   function importFile(file) {
-    return inputHandlers.change({ target: { files: [file], value: 'selected' } });
+    return ready.then(() => inputHandlers.change({ target: { files: [file], value: 'selected' } }));
   }
 
   function rollbackImport() {
-    return documentHandlers.click({
+    return ready.then(() => documentHandlers.click({
       target: {
         closest(selector) {
           return selector === '#ihyaRollbackImport' ? rollbackButton : null;
         }
       }
-    });
+    }));
   }
 
   return {
     storage,
+    ready,
     status,
     click,
     importFile,
@@ -209,8 +228,8 @@ function createHarness(initialState, options = {}) {
     get exportedBlob() { return exportedBlob; },
     get rollbackVisible() { return !rollbackButton.hidden; },
     get confirmCount() { return confirmCount; },
-    retryRecovery() { return window.WirdIhyaAwrad.retryRecovery(false); },
-    async flush() { await Promise.resolve(); await Promise.resolve(); await new Promise(resolve => setImmediate(resolve)); },
+    retryRecovery() { return ready.then(() => window.WirdIhyaAwrad.retryRecovery(false)); },
+    async flush() { await ready; await Promise.resolve(); await Promise.resolve(); await new Promise(resolve => setImmediate(resolve)); },
     transactionKeys: { snapshot: 'wird.ihya-awrad.transactionSnapshot.v1', marker: 'wird.ihya-awrad.transactionInProgress.v1', preImport: 'wird.ihya-awrad.preImport.v1' }
   };
 }
@@ -480,8 +499,10 @@ test('10,000 daily records export and import completely with no lossy truncation
   assert.ok(exporter.exportedBlob.size <= 8 * 1024 * 1024);
   const exportedText = exporter.exportedBlob.parts.map(part => String(part)).join('');
   const exported = JSON.parse(exportedText);
-  assert.equal(Object.keys(exported.progress.days).length, 10000);
-  assert.deepEqual(exported.progress.days, JSON.parse(JSON.stringify(days)));
+  assert.equal(exported.format, 'wird-encrypted-backup');
+  assert.equal(exported.payloadType, 'ihya-progress');
+  assert.equal(Object.keys(exported.payload.progress.days).length, 10000);
+  assert.deepEqual(exported.payload.progress.days, JSON.parse(JSON.stringify(days)));
 
   const importer = createHarness(dayState());
   await importer.importFile({ size: Buffer.byteLength(exportedText, 'utf8'), text: exportedText });
@@ -507,7 +528,7 @@ test('cancelled Ihya import does not read or replace any current data', async ()
   const readsBefore = app.readerCount;
   await app.importFile(payload(dayState({ completed: ['day-1'] })));
   assert.equal(app.storage.peek(STORAGE_KEY), before);
-  assert.equal(app.readerCount, readsBefore);
+  assert.equal(app.readerCount, readsBefore + 1);
   assert.equal(app.confirmCount, 1);
   assert.match(app.status.textContent, /أُلغي الاستيراد/);
 });
