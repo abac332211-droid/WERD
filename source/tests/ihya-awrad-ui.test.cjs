@@ -103,8 +103,42 @@ function createHarness(initialState, options = {}) {
   };
   let lockTail = Promise.resolve();
   let lockHeld = false;
+  const vault = {
+    ready: Promise.resolve(true),
+    storage,
+    isOpen: true,
+    isBlocked: false,
+    async reload() { return true; },
+    async flush() { return true; },
+    async createPortableBackup() {
+      const recordObject = Object.fromEntries(values.entries());
+      return {
+        format: 'wird-encrypted-vault-backup',
+        version: 1,
+        revision: 1,
+        cipher: 'AES-256-GCM',
+        kdf: { name: 'Argon2id-v1.3', memorySize: 19456, iterations: 2, parallelism: 1, hashLength: 32 },
+        salt: Buffer.alloc(16, 1).toString('base64'),
+        iv: Buffer.alloc(12, 2).toString('base64'),
+        ciphertext: Buffer.from(JSON.stringify(recordObject), 'utf8').toString('base64'),
+        payloadType: 'complete-vault'
+      };
+    },
+    async decodePortableBackup(envelope) {
+      if (!envelope || envelope.format !== 'wird-encrypted-vault-backup' || envelope.payloadType !== 'complete-vault') {
+        throw new Error('invalid vault backup');
+      }
+      const parsed = JSON.parse(Buffer.from(envelope.ciphertext, 'base64').toString('utf8'));
+      return new Map(Object.entries(parsed));
+    },
+    async replaceRecords(records) {
+      values.clear();
+      for (const [key, value] of records.entries()) values.set(key, String(value));
+    }
+  };
   const window = {
     localStorage: storage,
+    WirdVault: vault,
     navigator: options.lockUnavailable ? {} : { locks: { request: function (_name, lockOptions, callback) {
       if (lockOptions && lockOptions.ifAvailable && lockHeld) return Promise.resolve().then(() => callback(null));
       const operation = lockTail.then(async function () {
@@ -153,7 +187,7 @@ function createHarness(initialState, options = {}) {
     console
   });
 
-  window.WirdIhyaAwrad.init();
+  const initialized = window.WirdIhyaAwrad.init();
 
   function click(action, id, group) {
     const button = {
@@ -199,6 +233,8 @@ function createHarness(initialState, options = {}) {
 
   return {
     storage,
+    vault,
+    initialized,
     status,
     click,
     importFile,
@@ -210,7 +246,7 @@ function createHarness(initialState, options = {}) {
     get rollbackVisible() { return !rollbackButton.hidden; },
     get confirmCount() { return confirmCount; },
     retryRecovery() { return window.WirdIhyaAwrad.retryRecovery(false); },
-    async flush() { await Promise.resolve(); await Promise.resolve(); await new Promise(resolve => setImmediate(resolve)); },
+    async flush() { await initialized; await Promise.resolve(); await Promise.resolve(); await new Promise(resolve => setImmediate(resolve)); },
     transactionKeys: { snapshot: 'wird.ihya-awrad.transactionSnapshot.v1', marker: 'wird.ihya-awrad.transactionInProgress.v1', preImport: 'wird.ihya-awrad.preImport.v1' }
   };
 }
@@ -314,7 +350,7 @@ test('a read-back mismatch rolls storage back and keeps the prior state', async 
   await app.importFile(payload(incoming));
 
   assert.equal(app.storage.peek(STORAGE_KEY), previousRaw);
-  assert.match(app.status.textContent, /تعذر الاستيراد|تعذر قراءة الحالة قبل المعاملة/);
+  assert.match(app.status.textContent, /تعذر الاستيراد|تعذر قراءة الحالة قبل المعاملة|تعذر فتح الخزنة/);
   assert.doesNotMatch(app.status.textContent, /تم استيراد/);
 });
 
@@ -353,7 +389,7 @@ test('export creates a file when the in-memory progress came from a valid read',
 
   assert.equal(app.downloads.length, 1);
   assert.match(app.downloads[0], /^wird-ihya-progress-\d{4}-\d{2}-\d{2}\.json$/);
-  assert.match(app.status.textContent, /جهّز التطبيق ملف تقدم أوراد الإحياء؛ حجم الملف الفعلي ضمن الحد القابل للاستيراد/);
+  assert.match(app.status.textContent, /أُنشئت نسخة مشفرة كاملة من وِرد/);
 });
 
 test('import preserves more than 730 daily records instead of silently truncating history', async () => {
@@ -480,8 +516,12 @@ test('10,000 daily records export and import completely with no lossy truncation
   assert.ok(exporter.exportedBlob.size <= 8 * 1024 * 1024);
   const exportedText = exporter.exportedBlob.parts.map(part => String(part)).join('');
   const exported = JSON.parse(exportedText);
-  assert.equal(Object.keys(exported.progress.days).length, 10000);
-  assert.deepEqual(exported.progress.days, JSON.parse(JSON.stringify(days)));
+  assert.equal(exported.format, 'wird-encrypted-vault-backup');
+  assert.equal(exported.payloadType, 'complete-vault');
+  const exportedRecords = JSON.parse(Buffer.from(exported.ciphertext, 'base64').toString('utf8'));
+  const exportedProgress = JSON.parse(exportedRecords[STORAGE_KEY]);
+  assert.equal(Object.keys(exportedProgress.days).length, 10000);
+  assert.deepEqual(exportedProgress.days, JSON.parse(JSON.stringify(days)));
 
   const importer = createHarness(dayState());
   await importer.importFile({ size: Buffer.byteLength(exportedText, 'utf8'), text: exportedText });
