@@ -840,7 +840,8 @@
       setStatus('تعذر تصدير نسخة موثوقة: تعذرت قراءة التقدم المحفوظ أو استعادته؛ لم يُنشأ ملف قد يبدو نسخة احتياطية وهو فارغ أو ناقص. لا تمسح بيانات المتصفح.');
       return false;
     }
-    return withStorageLock(function () {
+    let payload = null;
+    const captured = await withStorageLock(function () {
       if (!ensureRecoveredUnderLock()) return false;
       let verified;
       try {
@@ -856,29 +857,43 @@
         setStatus('تعذر تصدير نسخة موثوقة: ' + error.message + ' لا تمسح بيانات المتصفح.');
         return false;
       }
-      const payload = {
+      payload = {
         app: 'wird-ihya-awrad',
         version: VERSION,
         exportedAt: new Date().toISOString(),
         progress: verified.state
       };
-      const serialized = JSON.stringify(payload);
+      return true;
+    });
+    if (!captured || !payload) return false;
+
+    let passphrase = null;
+    try {
+      passphrase = await secureStorage.requestBackupPassphrase('create');
+      const envelope = await secureStorage.exportPortable(payload, 'ihya-progress', passphrase);
+      passphrase = null;
+      const serialized = JSON.stringify(envelope);
       const blob = new Blob([serialized], { type: 'application/json;charset=utf-8' });
       if (!Number.isFinite(blob.size) || blob.size <= 0 || blob.size > MAX_PROGRESS_FILE_BYTES) {
-        setStatus('تعذر التصدير: حجم النسخة الفعلي يتجاوز الحد الموحد 8 ميبيبايت؛ لم تُحذف أي سجلات.');
+        setStatus('تعذر التصدير: حجم ملف النسخة المشفرة الفعلي يتجاوز 8 ميبيبايت؛ لم تُحذف أي سجلات.');
         return false;
       }
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = 'wird-ihya-progress-' + dateKey() + '.json';
+      anchor.download = 'wird-ihya-encrypted-progress-' + dateKey() + '.json';
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
       URL.revokeObjectURL(url);
-      setStatus('جهّز التطبيق ملف تقدم أوراد الإحياء؛ حجم الملف الفعلي ضمن الحد القابل للاستيراد.');
+      setStatus('أُنشئت نسخة تقدم الإحياء مشفّرة. استخدم عبارة المرور المستقلة نفسها عند الاستيراد واحتفظ بها خارج الملف.');
       return true;
-    });
+    } catch (error) {
+      setStatus('تعذر إنشاء نسخة تقدم الإحياء المشفّرة: ' + error.message);
+      return false;
+    } finally {
+      passphrase = null;
+    }
   }
 
   async function importProgress(file) {
@@ -891,11 +906,6 @@
       setStatus('تعذر الاستيراد: يجب أن يكون حجم الملف الفعلي أكبر من صفر ولا يتجاوز 8 ميبيبايت.');
       return false;
     }
-    if (!window.confirm('سيستبدل هذا الملف تقدم أوراد الإحياء المحفوظ حاليًا. سنحتفظ بنسخة مستقلة قابلة للتحقق للرجوع إلى الحالة السابقة بعد الاستيراد. هل تتابع؟')) {
-      setStatus('أُلغي الاستيراد؛ لم تتغير أي بيانات.');
-      return false;
-    }
-
     try {
       const reader = new FileReader();
       const readText = new Promise(function (resolve, reject) {
@@ -908,11 +918,30 @@
       if (!Number.isFinite(actualSize) || actualSize <= 0 || actualSize > MAX_PROGRESS_FILE_BYTES) {
         throw new Error('حجم محتوى الملف المقروء لا يطابق حجمه الفعلي أو يتجاوز 8 ميبيبايت.');
       }
-      const input = JSON.parse(text);
+      const data = JSON.parse(text);
+      let input = data;
+      let encryptedBackup = false;
+      let passphrase = null;
+      if (data && data.format === 'wird-encrypted-backup') {
+        passphrase = await secureStorage.requestBackupPassphrase('unlock');
+        try {
+          input = await secureStorage.importPortable(data, 'ihya-progress', passphrase);
+          encryptedBackup = true;
+        } finally {
+          passphrase = null;
+        }
+      }
       if (!input || input.app !== 'wird-ihya-awrad' || input.version !== VERSION) {
         throw new Error('ملف النسخة ليس نسخة تقدم أوراد الإحياء.');
       }
       const candidate = normalizeState(input.progress);
+      const confirmation = encryptedBackup
+        ? 'سيُفك تشفير نسخة تقدم الإحياء محليًا ثم تُستورد. سنحتفظ بنقطة رجوع مستقلة قابلة للتحقق. هل تتابع؟'
+        : 'تحذير: هذه نسخة قديمة غير مشفّرة. تجنب مشاركتها أو حفظها في مكان عام. سيُستبدل تقدم الإحياء الحالي مع حفظ نقطة رجوع. هل تتابع؟';
+      if (!window.confirm(confirmation)) {
+        setStatus('أُلغي الاستيراد؛ لم تتغير أي بيانات.');
+        return false;
+      }
       return await withStorageLock(function () {
         if (!ensureRecoveredUnderLock()) return false;
         let current;
