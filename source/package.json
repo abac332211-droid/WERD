@@ -5,7 +5,7 @@
   "description": "Arabic local-first PWA for the Haddad morning/evening wird, separate Ihya awrad, and personal user tools",
   "scripts": {
     "test": "node --test tests/*.test.cjs",
-    "check": "node --check state-core.js && node --check adhkar-source-core.js && node --check ihya-awrad-core.js && node --check ihya-awrad-ui.js && node --check awrad-core.js && node --check session-core.js && node --check native-bridge-entry.mjs && node --check reminder-core.js && node --check native-reminders.js && node --check app.js && node --check sw.js",
+    "check": "node --check state-core.js && node --check secure-vault-core.js && node --check adhkar-source-core.js && node --check ihya-awrad-core.js && node --check ihya-awrad-ui.js && node --check awrad-core.js && node --check session-core.js && node --check native-bridge-entry.mjs && node --check reminder-core.js && node --check native-reminders.js && node --check app.js && node --check sw.js",
     "build:native": "esbuild native-bridge-entry.mjs --bundle --format=iife --platform=browser --target=es2020 --outfile=native-bridge.bundle.js",
     "build:web": "npm run build:native",
     "verify": "npm run check && npm run checksums:check && npm test",
@@ -15,7 +15,8 @@
   "dependencies": {
     "@capacitor/android": "7.6.11",
     "@capacitor/core": "7.6.11",
-    "@capacitor/local-notifications": "7.0.7"
+    "@capacitor/local-notifications": "7.0.7",
+    "hash-wasm": "4.13.0"
   },
   "devDependencies": {
     "@capacitor/cli": "7.6.11",
