@@ -341,7 +341,7 @@
     return { ok: true, recovered: true, restoredPrevious };
   }
 
-  function withStorageLock(callback, ifAvailable) {
+  function withStorageLock(callback, ifAvailable, skipProgressRefresh) {
     const locks = window.navigator && window.navigator.locks;
     if (!locks || typeof locks.request !== 'function') {
       setStatus('لا يوفر هذا المتصفح قفلًا مشتركًا بين النوافذ؛ عُطّلت تعديلات تقدم الإحياء لمنع الكتابة المتعارضة.');
@@ -360,7 +360,7 @@
           setStatus('تعذر إعادة قراءة الخزنة المشفرة داخل القفل؛ لم ننفذ التغيير.');
           return false;
         }
-        if (secureBackend.getItem(TXN_MARKER_KEY) === null && !persistenceBlocked) {
+        if (skipProgressRefresh !== true && secureBackend.getItem(TXN_MARKER_KEY) === null && !persistenceBlocked) {
           try { memoryState = readStoredProgress().state; }
           catch (error) {
             persistenceBlocked = true;
@@ -990,20 +990,32 @@
     try {
       await secureStorage.ready;
     } catch (error) {
-      setStatus('لم نفتح الخزنة المشفرة؛ لم نقرأ تقدم الإحياء من التخزين القديم أو نكتب فوقه. ' + (error && error.message ? error.message : 'أعد تحميل التطبيق بعد معالجة السبب.'));
+      setStatus('لم نفتح الخزنة المشفّرة؛ لم نقرأ تقدم الإحياء من التخزين القديم أو نكتب فوقه. ' + (error && error.message ? error.message : 'أعد تحميل التطبيق بعد معالجة السبب.'));
       return;
     }
+
     const loaded = await withStorageLock(function () {
       loadState();
       updateRollbackButton();
       updateRecoveryButton();
       render();
       return true;
-    });
+    }, false, true);
+
     if (!loaded) {
-      setStatus('تعذر تهيئة تقدم الإحياء داخل قفل التخزين المشترك؛ لم ننفذ أي تغيير.');
-      return;
+      const locks = window.navigator && window.navigator.locks;
+      if (!locks || typeof locks.request !== 'function') {
+        // A read-only initial view is safe; all subsequent writes still fail closed.
+        loadState();
+        updateRollbackButton();
+        updateRecoveryButton();
+        render();
+        setStatus('لا يوفر هذا المتصفح قفلًا مشتركًا بين النوافذ؛ يعرض وِرد التقدم للقراءة فقط، ولن يحفظ أي تعديل حتى يتوفر Web Locks.');
+      } else {
+        setStatus('تعذر تهيئة تقدم الإحياء داخل قفل التخزين المشترك؛ لم ننفذ أي تغيير.');
+      }
     }
+
     document.addEventListener('click', function (event) {
       const button = event.target.closest('[data-ihya-action]');
       if (button) return handleAction(button);
