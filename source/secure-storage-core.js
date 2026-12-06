@@ -426,6 +426,7 @@
       const bytes = await decryptBytes(envelope, key, cryptoApi, AAD);
       const text = decoder().decode(bytes);
       const map = objectToMap(JSON.parse(text));
+      bytes.fill(0);
       return { key, salt, map, text };
     }
 
@@ -434,7 +435,6 @@
         const passphrase = await askPassphrase(true, env);
         const salt = getCrypto({ crypto: cryptoObject || env.crypto }).getRandomValues(new Uint8Array(16));
         const key = await deriveKey(passphrase, salt, { crypto: cryptoObject || env.crypto }, KDF_ITERATIONS);
-        passphrase.length = 0;
         vaultKey = key;
         vaultSalt = salt;
         return new Map();
