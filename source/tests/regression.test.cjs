@@ -1714,6 +1714,12 @@ test('encrypted storage is loaded before the app and Android build applies Keyst
   assert.match(configure, /allowBackup.*false/);
   assert.match(configure, /minSdkVersion/);
   assert.match(configure, /23/);
+  const addedBundleImport = configure.indexOf('main_text = main_text.replace(import_line, "import android.os.Bundle;');
+  const classMatch = configure.indexOf('class_match = re.search', addedBundleImport);
+  const classInsertion = configure.indexOf('main_text = main_text[:class_match.end()] + registration', classMatch);
+  assert.ok(addedBundleImport >= 0 && classMatch > addedBundleImport && classInsertion > classMatch,
+    'recompute MainActivity match offsets after adding imports');
+  assert.match(configure, /registerPlugin\\(WirdSecureStoragePlugin\\.class\\)/);
   assert.match(configure, /wird_data_extraction_rules/);
   assert.match(java, /AndroidKeyStore/);
   assert.match(java, /AES\/GCM\/NoPadding/);
