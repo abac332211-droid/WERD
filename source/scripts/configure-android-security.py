@@ -19,7 +19,7 @@ if not VARIABLES.is_file():
     raise SystemExit("Generated Android variables.gradle was not found.")
 
 variables_text = VARIABLES.read_text(encoding="utf-8")
-min_sdk_pattern = re.compile(r"(?m)^(\\s*minSdkVersion\\s*=\\s*)(\\d+)(\\s*)$")
+min_sdk_pattern = re.compile(r"(?m)^(\s*minSdkVersion\s*=\s*)(\d+)(\s*)$")
 min_sdk_matches = list(min_sdk_pattern.finditer(variables_text))
 if len(min_sdk_matches) != 1:
     raise SystemExit("Expected exactly one minSdkVersion entry in generated variables.gradle.")
