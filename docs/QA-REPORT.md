@@ -1,31 +1,38 @@
 # تقرير ضمان الجودة — وِرد 1.5.0
 
-هذا التقرير المختصر يطابق أدلة CI على نسخة التطبيق ذات الرأس `97dea17b921dcaac01168edc3070b782762d0c93` بتاريخ 6 ديسمبر 2026. التقرير التفصيلي في [source/QA-REPORT.md](../source/QA-REPORT.md).
+هذا التقرير يلخص أدلة CI على الرأس `9060f0c82a4bd487fc60bfeaf3fec878ffea1a86` بتاريخ 7 ديسمبر 2026. التقرير التفصيلي في [source/QA-REPORT.md](../source/QA-REPORT.md).
 
 | المسار | Workflow | النتيجة |
 |---|---|---|
-| PWA | [47684665042](https://github.com/abac332211-droid/WERD/actions/runs/47684665042) | نجاح |
-| Android Debug | [47684665026](https://github.com/abac332211-droid/WERD/actions/runs/47684665026) | نجاح |
-| اختبارات Node | التشغيلان أعلاه | 126/126، صفر إخفاق |
-| بصمات المصدر | التشغيلان أعلاه | 41/41 SHA-256 |
-| npm audit | التشغيلان أعلاه | 0 vulnerabilities عند audit-level=low |
-| Gradle | Android run 47684665026 | BUILD SUCCESSFUL |
+| PWA — PR | [47759627207](https://github.com/abac332211-droid/WERD/actions/runs/47759627207) | نجاح |
+| PWA — push | [47759621350](https://github.com/abac332211-droid/WERD/actions/runs/47759621350) | نجاح |
+| Android Debug — PR | [47759627151](https://github.com/abac332211-droid/WERD/actions/runs/47759627151) | نجاح |
+| Android Debug — push | [47759621363](https://github.com/abac332211-droid/WERD/actions/runs/47759621363) | نجاح |
+| اختبارات Node | التشغيلات الأربعة | 131/131، صفر إخفاق |
+| بصمات المصدر | التشغيلات الأربعة | 45/45 SHA-256 |
+| npm audit | التشغيلات الأربعة | 0 vulnerabilities عند audit-level=low |
+| Gradle | Android run 47759621363 | BUILD SUCCESSFUL |
 
 ## الأصول
 
-- PWA Artifact ID: `16001743199`، الحجم 390,252 بايت.
-- SHA-256 لأرشيف PWA Artifact: `2dd8bd4a54ee9dc14cf0c9388788b5d65eb80e5f3fc13ab4a35cb29126b456e9`.
-- Android Debug Artifact ID: `16002801077`، حجم Artifact ZIP: 4,154,319 بايت.
-- SHA-256 لأرشيف Android Artifact: `858dceafaf0c7f484ac47694a3eb0d0f9f3aba9f8c1c2d0f70852a69f0e897a4`.
+- PWA Artifact ID: `16034110078`، الحجم 390,349 بايت.
+- SHA-256 لأرشيف PWA Artifact: `9b44890435a434d27fedad480248a9773a11eb75264e0c257c00ff87580bdb43`.
+- Android Debug Artifact ID: `16032998997`، حجم Artifact ZIP: 4,155,206 بايت.
+- SHA-256 لأرشيف Android Artifact: `ce052d9be53ba689277a86644ea79ba83a88f3ce7ac6705c7e1998a9da7cba6e`.
 
-البصمات أعلاه تخص أرشيفات Artifact المرفوعة، وليست بصمة APK الخام. Android الناتج Debug وليس APK إنتاجيًا موقعًا.
+البصمات تخص أرشيفات Artifact المرفوعة وليست بصمة APK الخام. APK الحالي Debug وليس إنتاجيًا موقعًا.
 
-## ملاحظات وحدود
+## تغييرات الحماية الجديدة
 
-- إصدارات Capacitor الأساسية وAndroid وCLI هي 7.6.11، وإضافة Local Notifications هي 7.0.7؛ التبعيات المقيدة موثقة في `source/QA-REPORT.md`.
-- تدقيق npm يخص شجرة التبعيات فقط، ولا يساوي تدقيقًا أمنيًا شاملًا.
-- التشفير لم يُنفذ بعد؛ بيانات المستخدم في localStorage والنسخ الاحتياطية JSON غير مشفرة. وثيقة [قرار التخزين الآمن](../source/SECURE-STORAGE-ADR.md) تصميم وليست تنفيذًا.
-- لم يُختبر PWA على متصفح فعلي دون اتصال أو ترقية Cache، ولم تكتمل مراجعة الوصولية والمراجعة العلمية.
+- أضاف Android CI خطوة لتعديل Manifest المولّد وفرض `allowBackup=false` وربط قواعد استبعاد النسخ القديم وAndroid 12+ cloud/device transfer.
+- أضيفت اختبارات للخصائص، وعدم التكرار، وفشل القالب غير المتوقع، وقواعد XML.
+- هذه سياسة مؤقتة تعطل الاستعادة التلقائية للنظام؛ لم تُختبر استعادة فعلية على جهاز.
+- بيانات المستخدم وملفات النسخ اليدوية ما زالت غير مشفرة. وثيقة [قرار التخزين الآمن](../source/SECURE-STORAGE-ADR.md) تصميم وليست تنفيذًا.
+
+## الحدود
+
+- لم يُختبر PWA على متصفح فعلي دون اتصال أو ترقية Cache.
+- لم تكتمل مراجعة الوصولية والمراجعة العلمية المستقلة.
 - اختبار الهاتف الفعلي مؤجل للمرحلة الميدانية الأخيرة، ولم يُنفذ بعد.
 - PR #5 مفتوح ومسودة وغير مدمج، و`main` لم يتغير في هذه الدفعة.
 
