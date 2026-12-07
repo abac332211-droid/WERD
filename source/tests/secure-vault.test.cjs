@@ -182,7 +182,7 @@ test('missing Argon2id provider fails closed without deleting legacy records or 
   let createPrompts = 0;
   const first = Vault.createVault({ env, adapter, autoLock: false, requestPassphrase: async () => { createPrompts++; return BACKUP_PHRASE; } });
   await assert.rejects(first.ready, /Argon2id/);
-  assert.equal(createPrompts, 1);
+  assert.equal(createPrompts, 0);
   assert.notEqual(legacy.getItem('wird.app.state.v1'), null);
   assert.notEqual(legacy.getItem('wird.ihya-awrad.progress.v1'), null);
   assert.equal(legacy.getItem('__wird_vault_migration_v1'), null);
@@ -231,6 +231,10 @@ test('failed post-write read-back restores the preceding authenticated vault env
 
 test('first migration encrypts every WERD key and deletes plaintext only after verified read-back', async () => {
   const legacy = seedLegacy();
+  const originalState = legacy.getItem('wird.app.state.v1');
+  const originalProgress = legacy.getItem('wird.ihya-awrad.progress.v1');
+  const originalTimer = legacy.getItem('wird.session.timer.v1');
+  const originalJournal = legacy.getItem('wird.app.preSave.v1');
   const { vault, adapter, prompted } = createVaultHarness({ legacyStorage: legacy });
   await vault.ready;
 
@@ -244,9 +248,10 @@ test('first migration encrypts every WERD key and deletes plaintext only after v
   const serializedEnvelope = JSON.stringify(adapter.primary);
   assert.equal(serializedEnvelope.includes('secret-state-marker'), false);
   assert.equal(serializedEnvelope.includes('2026-12-06'), false);
-  assert.equal(vault.storage.getItem('wird.app.state.v1'), legacy.getItem('wird.app.state.v1'));
-  assert.equal(vault.storage.getItem('wird.ihya-awrad.progress.v1'), legacy.getItem('wird.ihya-awrad.progress.v1'));
-  assert.equal(vault.storage.getItem('wird.session.timer.v1'), legacy.getItem('wird.session.timer.v1'));
+  assert.equal(vault.storage.getItem('wird.app.state.v1'), originalState);
+  assert.equal(vault.storage.getItem('wird.ihya-awrad.progress.v1'), originalProgress);
+  assert.equal(vault.storage.getItem('wird.session.timer.v1'), originalTimer);
+  assert.equal(vault.storage.getItem('wird.app.preSave.v1'), originalJournal);
 
   assert.equal(legacy.getItem('wird.app.state.v1'), null);
   assert.equal(legacy.getItem('wird.ihya-awrad.progress.v1'), null);
@@ -360,19 +365,72 @@ test('portable backup uses fresh salt and IV and authenticates metadata and ciph
   );
 });
 
-test('backup size and passphrase bounds are enforced using actual serialized bytes', async () => {
+test('portable backup size and passphrase bounds are enforced using actual serialized bytes', async () => {
   await assert.rejects(
     Vault.deriveAesKey('short', new Uint8Array(16), { crypto: webcrypto }, testArgon2idMock),
     /12 إلى 1024/
   );
-  const large = new Map([['wird.large', 'x'.repeat(8 * 1024 * 1024)]]);
+  const large = new Map([['wird.large', 'x'.repeat(7 * 1024 * 1024)]]);
   const { vault } = createVaultHarness({ legacyStorage: new MemoryStorage() });
   await vault.ready;
   await vault.replaceRecords(large);
-  assert.equal(await vault.flush(), false);
-  assert.equal(vault.isBlocked, true);
-  assert.equal(vault.storage.getItem('wird.large'), null);
+  assert.equal(await vault.flush(), true);
+  assert.equal(vault.isBlocked, false);
+  await assert.rejects(vault.createPortableBackup(), /حجم ملف النسخة المشفرة يتجاوز 8 ميبيبايت/);
+  assert.equal(vault.storage.getItem('wird.large').length, 7 * 1024 * 1024);
 });
+
+
+test('vault lock flushes pending records and unlock restores the same records', async () => {
+  const { vault, prompted } = createVaultHarness({ legacyStorage: new MemoryStorage() });
+  await vault.ready;
+  vault.storage.setItem('wird.lifecycle.marker', 'preserved-across-lock');
+  assert.equal(await vault.lock(), true);
+  assert.equal(vault.isOpen, false);
+  assert.throws(() => vault.storage.getItem('wird.lifecycle.marker'), /مقفلة/);
+  assert.equal(await vault.unlock(), true);
+  assert.equal(vault.isOpen, true);
+  assert.equal(vault.storage.getItem('wird.lifecycle.marker'), 'preserved-across-lock');
+  assert.ok(prompted.some(entry => entry.mode === 'unlock'));
+});
+
+test('missing IndexedDB initialization fails closed and preserves the plaintext source', () => {
+  const legacy = seedLegacy();
+  const env = createEnvironment(legacy);
+  assert.throws(() => Vault.createVault({ env, autoLock: false }), /IndexedDB غير متاح/);
+  assert.notEqual(legacy.getItem('wird.app.state.v1'), null);
+  assert.notEqual(legacy.getItem('wird.ihya-awrad.progress.v1'), null);
+  assert.equal(legacy.getItem('__wird_vault_migration_v1'), null);
+});
+
+test('wrong backup passphrase and tampered backup fail after bounded retries without replacing records', async () => {
+  let wrongAttempts = 0;
+  const wrong = createVaultHarness({
+    legacyStorage: new MemoryStorage(),
+    requestPassphrase: async ({ mode }) => {
+      if (mode === 'unlock') { wrongAttempts += 1; return 'Incorrect backup passphrase 2026!'; }
+      return BACKUP_PHRASE;
+    }
+  });
+  await wrong.vault.ready;
+  const validBackup = await wrong.vault.createPortableBackup();
+  const beforeWrong = wrong.vault.snapshotRecords();
+  await assert.rejects(wrong.vault.decodePortableBackup(validBackup), /ثلاث محاولات/);
+  assert.equal(wrongAttempts, 3);
+  assert.deepEqual(wrong.vault.snapshotRecords(), beforeWrong);
+
+  const tamperedHarness = createVaultHarness({ legacyStorage: new MemoryStorage() });
+  await tamperedHarness.vault.ready;
+  const backup = await tamperedHarness.vault.createPortableBackup();
+  const changed = structuredClone(backup);
+  const bytes = Buffer.from(changed.ciphertext, 'base64');
+  bytes[bytes.length - 1] ^= 0x01;
+  changed.ciphertext = bytes.toString('base64');
+  const beforeTamper = tamperedHarness.vault.snapshotRecords();
+  await assert.rejects(tamperedHarness.vault.decodePortableBackup(changed), /ثلاث محاولات/);
+  assert.deepEqual(tamperedHarness.vault.snapshotRecords(), beforeTamper);
+});
+
 
 test('missing Web Locks fails closed before reading or deleting legacy records', async () => {
   const legacy = seedLegacy();

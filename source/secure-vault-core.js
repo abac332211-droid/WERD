@@ -33,6 +33,7 @@
   const IV_BYTES = 12;
   const TAG_BITS = 128;
   const MAX_BACKUP_FILE_BYTES = 8 * 1024 * 1024;
+  const MAX_PASSPHRASE_ATTEMPTS = 3;
   const MAX_VAULT_PLAINTEXT_BYTES = 32 * 1024 * 1024;
   const MAX_RECORDS = 20000;
   const encoder = () => new TextEncoder();
@@ -651,6 +652,8 @@
 
     async function buildInitialVault(legacy, marker) {
       validateKnownRecords(legacy, env);
+      cryptoFor(env);
+      argon2For(env, argon2idFn);
       const phrase = await promptPhrase({ mode: 'create' });
       const salt = cryptoFor(env).getRandomValues(new Uint8Array(SALT_BYTES));
       const key = await derive(phrase, salt);
@@ -815,6 +818,36 @@
       listeners.push(() => clearInterval(interval));
     }
 
+    async function lock() {
+      const locks = requireLockManager();
+      let didLock = false;
+      await locks.request(LOCK_NAME, { mode: 'exclusive' }, async () => {
+        if (!initialized || !vaultKey) { didLock = true; return; }
+        if (dirty && !(await flush())) throw new Error('تعذر تثبيت آخر تعديل؛ أبقينا الخزنة مفتوحة.');
+        vaultKey = null;
+        vaultSalt = null;
+        records = new Map();
+        committedRecords = new Map();
+        dirty = false;
+        initialized = false;
+        blocked = false;
+        didLock = true;
+      });
+      return didLock;
+    }
+
+    async function unlock() {
+      const locks = requireLockManager();
+      await locks.request(LOCK_NAME, { mode: 'exclusive' }, async () => {
+        if (initialized && vaultKey && !blocked) return;
+        adapter = await idbAdapterPromise;
+        const envelope = await adapter.get(PRIMARY_KEY);
+        if (!envelope) throw new Error('لا يوجد غلاف خزنة محفوظ لفتحه؛ لم ننشئ خزنة فارغة.');
+        await unlockExisting(envelope);
+      });
+      return true;
+    }
+
     async function createPortableBackup() {
       if (!initialized || !vaultKey || blocked) throw new Error('افتح الخزنة قبل إنشاء نسخة احتياطية.');
       const phrase = await promptPhrase({ mode: 'backup' });
@@ -839,7 +872,7 @@
       const fileSize = encoder().encode(JSON.stringify(envelope)).byteLength;
       if (fileSize <= 0 || fileSize > MAX_BACKUP_FILE_BYTES) throw new Error('حجم النسخة المشفرة يتجاوز 8 ميبيبايت.');
       let errorMessage = '';
-      while (true) {
+      for (let attempt = 0; attempt < MAX_PASSPHRASE_ATTEMPTS; attempt += 1) {
         const phrase = await promptPhrase({ mode: 'unlock', error: errorMessage });
         try {
           const key = await derive(phrase, fromBase64(envelope.salt, env));
@@ -850,6 +883,7 @@
           errorMessage = 'لم تُفتح النسخة. قد تكون عبارة المرور غير صحيحة أو الملف تالفًا.';
         }
       }
+      throw new Error('تعذرت المصادقة على ملف النسخة بعد ثلاث محاولات؛ لم نستبدل أي بيانات.');
     }
 
     async function replaceRecords(nextRecords) {
@@ -872,6 +906,8 @@
       get migrationCleanupPending() { return migrationCleanupPending; },
       reload,
       flush,
+      lock,
+      unlock,
       snapshotRecords: () => cloneMap(records),
       createPortableBackup,
       decodePortableBackup,

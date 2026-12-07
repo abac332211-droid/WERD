@@ -35,7 +35,7 @@ a21f759cd286c5dd01a8f25f142674bd40c91757644eedc11fcdfa05b19277a7  ./resources/an
 cb029b35db0e976c087100424e16e14a6256b46962398887520e51508c3b5842  ./resources/android/xml/data_extraction_rules.xml
 c932aecb3d666819ad8db59401257872929309dddb5018d8753b3a7c567f5482  ./scripts/configure-android-backup.cjs
 033eb1020c06389fcb92af65078577678fa3107f29e65d9f685560ef668d1982  ./scripts/verify-checksums.cjs
-7fe6b920b1e93eeaa1cabe8460ec894237e993fa858b98c8f425a4c29f116cdf  ./secure-vault-core.js
+e6575a032f93e1a235d3b523633b9783b87a1eb017abd779c5faf3d6af6fc9a7  ./secure-vault-core.js
 743645d71624d9f6ae29be24129ad1a1070bc1536a58b3bfcfcfaef57d48e5a9  ./session-core.js
 3dae8331f09d8e4ae2a05a87468264001b27b156156eed2959a3c2cb24aece53  ./start_windows.bat
 88b41cab71fa7c9f06875ed1a825fb98d66dfe62fdb0182130904d24a76dcb45  ./state-core.js
@@ -44,4 +44,4 @@ c932aecb3d666819ad8db59401257872929309dddb5018d8753b3a7c567f5482  ./scripts/conf
 bf495fb7731be0c98ac99f70ac88cf85cbed7c43d6c4f4bef65d9879aa5ca518  ./tests/android-backup.test.cjs
 0d3bfd492709cce85ee2795eb35383c5951944d7b5e0b0e63a8e4d3339a94b76  ./tests/ihya-awrad-ui.test.cjs
 35146aafc32141b4b613eaf9f866fcc751f05c50146939bffe8c69be5857bde0  ./tests/regression.test.cjs
-b4e5b61b5c496566cb9810b18f3e2c2e5129b0b7ce9e5c6edab8df6858a18b34  ./tests/secure-vault.test.cjs
+513a7fa3570f1a8ba819406ae89f9c59473e3b5813aa3f1ae589348d273238e5  ./tests/secure-vault.test.cjs
