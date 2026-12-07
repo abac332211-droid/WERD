@@ -709,7 +709,7 @@ test('HTML document IDs are unique and all referenced first-party assets exist o
   const refs = Array.from(html.matchAll(/(?:src|href)="(?!https?:|#|data:|mailto:|tel:)([^"?]+)(?:\\?[^" ]*)?"/g), match => match[1]);
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   for (const ref of refs) {
-    const safePath = path.resolve(root, ref.replace(/^\\.\\//, ''));
+    const safePath = path.resolve(root, ref.replace(/^\.\//, ''));
     assert.ok(safePath.startsWith(root + path.sep), `asset path must stay inside project: ${ref}`);
     if (ref === 'native-bridge.bundle.js') {
       assert.match(pkg.scripts['build:native'], /native-bridge-entry\\.mjs/);
