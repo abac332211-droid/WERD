@@ -990,7 +990,7 @@ async function importBackup(file){
 
       if(data&&data.format==='wird-encrypted-vault-backup'){
         const importedRecords=await vault.decodePortableBackup(data);
-        if(!confirm('هذه نسخة مشفرة كاملة من وِرد، وستستبدل الحالة والتقدم والمؤقت وسجلات الاسترداد الحالية. ستُستخدم النسخة السابقة لمحاولة استعادة تلقائية إذا فشل التحقق مباشرة بعد الكتابة؛ لا تتوفر استعادة يدوية لنسخة سابقة بعد نجاح الاستيراد. هل تتابع؟'))return;
+        if(!confirm('هذه نسخة مشفرة كاملة من وِرد، وستستبدل الحالة والتقدم والمؤقت وسجلات الاسترداد الحالية. إذا فشل التحقق المباشر بعد الكتابة فسيحاول التطبيق التراجع تلقائيًا إلى سجل الخزنة السابق. وإذا تعذّر إثبات سلامة التراجع فستنتقل الخزنة إلى وضع الحماية وتُوقف الكتابة. بعد نجاح الاستيراد والتحقق منه لا تتوفر وظيفة تراجع يدوي داخل التطبيق. احتفظ بنسخة مستقلة قبل المتابعة. هل تتابع؟'))return;
         const imported=await withStorageLock(async()=>{
           await vault.replaceRecords(importedRecords);
           const latest=stateStore.load(defaultState);

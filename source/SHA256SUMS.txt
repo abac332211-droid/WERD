@@ -11,7 +11,7 @@ e57c782b9a11fb84db38b200aecbd5a7e82efe4c8a798576bd1afe9340f23771  ./SECURE-STORA
 8fe513498f270473ecb324997257038a81f413af97033126c4ab849e8aaeee10  ./SOURCE-REVIEW.md
 6d355b8e568b85d55976bb81c1bfcdfd152287cb681da8d3716a66028cc70de1  ./THIRD-PARTY-NOTICES.md
 0097a6b48a2f9767b2bdfede1770256d94e38d728f2ec1c7022ff80207e6c34d  ./adhkar-source-core.js
-3f82bcc76297dfbc9ca96b8f229ee76e3b240284ea492ce8462d7cb22ec4f598  ./app.js
+600672daa4762f062838f85c11d3621daefc280a4bc979efccbfa13633e9a51d  ./app.js
 327b3c7f09986ed32982280c40937b7f9f78947b4875b21d816756f24299defb  ./awrad-core.js
 5f666a49839efbdaafb35b4f938431f2ab279248df4eb5fcbf0ba47589ceccab  ./capacitor.config.json
 19b98a5df0ab69637a8e4d98d172a6631b20f0e17490c3eb9d8ecd5e01d88cc2  ./docs/IHYA-DHIKR-CARD-AUDIT.md
@@ -20,12 +20,12 @@ e57c782b9a11fb84db38b200aecbd5a7e82efe4c8a798576bd1afe9340f23771  ./SECURE-STORA
 2b8afe00e8c428991dc6411c662dc201934d561d8160c9684a5fd1ef237a75be  ./icon.svg
 0af49a47e63c8ce4ca7ab937744ee3a12fb2b7cc23406ef631197d14085ee9a6  ./ihya-awrad-core.js
 014ffb5023518fadd5b41ad4f1a87d4aa4fd5fa6e1097d91519cb75b4a665f76  ./ihya-awrad-ui.js
-7c4528b64892a54b11a61877450ef97b00d7649ceb64f85105161c3a34e38f8c  ./index.html
+090c442cef13dacffa1c90a4c28e671a31d48c87a2945caa36211e52a640dac3  ./index.html
 a293d73476fcf7b39d3422f36cf2bf8c1cf92842b68c2cd030eeee3f4ad12085  ./manifest.webmanifest
 b6cf5951823a0c316213cffd80fb528405ae035345905ee35ea8f7b55a41ae1e  ./native-bridge-entry.mjs
 792df308b351ffecb08af2f84941506fd3afe48cb2da7f8de9ee759992a85deb  ./native-reminders.js
 750cbcc90542bffbf39feb4ffdda6e491a3f58f1542095c6e5bcb3e81d7c4416  ./package-lock.json
-55717a1d6950bbed2dbd886339bf0546042b8c0866f8d2454e6562dae136f5f8  ./package.json
+fc8142b43effb97a042ab4bd1bf5fd8ff0387c9ee8b5641f5289b7a11d10d7f5  ./package.json
 6a0a772b0307ac8b27ecaf6fdba8dd920f5b8a9a9f0cd104b46fc83ace024521  ./reminder-core.js
 6d8305e62fb7b79c891010ca253c7df0ad970aa4a62d34e71c412e86648acfaa  ./resources/al-wird-al-latif-alhaddad.pdf
 f966adf0279366f1141cc6c2c0f7e7e85eb4f239533171db4d07fb9c10defba4  ./resources/android/drawable/ic_stat_wird.xml
@@ -33,6 +33,7 @@ a21f759cd286c5dd01a8f25f142674bd40c91757644eedc11fcdfa05b19277a7  ./resources/an
 865cae97840e81b9950d70457a05c5c1125a68364b0a83f44cd3daa030bc7e96  ./resources/android/xml/backup_rules.xml
 cb029b35db0e976c087100424e16e14a6256b46962398887520e51508c3b5842  ./resources/android/xml/data_extraction_rules.xml
 c932aecb3d666819ad8db59401257872929309dddb5018d8753b3a7c567f5482  ./scripts/configure-android-backup.cjs
+6116e99b99eb48af6ecd2538fb83fd7e75b6badf6d2443d07d9b4870321dfe8b  ./scripts/verify-app-integration.cjs
 a20dd90c5d6a66ce2031fe135d69f3db5dcdf8bfa26dd6c10054f51f688f7e4c  ./scripts/verify-browser-csp.cjs
 505bec6b9feab5829fe16de333bb916e6f1cb73352944f69a54ae62f72463815  ./scripts/verify-checksums.cjs
 da013da50d2acb63e3e3160c3ea2753a86d86129c31df176527e7e3b41ba7fcd  ./secure-vault-core.js
@@ -46,5 +47,5 @@ c421d2a2be91e2e4099060268ef3391cef7df9d4a6a16c655d4a157cf5819101  ./tests/browse
 2577afaa25fbe54450334a7c2ae1aa71f1771e84d411f79f970e90fa0630b2c0  ./tests/browser/argon2-csp-probe.js
 12f54171acfd189b774a4b412c960b9fbd7ef3f49657783f95732027ae134540  ./tests/browser/argon2-csp.html
 23cd0428c4854cfe147f1eb815ae661d717ced1b0cd46f1c5a65c020bf62eae2  ./tests/ihya-awrad-ui.test.cjs
-67eb5741b8f221564f7382dd4d8739a72f05a5397e9742fd4ef28b0a83d84ce7  ./tests/regression.test.cjs
+cf5d8685aa040a4636487539333b23bff2ad036ceb7b1b167e621e7e0b63f22b  ./tests/regression.test.cjs
 c2a051df132f55cc2a1c91e715f6d6c46eaab8b9a23f70288d3478e31a8b5e49  ./tests/secure-vault.test.cjs

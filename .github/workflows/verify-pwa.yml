@@ -7,7 +7,7 @@ on:
       - 'source/**'
       - '.github/workflows/verify-pwa.yml'
   pull_request:
-    branches: [main]
+    branches: [main, integration/ihya-1.5.0]
     paths:
       - 'source/**'
       - '.github/workflows/verify-pwa.yml'
@@ -68,7 +68,7 @@ jobs:
         run: |
           set -euo pipefail
           PACKAGE_DIR="$GITHUB_WORKSPACE/release/werd-pwa"
-          ZIP_PATH="$GITHUB_WORKSPACE/release/werd-pwa-${GITHUB_SHA::7}.zip"
+          ZIP_PATH="$GITHUB_WORKSPACE/release/werd-pwa-${GITHUB_SHA}.zip"
           rm -rf "$GITHUB_WORKSPACE/release"
           mkdir -p "$PACKAGE_DIR"
           cp source/index.html source/styles.css source/state-core.js source/secure-vault-core.js source/adhkar-source-core.js source/ihya-awrad-core.js source/ihya-awrad-ui.js source/awrad-core.js source/session-core.js source/reminder-core.js source/native-reminders.js source/native-bridge.bundle.js source/app.js source/sw.js source/manifest.webmanifest source/icon.svg source/icon-192.png source/icon-512.png source/README.md "$PACKAGE_DIR/"
@@ -87,13 +87,17 @@ jobs:
               exit 1
             }
           done
-          sha256sum "$ZIP_PATH"
+          sha256sum "$ZIP_PATH" | tee "$ZIP_PATH.sha256"
+          printf '%s\n' "$GITHUB_SHA" > "$GITHUB_WORKSPACE/release/source-commit.txt"
           echo "Validated PWA package: $ZIP_PATH"
 
       - name: Upload PWA artifact
         uses: actions/upload-artifact@v6
         with:
           name: werd-pwa-${{ github.sha }}
-          path: release/werd-pwa-*.zip
+          path: |
+            release/werd-pwa-*.zip
+            release/werd-pwa-*.zip.sha256
+            release/source-commit.txt
           if-no-files-found: error
           retention-days: 30

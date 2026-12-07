@@ -197,7 +197,7 @@
           <div id="reminderStatus" class="helper-text" role="status" aria-live="polite"></div>
         </div>
         <div class="panel settings-panel">
-          <h2>النسخ الاحتياطي</h2><p class="helper-text">صدّر أورادك وتقدمك في ملف، أو استعد نسخة سابقة على هذا الجهاز.</p><p class="integrity-note" role="note"><strong>تنبيه خصوصية:</strong> ملفات النسخ الحالية JSON غير مشفرة وتحتوي بياناتك الشخصية. لا تشاركها، واحفظها في مكان موثوق. النسخ المشفرة قيد التنفيذ.</p>
+          <h2>النسخ الاحتياطي</h2><p class="helper-text">صدّر أورادك وتقدمك في ملف، أو استعد نسخة سابقة على هذا الجهاز.</p><p class="integrity-note" role="note"><strong>الخصوصية والاستعادة:</strong> النسخة المحمولة التي يصدرها وِرد ملف JSON مشفّر بالكامل باستخدام Argon2id وAES-256-GCM، وتشمل حالة التطبيق وتقدم الإحياء والمؤقت وسجلات الاسترداد. تتطلب استعادتها عبارة المرور نفسها التي أدخلتها عند إنشاء النسخة. أما ملفات JSON القديمة فقد تكون غير مشفّرة وتحتوي حالة التطبيق فقط؛ يعرض وِرد تحذيرًا صريحًا قبل استيرادها. عند الاستيراد يُستبدل محتوى الخزنة الحالية، ويحاول التطبيق التراجع تلقائيًا إذا فشل التحقق المباشر بعد الكتابة. إذا تعذّر إثبات سلامة التراجع تنتقل الخزنة إلى وضع الحماية وتُوقف الكتابة. بعد نجاح الاستيراد والتحقق منه لا تتوفر وظيفة تراجع يدوي داخل التطبيق؛ احتفظ بنسخة مستقلة قبل الاستبدال.</p>
           <div class="button-row"><button class="btn btn-secondary" id="exportData">↓ تصدير نسخة</button><label class="btn btn-ghost file-label">↑ استيراد نسخة<input type="file" id="importData" accept="application/json,.json"></label></div>
           <p id="backupStatus" class="helper-text" role="status"></p>
           <button class="btn btn-ghost full" id="requestStoragePersistence" type="button" hidden>طلب حماية التخزين الدائم</button>
