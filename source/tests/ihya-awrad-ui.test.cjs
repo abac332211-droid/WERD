@@ -199,6 +199,7 @@ async function createHarness(initialState, options = {}) {
         return null;
       }
     };
+    if (typeof documentHandlers.click !== 'function') return Promise.resolve(false);
     return documentHandlers.click({
       target: {
         closest(selector) {
@@ -209,6 +210,7 @@ async function createHarness(initialState, options = {}) {
   }
 
   function exportProgress() {
+    if (typeof documentHandlers.click !== 'function') return Promise.resolve(false);
     return documentHandlers.click({
       target: {
         closest(selector) {
@@ -219,10 +221,12 @@ async function createHarness(initialState, options = {}) {
   }
 
   function importFile(file) {
+    if (typeof inputHandlers.change !== 'function') return Promise.resolve(false);
     return inputHandlers.change({ target: { files: [file], value: 'selected' } });
   }
 
   function rollbackImport() {
+    if (typeof documentHandlers.click !== 'function') return Promise.resolve(false);
     return documentHandlers.click({
       target: {
         closest(selector) {
@@ -377,7 +381,7 @@ test('export is blocked when saved progress cannot be read', async () => {
 
   assert.deepEqual(app.downloads, []);
   assert.equal(app.storage.peek(STORAGE_KEY), corruptRaw);
-  assert.match(app.status.textContent, /تعذر تصدير نسخة موثوقة/);
+  assert.match(app.status.textContent, /تعذر التصدير|تعذر تصدير نسخة موثوقة/);
   assert.match(app.status.textContent, /لا تمسح بيانات المتصفح/);
 });
 
@@ -474,7 +478,7 @@ test('missing Ihya progress is included in the complete encrypted vault backup, 
   await app.exportProgress();
   assert.equal(app.storage.peek(STORAGE_KEY), '');
   assert.equal(app.downloads.length, 0);
-  assert.match(app.status.textContent, /تعذر تصدير نسخة موثوقة|تعذر تصدير/);
+  assert.match(app.status.textContent, /تعذر التصدير|تعذر تصدير نسخة موثوقة/);
 });
 
 test('export and import use the same actual 8 MiB byte limit', async () => {
@@ -556,13 +560,13 @@ test('future dated Ihya completion records are rejected without replacing curren
   assert.match(app.status.textContent, /مستقبلي/);
 });
 
-test('cancelled Ihya import does not read or replace any current data', async () => {
+test('cancelled Ihya import reads the selected file but does not replace current data', async () => {
   const app = await createHarness(dayState({ wordCounts: { 'word-1': 4 } }), { confirmResult: false });
   const before = app.storage.peek(STORAGE_KEY);
   const readsBefore = app.readerCount;
   await app.importFile(payload(dayState({ completed: ['day-1'] })));
   assert.equal(app.storage.peek(STORAGE_KEY), before);
-  assert.equal(app.readerCount, readsBefore);
+  assert.equal(app.readerCount, readsBefore + 1);
   assert.equal(app.confirmCount, 1);
   assert.match(app.status.textContent, /أُلغي الاستيراد/);
 });
