@@ -404,6 +404,7 @@
       cancel.addEventListener('click', () => dialog.close('cancel'));
       actions.append(submit, cancel);
       form.append(title, description, error, actions);
+      dialog.appendChild(form);
       const style = doc.createElement('style');
       style.textContent = '.wird-vault-dialog{max-width:min(92vw,460px);width:460px;border:1px solid #cbd5ce;border-radius:18px;padding:24px;background:#fffefa;color:#20382e;font:inherit;box-shadow:0 20px 70px #0004}.wird-vault-dialog::backdrop{background:#10251dcc}.wird-vault-dialog form{display:grid;gap:13px}.wird-vault-dialog h2{font-size:20px;margin:0}.wird-vault-dialog p{font-size:13px;line-height:1.9;margin:0}.wird-vault-dialog label{display:grid;gap:6px;font-size:13px}.wird-vault-dialog input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #9aa99d;border-radius:10px;font:inherit;direction:ltr;text-align:left}.wird-vault-actions{display:flex;gap:8px;justify-content:flex-start}.wird-vault-actions button{padding:10px 16px;border:0;border-radius:10px;background:#174b3b;color:white;font:inherit}.wird-vault-actions button+button{background:#e6ebe6;color:#20382e}.wird-vault-error{color:#a12e20;min-height:1.4em}.wird-vault-dialog input:focus,.wird-vault-actions button:focus{outline:3px solid #c29d54;outline-offset:2px}';
       if (doc.head) doc.head.appendChild(style);
