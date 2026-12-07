@@ -305,6 +305,7 @@ async function testActualAppBackup(browser,baseUrl) {
     assert.equal(await page.locator('#requestStoragePersistence').isVisible(),true);
     await page.locator('#requestStoragePersistence').click();
     await page.waitForFunction(() => window.__wirdTestHooks.persistCalls === 1);
+    await page.waitForFunction(() => window.WirdVault.storagePersistence.requested === true);
     assert.deepEqual(await page.evaluate(() => ({
       calls:window.__wirdTestHooks.persistCalls,
       requested:window.WirdVault.storagePersistence.requested,
