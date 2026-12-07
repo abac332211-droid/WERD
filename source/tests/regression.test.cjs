@@ -510,6 +510,9 @@ test('PWA exposes the embedded Haddad morning/evening text, keeps Ihya separate 
   assert.match(pwaWorkflow, /npm run verify:browser/);
   assert.match(html, /Content-Security-Policy/);
   assert.ok(html.includes('الإصدار 1.5.0'));
+  assert.ok(html.includes('id="requestStoragePersistence"'));
+  assert.ok(app.includes("vault.requestStoragePersistence()"));
+  assert.ok(app.includes("updateStorageProtectionStatus()"));
 });
 
 test('production CSP enables WebAssembly only and the browser fixture uses the same policy', () => {

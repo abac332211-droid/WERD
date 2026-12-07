@@ -200,7 +200,7 @@ test('missing Argon2id provider fails closed without deleting legacy records or 
 });
 
 
-test('persistent-storage requests are best-effort, verified and never block encrypted vault use', async () => {
+test('persistent storage is inspected at startup and requested only by an explicit action', async () => {
   async function openVault(storageManager) {
     const legacyStorage = new MemoryStorage();
     const env = createEnvironment(legacyStorage);
@@ -214,27 +214,44 @@ test('persistent-storage requests are best-effort, verified and never block encr
   }
 
   let requests = 0;
+  let persisted = false;
   const granted = await openVault({
-    async persisted() { return requests > 0; },
-    async persist() { requests += 1; return true; }
+    async persisted() { return persisted; },
+    async persist() { requests += 1; persisted = true; return true; }
   });
-  assert.deepEqual(granted.storagePersistence, { supported: true, granted: true, requested: true });
+  assert.deepEqual(granted.storagePersistence, { supported: true, granted: false, requested: false });
+  assert.equal(requests, 0, 'startup must never open a Firefox permission prompt');
+  const grantedResult = await granted.requestStoragePersistence();
+  assert.deepEqual(grantedResult, { supported: true, granted: true, requested: true });
   assert.equal(requests, 1);
   granted.close();
 
   const unsupported = await openVault(null);
   assert.deepEqual(unsupported.storagePersistence, { supported: false, granted: false, requested: false });
+  assert.deepEqual(await unsupported.requestStoragePersistence(), { supported: false, granted: false, requested: false });
   unsupported.close();
 
+  let deniedRequests = 0;
   const denied = await openVault({
+    async persisted() { return false; },
+    async persist() { deniedRequests += 1; return false; }
+  });
+  assert.deepEqual(denied.storagePersistence, { supported: true, granted: false, requested: false });
+  assert.equal(deniedRequests, 0);
+  const deniedResult = await denied.requestStoragePersistence();
+  assert.deepEqual(deniedResult, { supported: true, granted: false, requested: true });
+  assert.equal(deniedRequests, 1);
+  assert.equal(denied.isOpen, true, 'declining persistence never prevents encrypted use');
+  denied.close();
+
+  const errored = await openVault({
     async persisted() { return false; },
     async persist() { throw new Error('permission denied'); }
   });
-  assert.deepEqual(denied.storagePersistence, { supported: true, granted: false, requested: true });
-  assert.equal(denied.isOpen, true, 'denial never prevents encrypted use');
-  denied.close();
+  assert.deepEqual(await errored.requestStoragePersistence(), { supported: true, granted: false, requested: true });
+  assert.equal(errored.isOpen, true);
+  errored.close();
 });
-
 
 test('completed migration can be reopened repeatedly without data changes', async () => {
   const legacy = seedLegacy(), first = createVaultHarness({ legacyStorage: legacy });

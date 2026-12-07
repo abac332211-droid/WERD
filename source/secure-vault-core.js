@@ -698,24 +698,46 @@
       await buildInitialVault(legacy, marker);
     }
 
-    async function requestStoragePersistence() {
+    async function readStoragePersistence() {
       const manager = env && env.navigator && env.navigator.storage;
       if (!manager || typeof manager.persist !== 'function') {
         return Object.freeze({ supported: false, granted: false, requested: false });
       }
       try {
         const alreadyPersisted = typeof manager.persisted === 'function' && await manager.persisted();
-        if (alreadyPersisted) return Object.freeze({ supported: true, granted: true, requested: false });
-        const requested = await manager.persist();
-        const confirmed = typeof manager.persisted === 'function' ? await manager.persisted() : requested === true;
-        return Object.freeze({ supported: true, granted: requested === true || confirmed === true, requested: true });
+        return Object.freeze({ supported: true, granted: alreadyPersisted === true, requested: false });
       } catch (_) {
-        return Object.freeze({ supported: true, granted: false, requested: true });
+        return Object.freeze({ supported: true, granted: false, requested: false });
       }
     }
 
+    async function requestStoragePersistence() {
+      if (!initialized || !vaultKey || blocked) {
+        throw new Error('افتح الخزنة قبل طلب حماية التخزين الدائم.');
+      }
+      const manager = env && env.navigator && env.navigator.storage;
+      if (!manager || typeof manager.persist !== 'function') {
+        storagePersistence = Object.freeze({ supported: false, granted: false, requested: false });
+        return storagePersistence;
+      }
+      try {
+        const requested = await manager.persist();
+        const confirmed = typeof manager.persisted === 'function' ? await manager.persisted() : requested === true;
+        storagePersistence = Object.freeze({
+          supported: true,
+          granted: requested === true || confirmed === true,
+          requested: true
+        });
+      } catch (_) {
+        storagePersistence = Object.freeze({ supported: true, granted: false, requested: true });
+      }
+      return storagePersistence;
+    }
+
     async function initialize() {
-      storagePersistence = await requestStoragePersistence();
+      // persisted() only reads the current mode. Do not call persist() here:
+      // Firefox may display a permission prompt and leave that promise pending.
+      storagePersistence = await readStoragePersistence();
       const locks = requireLockManager();
       await locks.request(LOCK_NAME, { mode: 'exclusive' }, async () => {
         await initializeUnderLock();
@@ -923,6 +945,7 @@
       get isBlocked() { return blocked; },
       get migrationCleanupPending() { return migrationCleanupPending; },
       get storagePersistence() { return storagePersistence; },
+      requestStoragePersistence,
       reload,
       flush,
       lock,

@@ -1071,16 +1071,25 @@ async function importBackup(file){
   reader.readAsText(file);
 }
 
+function updateStorageProtectionStatus(){
+  const protection=vault.storagePersistence;
+  const status=document.getElementById('backupStatus');
+  const button=document.getElementById('requestStoragePersistence');
+  if(button)button.hidden=!protection.supported||protection.granted;
+  if(status){
+    status.textContent=protection.granted
+      ?'حماية التخزين الدائم مفعّلة لهذا الموقع وفق إفادة المتصفح. احتفظ مع ذلك بنسخة مشفرة خارج الجهاز.'
+      :protection.supported
+        ?(protection.requested
+          ?'لم يمنح المتصفح حماية التخزين الدائم. أبقِ نسخة مشفرة خارج الجهاز؛ وقد يظل التخزين معرضًا للإخلاء.'
+          :'التخزين الدائم غير مفعّل حاليًا. يمكنك طلب الحماية؛ قد يعرض Firefox نافذة إذن. احتفظ بنسخة مشفرة خارج الجهاز.')
+        :'لا يتيح هذا المتصفح طلب حماية التخزين الدائم. أبقِ نسخة مشفرة خارج الجهاز.';
+  }
+}
+
 async function bootWirdApp(){
   await vault.ready;
-  const protection=vault.storagePersistence;
-  if(!protection.granted){
-    const message=protection.supported
-      ?'لم يمنح المتصفح حماية التخزين الدائم. أبقِ نسخة احتياطية مشفرة خارج الجهاز؛ وقد يظل التخزين معرضًا للإخلاء.'
-      :'هذا المتصفح لا يتيح طلب حماية التخزين الدائم. أبقِ نسخة احتياطية مشفرة خارج الجهاز.';
-    const status=document.getElementById('backupStatus');
-    if(status)status.textContent=message;
-  }
+  updateStorageProtectionStatus();
   const booted=await withStorageLock(async()=>{
     startupState=stateStore.load(defaultState);
     setLoadedState(startupState);
@@ -1243,6 +1252,21 @@ document.getElementById('retryStorageRecovery').addEventListener('click',async()
     render();showToast('اكتمل استرداد البيانات والتحقق منها.');
     return true;
   });
+});
+document.getElementById('requestStoragePersistence').addEventListener('click',async()=>{
+  const button=document.getElementById('requestStoragePersistence');
+  button.disabled=true;
+  document.getElementById('backupStatus').textContent='ينتظر وِرد قرار المتصفح؛ قد تظهر نافذة إذن منفصلة. لا تغلق التطبيق أثناء ذلك.';
+  try{
+    await vault.requestStoragePersistence();
+    updateStorageProtectionStatus();
+    if(vault.storagePersistence.granted)showToast('تم تفعيل حماية التخزين الدائم وفق إفادة المتصفح.');
+  }catch(error){
+    document.getElementById('backupStatus').textContent='تعذر طلب حماية التخزين الدائم: '+error.message+' احتفظ بنسخة مشفرة خارج الجهاز.';
+  }finally{
+    button.disabled=false;
+    button.hidden=!vault.storagePersistence.supported||vault.storagePersistence.granted;
+  }
 });
 document.getElementById('exportData').addEventListener('click',exportBackup);
 document.getElementById('importData').addEventListener('change',e=>importBackup(e.target.files[0]));

@@ -54,10 +54,11 @@ async function run() {
   try {
     for (const [name, engine] of engines) {
       let browser;
+      let page = null;
       try {
         browser = await engine.launch({ headless: true });
         const context = await browser.newContext();
-        const page = await context.newPage();
+        page = await context.newPage();
         const pageErrors = [];
         page.on('pageerror', error => pageErrors.push(error.message));
         const response = await page.goto(url, { waitUntil: 'load' });
@@ -79,7 +80,13 @@ async function run() {
         process.stdout.write(name + ': PASS — CSP, Argon2id, AES-GCM, IndexedDB migration, portable backup and lock/unlock.\n');
         await context.close();
       } catch (error) {
-        failures.push(name + ': ' + (error && error.stack ? error.stack : String(error)));
+        let stage = 'page-unavailable';
+        if (page) {
+          try { stage = await page.evaluate(() => document.documentElement.dataset.argon2Stage || 'probe-not-started'); }
+          catch (_) {}
+        }
+        failures.push(name + ' [last probe stage: ' + stage + ']: ' +
+          (error && error.stack ? error.stack : String(error)));
       } finally {
         if (browser) await browser.close().catch(() => {});
       }
