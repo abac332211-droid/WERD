@@ -448,7 +448,7 @@ async function testInterruptedMigration(browser,baseUrl) {
   assert.equal(after.legacyProgress,null);
   assert.equal(after.marker,'complete');
   assert.ok(after.state.includes('legacy-state-preserved-across-interrupted-write'));
-  assert.equal(opened.errors.length,0);
+  assert.equal(opened.errors.length,0,'Unexpected application page errors during real IndexedDB fault tests: ' + JSON.stringify(opened.errors));
   await opened.context.close();
 }
 
