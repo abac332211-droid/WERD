@@ -13,6 +13,8 @@ const PHRASE = 'WERD actual browser integration phrase 2026!';
 const WRONG_PHRASE = 'Wrong WERD integration phrase 2026!';
 const MARKER_KEY = 'wird.browser.integration.marker';
 const MARKER_VALUE = 'portable-backup-original-value';
+let dialogSequence = 0;
+
 const CONTENT_TYPES = new Map([
   ['.html','text/html; charset=utf-8'],['.js','text/javascript; charset=utf-8'],
   ['.mjs','text/javascript; charset=utf-8'],['.css','text/css; charset=utf-8'],
@@ -208,15 +210,18 @@ async function completeVaultDialog(page,phrase) {
   }
   const dialog = page.locator('dialog.wird-vault-dialog').last();
   await dialog.waitFor({state:'visible',timeout:30000});
-  const inputs = dialog.locator('input');
+  const dialogMarker = 'wird-dialog-' + (++dialogSequence);
+  await dialog.evaluate((element,marker) => element.setAttribute('data-wird-dialog-test-id',marker),dialogMarker);
+  const currentDialog = page.locator('dialog[data-wird-dialog-test-id="' + dialogMarker + '"]');
+  const inputs = currentDialog.locator('input');
   const count = await inputs.count();
   const types = await inputs.evaluateAll(items => items.map(input => input.type));
   assert.ok((count === 1 || count === 2) && types.every(type => type === 'password'),
     'Unexpected vault dialog fields: ' + JSON.stringify({count,types}));
   await inputs.nth(0).fill(phrase);
   if (count === 2) await inputs.nth(1).fill(phrase);
-  await dialog.locator('button[type="submit"]').click();
-  await dialog.waitFor({state:'detached',timeout:30000});
+  await currentDialog.locator('button[type="submit"]').click();
+  await currentDialog.waitFor({state:'detached',timeout:30000});
 }
 
 async function newAppContext(browser,baseUrl,config) {
