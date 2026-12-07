@@ -1756,6 +1756,11 @@ test('failure to verify a corrupt evidence archive never permits primary recover
 });
 
 
+test('the actual vault password dialog attaches its form before being shown', () => {
+  const source = fs.readFileSync(path.join(root, 'secure-vault-core.js'), 'utf8');
+  assert.match(source, /form\.append\(title, description, error, actions\);\s*dialog\.appendChild\(form\);\s*const style/);
+});
+
 test('backup UI copy matches the encrypted portable export and import behavior', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
