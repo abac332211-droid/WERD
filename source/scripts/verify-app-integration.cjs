@@ -533,7 +533,7 @@ async function testRealIdbWriteReadbackAndRollback(browser,baseUrl) {
   // which must remain decryptable when the subsequent rollback aborts.
   assert.equal(evidence.value,'last-verifiable-value');
   assert.equal(evidence.blocked,true);
-  assert.equal(opened.errors.length,0);
+  assert.equal(opened.errors.length,0,'Unexpected application page errors in this IndexedDB suite: ' + JSON.stringify(opened.errors));
   await opened.context.close();
 }
 
