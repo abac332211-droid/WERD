@@ -117,7 +117,7 @@ function verifyManifest() {
   for (const [relativePath, expected] of entries) {
     try {
       const actual = digest(relativePath);
-      if (actual !== expected) failures.push(relativePath + ' (hash mismatch)');
+      if (actual !== expected) failures.push(relativePath + ' (hash mismatch; expected ' + expected + ', actual ' + actual + ')');
     } catch (error) {
       failures.push(relativePath + ' (' + error.message + ')');
     }

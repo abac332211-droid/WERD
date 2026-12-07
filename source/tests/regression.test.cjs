@@ -462,7 +462,7 @@ test('PWA exposes the embedded Haddad morning/evening text, keeps Ihya separate 
 
   assert.equal(pkg.version, '1.5.0');
   assert.match(pwaWorkflow, /cp source\/resources\/al-wird-al-latif-alhaddad\.pdf "\$PACKAGE_DIR\/resources\//);
-  assert.match(pwaWorkflow, /resources\/al-wird-al-latif-alhaddad\.pdf; do/);
+  assert.match(pwaWorkflow, /resources\/al-wird-al-latif-alhaddad\.pdf(?: native-bridge\.bundle\.js)?; do/);
   assert.ok(sw.includes(`wird-shell-v${pkg.version}`));
   assert.equal(manifest.lang, 'ar');
   assert.equal(manifest.dir, 'rtl');
@@ -702,18 +702,29 @@ test('app exposes native and browser reminder paths without requesting exact-ala
   assert.doesNotMatch(fs.readFileSync(path.join(root, 'capacitor.config.json'), 'utf8'), /SCHEDULE_EXACT_ALARM|USE_EXACT_ALARM/);
 });
 
-test('HTML document IDs are unique and all referenced first-party assets exist', () => {
+test('HTML document IDs are unique and all referenced first-party assets exist or are generated', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  const ids = Array.from(html.matchAll(/\sid="([^"]+)"/g), match => match[1]);
+  const ids = Array.from(html.matchAll(/\\sid="([^"]+)"/g), match => match[1]);
   assert.equal(new Set(ids).size, ids.length, 'duplicate HTML id attributes are not allowed');
-  const refs = Array.from(html.matchAll(/(?:src|href)="(?!https?:|#|data:|mailto:|tel:)([^"?]+)(?:\?[^" ]*)?"/g), match => match[1]);
+  const refs = Array.from(html.matchAll(/(?:src|href)="(?!https?:|#|data:|mailto:|tel:)([^"?]+)(?:\\?[^" ]*)?"/g), match => match[1]);
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   for (const ref of refs) {
-    const safePath = path.resolve(root, ref.replace(/^\.\//, ''));
+    const safePath = path.resolve(root, ref.replace(/^\\.\\//, ''));
     assert.ok(safePath.startsWith(root + path.sep), `asset path must stay inside project: ${ref}`);
+    if (ref === 'native-bridge.bundle.js') {
+      assert.match(pkg.scripts['build:native'], /native-bridge-entry\\.mjs/);
+      assert.match(pkg.scripts['build:native'], /--outfile=native-bridge\\.bundle\\.js/);
+      let ignored = false;
+      try {
+        execFileSync('git', ['check-ignore', '--quiet', 'source/native-bridge.bundle.js'], { cwd: path.dirname(root) });
+        ignored = true;
+      } catch (_) {}
+      assert.equal(ignored, true, 'generated bridge is deliberately not tracked as source');
+      continue;
+    }
     assert.ok(fs.existsSync(safePath), `referenced asset exists: ${ref}`);
   }
 });
-
 test('active navigation keeps aria-current synchronized with the selected tab', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const switchTab = app.match(/function switchTab\([^)]*\)\s*\{([\s\S]*?)\n\}/);
