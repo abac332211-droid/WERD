@@ -34,7 +34,7 @@ a21f759cd286c5dd01a8f25f142674bd40c91757644eedc11fcdfa05b19277a7  ./resources/an
 cb029b35db0e976c087100424e16e14a6256b46962398887520e51508c3b5842  ./resources/android/xml/data_extraction_rules.xml
 c932aecb3d666819ad8db59401257872929309dddb5018d8753b3a7c567f5482  ./scripts/configure-android-backup.cjs
 cfff0649e38eac039278c54ae56e56050c751410cc717f40c592fb0e1d08195f  ./scripts/verify-browser-csp.cjs
-033eb1020c06389fcb92af65078577678fa3107f29e65d9f685560ef668d1982  ./scripts/verify-checksums.cjs
+505bec6b9feab5829fe16de333bb916e6f1cb73352944f69a54ae62f72463815  ./scripts/verify-checksums.cjs
 7a67351896690c78b7993c952ee65cdfb73117ac753b2a6532539edc7e7a906d  ./secure-vault-core.js
 743645d71624d9f6ae29be24129ad1a1070bc1536a58b3bfcfcfaef57d48e5a9  ./session-core.js
 3dae8331f09d8e4ae2a05a87468264001b27b156156eed2959a3c2cb24aece53  ./start_windows.bat
@@ -46,5 +46,5 @@ c421d2a2be91e2e4099060268ef3391cef7df9d4a6a16c655d4a157cf5819101  ./tests/browse
 44d0454130ded264c1fd3dcf4bdae61bb34988f8bda56c10bb42fc6299016802  ./tests/browser/argon2-csp-probe.js
 12f54171acfd189b774a4b412c960b9fbd7ef3f49657783f95732027ae134540  ./tests/browser/argon2-csp.html
 23cd0428c4854cfe147f1eb815ae661d717ced1b0cd46f1c5a65c020bf62eae2  ./tests/ihya-awrad-ui.test.cjs
-1b11fab44e18159af608742ad1734f5782e4c7e56365958c86c6396c34f2ae04  ./tests/regression.test.cjs
+54e0e85fbe013165a43c064deebac2247d5c9ab5df7eca33123bb8dfbd042f2f  ./tests/regression.test.cjs
 71be1c985201a2803d5537eee6b42e36ad741c7ce8b8435211b8fece891c6300  ./tests/secure-vault.test.cjs
