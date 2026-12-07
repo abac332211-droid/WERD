@@ -2,7 +2,6 @@
   "appId": "app.wird.adhkar",
   "appName": "وِرد",
   "webDir": "web",
-  "bundledWebRuntime": false,
   "plugins": {
     "LocalNotifications": {
       "smallIcon": "ic_stat_wird",

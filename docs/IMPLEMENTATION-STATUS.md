@@ -1,61 +1,53 @@
-# WERD — Implementation Status
+# WERD — حالة التنفيذ
 
-**Status:** ANDROID_DEBUG_APK_BUILT  
-**Target baseline:** WERD 1.3.0  
-**Main branch source commit:** 8d6c95d4a6736fdda2a569b74f51a44a5e2cb42b  
-**Original ZIP SHA-256:** 8fe6d67a957a3b9524cbbcbcbccebc15de1c9b7e4aaed41d9800582dccf4d1f5
+**الإصدار:** 1.5.0  
+**فرع التكامل:** `integration/ihya-1.5.0`  
+**الرأس الذي اجتاز CI:** `9060f0c82a4bd487fc60bfeaf3fec878ffea1a86`  
+**main:** `402a2d5f4f5d15c0951ef59290bd7f0542472e47` — لم يتغير.  
+**PR #5:** مفتوح ومسودة وغير مدمج.
 
-## Verified repository state
+## ما أُنجز
 
-- The exact 1.3.0 archive is committed at the repository root.
-- The complete archive source tree is committed under source/; all 32 archive files are present, including both Android notification resources. CI also generated source/package-lock.json.
-- scripts/restore-source.sh verifies the archive SHA-256, tests ZIP integrity, extracts to source/, and checks all entries in source/SHA256SUMS.txt.
-- GitHub Actions run 46821904256 completed successfully: external hash verification, ZIP integrity, internal file hashes, dependency installation, source verification, 35/35 regression tests, browser-bridge build, and source commit.
-- Push/PR verification is enabled for source changes.
-- GitHub Actions run 46822183697 passed the push verification workflow.
-- GitHub Actions run 46822189751 built the Android debug APK and uploaded artifact 15574649303.
+- فصل متن الورد اللطيف عن كتالوج أوراد الإحياء، مع إبقاء المصدرين مستقلين.
+- إيقاف شاشة متابعة القرآن ومحاسبة المستخدم دون حذف حقول التوافق القديمة أو سجلات المستخدم.
+- قفل Web Locks مشترك للحالة الرئيسية وتقدم الإحياء ومؤقت الجلسة.
+- معاملات حفظ واسترداد دائمة وقراءة راجعة قبل اعتماد الكتابة.
+- رفض آمن للكتابة عند غياب القفل أو تعذر التحقق، وحماية بيانات الفساد من الاستبدال الصامت.
+- حد 8 MiB لملفات تقدم الإحياء.
+- ترقية Capacitor core/android/cli إلى 7.6.11 وLocal Notifications إلى 7.0.7، وتثبيت التبعيات المتعدية في القفل.
+- إضافة npm audit إلى مساري PWA وAndroid.
+- إضافة سياسة Android مؤقتة لتعطيل النسخ التلقائي عبر `allowBackup=false` وقواعد الاستبعاد السحابي ونقل الجهاز، مع اختبارات آلية.
 
-## Verification results
+## أدلة CI
 
-| Gate | Result | Evidence |
-|---|---|---|
-| Archive SHA-256 | PASS | Exact expected digest |
-| ZIP integrity | PASS | unzip -t |
-| Internal source manifest | PASS | 31 file hashes verified |
-| JavaScript syntax | PASS | npm run check |
-| Regression suite | 35/35 PASS | npm test |
-| Full source verification | PASS | npm run verify |
-| Browser bridge build | PASS | npm run build:web |
-| Source tree on GitHub | PASS | 32 archive files present in source/ |
-| Android debug build | PASS | GitHub Actions run 46822189751 |
-| APK artifact upload | PASS | Artifact 15574649303 |
-| APK file integrity | PASS | ZIP integrity, DEX and resource entries inspected |
+- PWA: [PR run 47759627207](https://github.com/abac332211-droid/WERD/actions/runs/47759627207)، [push run 47759621350](https://github.com/abac332211-droid/WERD/actions/runs/47759621350).
+- Android: [PR run 47759627151](https://github.com/abac332211-droid/WERD/actions/runs/47759627151)، [push run 47759621363](https://github.com/abac332211-droid/WERD/actions/runs/47759621363).
+- npm audit: 0 vulnerabilities في التشغيلات الأربعة.
+- الاختبارات: **131/131**.
+- بصمات المصدر: **45/45 SHA-256**.
+- Gradle: **BUILD SUCCESSFUL**.
+- PWA Artifact ID: `16034110078`.
+- Android Debug Artifact ID: `16032998997`.
 
-## APK evidence
+راجع [تقرير QA التفصيلي](../source/QA-REPORT.md) للأحجام والبصمات والتفاصيل.
 
-- Artifact name: werd-android-debug-apk
-- Artifact ID: 15574649303
-- Artifact archive size: 3,514,533 bytes
-- APK size: 3,899,491 bytes
-- APK SHA-256: 7e69ff90392112d5ba923781dc4d936df648ef7c750d2ccc8a9bb4d10138602f
-- Build type: debug APK; not a production release signature.
+## حالة التشفير والنسخ الاحتياطي
 
-## Not yet completed
+**التشفير لم يُنفذ بعد.** بيانات الحالة وتقدم الإحياء والمؤقت وسجلات المعاملات ما زالت في localStorage كنصوص قابلة للقراءة، والنسخ الاحتياطية اليدوية JSON غير مشفرة.
 
-- Installation and field testing on a physical Android device.
-- Notification delivery after process death/reboot and under battery restrictions.
-- A real browser/Chromium visual and interaction smoke test; the available local Chromium launch was blocked by the environment.
-- Full independent review of the current adhkar texts and takhrij.
-- Independent verification of prayer-time and astronomical calculations; these are not claimed as implemented.
+أُضيفت [وثيقة قرار تشفير التخزين](../source/SECURE-STORAGE-ADR.md)، وهي تصميم لخزنة IndexedDB موحدة وAES-GCM وترحيل آمن. لا توجد حاليًا خزنة مشفرة أو عملية ترحيل أو نسخ مشفرة.
 
-## Next gates
+إجراء Android الحالي مؤقت: يوقف النسخ التلقائي للنظام حتى تصبح النسخ المشفرة جاهزة. هذا لا يثبت اختبار النسخ أو الاستعادة الفعلية ولا يؤثر في ملفات JSON اليدوية التي يصدرها المستخدم.
 
-1. Install the debug APK on a physical Android device.
-2. Verify permissions, morning/evening scheduling, notification tap navigation, reboot behavior, and battery restrictions.
-3. Run browser visual/accessibility checks in an unrestricted browser environment.
-4. Complete independent review of texts and their sources before expanding the devotional library.
-5. Only then consider a production release, production signing, or version tag.
+## ما بقي
 
-## Evidence policy
+1. تنفيذ واختبار خزنة مشفرة غير متزامنة تغطي الحالة الرئيسية وتقدم الإحياء والمؤقت وسجلات الاسترداد.
+2. ترحيل كل بيانات localStorage القديمة تحت قفل حصري، مع حفظ المصدر كما هو حتى نجاح فك الخزنة والتحقق من المطابقة والاسترداد.
+3. إنشاء نسخ مشفرة واختبار الاستعادة بين جهازين، ثم إعادة تقييم سياسة Android Auto Backup.
+4. اختبار PWA على متصفح فعلي دون اتصال وترقية Cache وتعارض النوافذ.
+5. مراجعة الوصولية بلوحة المفاتيح وقارئات الشاشة والتباين وتكبير النص.
+6. إكمال المراجعة الشرعية المستقلة للنصوص والأعداد والسياقات وبيانات الطبعة؛ وعدم توزيع مقتطف الإحياء حتى تثبت الطبعة والحقوق.
+7. **اختبار الهاتف الفعلي آخر مرحلة ميدانية** بعد اجتياز CI واختبار المتصفح.
+8. إنشاء APK إنتاجي موقع بعد إغلاق البوابات.
 
-A source-level test is not a browser test. A successful Gradle build is not a device test. A pending notification is not proof that it fires after process death or reboot. A debug APK is not a production-signed release. Keep these evidence classes separate.
+لا يُدمج PR #5 ولا يُغيّر `main` قبل إغلاق بوابات البيانات والمحتوى والاختبار.
