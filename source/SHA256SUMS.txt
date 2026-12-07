@@ -36,7 +36,7 @@ c932aecb3d666819ad8db59401257872929309dddb5018d8753b3a7c567f5482  ./scripts/conf
 1604d77da8e5ef68b02de78b5103d1a9d749d51f01729287c40ac2d819d39767  ./scripts/verify-app-integration.cjs
 a20dd90c5d6a66ce2031fe135d69f3db5dcdf8bfa26dd6c10054f51f688f7e4c  ./scripts/verify-browser-csp.cjs
 505bec6b9feab5829fe16de333bb916e6f1cb73352944f69a54ae62f72463815  ./scripts/verify-checksums.cjs
-da013da50d2acb63e3e3160c3ea2753a86d86129c31df176527e7e3b41ba7fcd  ./secure-vault-core.js
+320c9342707079cefd285a62c696ff2ae51e2171ecbff4faae775bf658d8dc4a  ./secure-vault-core.js
 743645d71624d9f6ae29be24129ad1a1070bc1536a58b3bfcfcfaef57d48e5a9  ./session-core.js
 3dae8331f09d8e4ae2a05a87468264001b27b156156eed2959a3c2cb24aece53  ./start_windows.bat
 88b41cab71fa7c9f06875ed1a825fb98d66dfe62fdb0182130904d24a76dcb45  ./state-core.js
@@ -47,5 +47,5 @@ c421d2a2be91e2e4099060268ef3391cef7df9d4a6a16c655d4a157cf5819101  ./tests/browse
 2577afaa25fbe54450334a7c2ae1aa71f1771e84d411f79f970e90fa0630b2c0  ./tests/browser/argon2-csp-probe.js
 12f54171acfd189b774a4b412c960b9fbd7ef3f49657783f95732027ae134540  ./tests/browser/argon2-csp.html
 23cd0428c4854cfe147f1eb815ae661d717ced1b0cd46f1c5a65c020bf62eae2  ./tests/ihya-awrad-ui.test.cjs
-40138cf9ba2efcf3508bf9aa6608cb2dc9ba20f60cd85a115830a649d97d947b  ./tests/regression.test.cjs
+fa848b099cabd10c6ce688a133f64442b75317dc77721fbfbe698628f4f23b83  ./tests/regression.test.cjs
 c2a051df132f55cc2a1c91e715f6d6c46eaab8b9a23f70288d3478e31a8b5e49  ./tests/secure-vault.test.cjs
