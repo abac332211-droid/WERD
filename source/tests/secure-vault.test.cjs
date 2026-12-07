@@ -387,7 +387,8 @@ test('vault lock flushes pending records and unlock restores the same records', 
   vault.storage.setItem('wird.lifecycle.marker', 'preserved-across-lock');
   assert.equal(await vault.lock(), true);
   assert.equal(vault.isOpen, false);
-  assert.throws(() => vault.storage.getItem('wird.lifecycle.marker'), /مقفلة/);
+  assert.throws(() => vault.storage.setItem('wird.lifecycle.marker', 'must-not-write-while-locked'), /مقفلة/);
+  assert.equal(vault.storage.getItem('wird.lifecycle.marker'), null);
   assert.equal(await vault.unlock(), true);
   assert.equal(vault.isOpen, true);
   assert.equal(vault.storage.getItem('wird.lifecycle.marker'), 'preserved-across-lock');

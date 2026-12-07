@@ -9,6 +9,9 @@ const vm = require('node:vm');
 const sourcePath = path.join(__dirname, '..', 'ihya-awrad-ui.js');
 const source = fs.readFileSync(sourcePath, 'utf8');
 const STORAGE_KEY = 'wird.ihya-awrad.progress.v1';
+// UI-only fake vault; cryptographic behavior is verified by secure-vault.test.cjs.
+const backupRegistry = new Map();
+let nextBackupId = 1;
 
 function createHarness(initialState, options = {}) {
   const values = new Map();
@@ -103,7 +106,39 @@ function createHarness(initialState, options = {}) {
   };
   let lockTail = Promise.resolve();
   let lockHeld = false;
+  const vault = {
+    storage,
+    ready: Promise.resolve(),
+    async reload() { return true; },
+    async flush() { return options.failVaultFlush !== true; },
+    async createPortableBackup() {
+      const testId = 'ui-backup-' + nextBackupId++;
+      backupRegistry.set(testId, new Map(Array.from(values.entries()).filter(([key]) => key.startsWith('wird.'))));
+      return {
+        format: 'wird-encrypted-vault-backup',
+        payloadType: 'complete-vault',
+        cipher: 'AES-256-GCM',
+        kdf: { name: 'Argon2id-v1.3' },
+        salt: 'dGVzdC1zYWx0',
+        iv: 'dGVzdC1pdi0xMjM0',
+        ciphertext: 'b3BhcXVlLXRlc3QtY2lwaGVydGV4dA==',
+        testId
+      };
+    },
+    async decodePortableBackup(envelope) {
+      const snapshot = envelope && backupRegistry.get(envelope.testId);
+      if (!snapshot) throw new Error('test vault backup not found');
+      return new Map(snapshot);
+    },
+    async replaceRecords(records) {
+      for (const key of Array.from(values.keys())) if (key.startsWith('wird.')) values.delete(key);
+      for (const [key, value] of records.entries()) values.set(String(key), String(value));
+      return true;
+    }
+  };
+
   const window = {
+    WirdVault: vault,
     localStorage: storage,
     navigator: options.lockUnavailable ? {} : { locks: { request: function (_name, lockOptions, callback) {
       if (lockOptions && lockOptions.ifAvailable && lockHeld) return Promise.resolve().then(() => callback(null));
@@ -352,8 +387,8 @@ test('export creates a file when the in-memory progress came from a valid read',
   await app.exportProgress();
 
   assert.equal(app.downloads.length, 1);
-  assert.match(app.downloads[0], /^wird-ihya-progress-\d{4}-\d{2}-\d{2}\.json$/);
-  assert.match(app.status.textContent, /جهّز التطبيق ملف تقدم أوراد الإحياء؛ حجم الملف الفعلي ضمن الحد القابل للاستيراد/);
+  assert.match(app.downloads[0], /^wird-encrypted-vault-\d{4}-\d{2}-\d{2}\.json$/);
+  assert.match(app.status.textContent, /أُنشئت نسخة مشفرة كاملة من وِرد/);
 });
 
 test('import preserves more than 730 daily records instead of silently truncating history', async () => {
@@ -373,7 +408,7 @@ test('import preserves more than 730 daily records instead of silently truncatin
   assert.equal(Object.keys(saved.days).length, 731);
   assert.ok(Object.prototype.hasOwnProperty.call(saved.days, '2023-01-01'));
   assert.ok(Object.prototype.hasOwnProperty.call(saved.days, '2024-12-31'));
-  assert.match(app.status.textContent, /تم استيراد.*نسخة التراجع المستقلة/);
+  assert.match(app.status.textContent, /تم استيراد.*تقدم الإحياء القديم إلى الخزنة المشفرة/);
 });
 
 test('oversized import files are rejected before FileReader parses them', async () => {
@@ -393,8 +428,22 @@ test('a valid import reports success only after the exact state is read back', a
   const today = Object.keys(saved.days)[0];
   assert.deepEqual(Array.from(saved.days[today].completed), ['day-1']);
   assert.equal(saved.days[today].wordCounts['word-1'], 6);
-  assert.match(app.status.textContent, /تم استيراد.*نسخة التراجع المستقلة/);
+  assert.match(app.status.textContent, /تم استيراد.*تقدم الإحياء القديم إلى الخزنة المشفرة/);
 });
+
+test('complete encrypted vault import delegates authentication and replacement to the vault API', async () => {
+  const exporter = createHarness(dayState({ completed: ['day-1'], wordCounts: { 'word-1': 7 } }));
+  await exporter.exportProgress();
+  const text = exporter.exportedBlob.parts.map(part => String(part)).join('');
+  const importer = createHarness(dayState({ wordCounts: { 'word-1': 2 } }));
+  await importer.importFile({ size: Buffer.byteLength(text, 'utf8'), text });
+  const restored = JSON.parse(importer.storage.peek(STORAGE_KEY));
+  const day = Object.keys(restored.days)[0];
+  assert.deepEqual(Array.from(restored.days[day].completed), ['day-1']);
+  assert.equal(restored.days[day].wordCounts['word-1'], 7);
+  assert.match(importer.status.textContent, /تم استيراد الخزنة الكاملة المشفرة/);
+});
+
 
 test('Ihya view is present once, all HTML IDs are unique, and core assets load before app.js', async () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
@@ -404,6 +453,8 @@ test('Ihya view is present once, all HTML IDs are unique, and core assets load b
   assert.equal(new Set(ids).size, ids.length, 'HTML IDs must be unique');
   assert.equal((html.match(/<section id="ihyaView"/g) || []).length, 1);
   assert.match(app, /'ihya'/);
+  assert.ok(html.indexOf('native-bridge.bundle.js') < html.indexOf('secure-vault-core.js'));
+  assert.ok(html.indexOf('secure-vault-core.js') < html.indexOf('ihya-awrad-ui.js'));
   assert.ok(html.indexOf('ihya-awrad-core.js') < html.indexOf('ihya-awrad-ui.js'));
   assert.ok(html.indexOf('ihya-awrad-ui.js') < html.indexOf('app.js'));
   assert.ok(sw.includes('./ihya-awrad-core.js'));
@@ -411,11 +462,11 @@ test('Ihya view is present once, all HTML IDs are unique, and core assets load b
 });
 
 
-test('missing Ihya storage key is a clean first run, but an empty string is corrupt and protected', async () => {
+test('missing Ihya progress is included in the complete encrypted vault backup, while an empty record is protected', async () => {
   const firstRun = createHarness(null);
   await firstRun.exportProgress();
-  assert.equal(firstRun.downloads.length, 0);
-  assert.match(firstRun.status.textContent, /لا يوجد تقدم محفوظ/);
+  assert.equal(firstRun.downloads.length, 1);
+  assert.match(firstRun.status.textContent, /أُنشئت نسخة مشفرة كاملة من وِرد/);
 
   const app = createHarness(null, { initialRaw: '' });
   assert.equal(app.storage.peek(STORAGE_KEY), '');
@@ -456,10 +507,10 @@ test('731 daily records import without truncation and retain every field', async
   await app.importFile(incoming);
   const saved = JSON.parse(app.storage.peek(STORAGE_KEY));
   assert.deepEqual(saved.days, JSON.parse(JSON.stringify(days)));
-  assert.match(app.status.textContent, /تم استيراد.*نسخة التراجع المستقلة/);
+  assert.match(app.status.textContent, /تم استيراد.*تقدم الإحياء القديم إلى الخزنة المشفرة/);
 });
 
-test('10,000 daily records export and import completely with no lossy truncation', async () => {
+test('10,000 daily records round-trip through the complete-vault backup interface without truncation', async () => {
   const days = Object.create(null);
   const start = new Date();
   start.setHours(12, 0, 0, 0);
@@ -480,13 +531,17 @@ test('10,000 daily records export and import completely with no lossy truncation
   assert.ok(exporter.exportedBlob.size <= 8 * 1024 * 1024);
   const exportedText = exporter.exportedBlob.parts.map(part => String(part)).join('');
   const exported = JSON.parse(exportedText);
-  assert.equal(Object.keys(exported.progress.days).length, 10000);
-  assert.deepEqual(exported.progress.days, JSON.parse(JSON.stringify(days)));
+  assert.equal(exported.format, 'wird-encrypted-vault-backup');
+  assert.equal(exported.payloadType, 'complete-vault');
+  assert.equal(exported.cipher, 'AES-256-GCM');
+  assert.equal(exported.kdf.name, 'Argon2id-v1.3');
+  assert.equal(exportedText.includes('wordCounts'), false);
 
   const importer = createHarness(dayState());
   await importer.importFile({ size: Buffer.byteLength(exportedText, 'utf8'), text: exportedText });
   const restored = JSON.parse(importer.storage.peek(STORAGE_KEY));
   assert.deepEqual(restored.days, JSON.parse(JSON.stringify(days)));
+  assert.match(importer.status.textContent, /تم استيراد الخزنة الكاملة المشفرة/);
 });
 
 test('future dated Ihya completion records are rejected without replacing current progress', async () => {
