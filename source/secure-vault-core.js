@@ -546,6 +546,7 @@
     let idleTimeout = null;
     let lastActivity = Date.now();
     const listeners = [];
+    let storagePersistence = Object.freeze({ supported: false, granted: false, requested: false });
 
     const storage = {
       get length() { return records.size; },
@@ -697,7 +698,24 @@
       await buildInitialVault(legacy, marker);
     }
 
+    async function requestStoragePersistence() {
+      const manager = env && env.navigator && env.navigator.storage;
+      if (!manager || typeof manager.persist !== 'function') {
+        return Object.freeze({ supported: false, granted: false, requested: false });
+      }
+      try {
+        const alreadyPersisted = typeof manager.persisted === 'function' && await manager.persisted();
+        if (alreadyPersisted) return Object.freeze({ supported: true, granted: true, requested: false });
+        const requested = await manager.persist();
+        const confirmed = typeof manager.persisted === 'function' ? await manager.persisted() : requested === true;
+        return Object.freeze({ supported: true, granted: requested === true || confirmed === true, requested: true });
+      } catch (_) {
+        return Object.freeze({ supported: true, granted: false, requested: true });
+      }
+    }
+
     async function initialize() {
+      storagePersistence = await requestStoragePersistence();
       const locks = requireLockManager();
       await locks.request(LOCK_NAME, { mode: 'exclusive' }, async () => {
         await initializeUnderLock();
@@ -904,6 +922,7 @@
       get isOpen() { return initialized && !!vaultKey && !blocked; },
       get isBlocked() { return blocked; },
       get migrationCleanupPending() { return migrationCleanupPending; },
+      get storagePersistence() { return storagePersistence; },
       reload,
       flush,
       lock,

@@ -1073,6 +1073,14 @@ async function importBackup(file){
 
 async function bootWirdApp(){
   await vault.ready;
+  const protection=vault.storagePersistence;
+  if(!protection.granted){
+    const message=protection.supported
+      ?'لم يمنح المتصفح حماية التخزين الدائم. أبقِ نسخة احتياطية مشفرة خارج الجهاز؛ وقد يظل التخزين معرضًا للإخلاء.'
+      :'هذا المتصفح لا يتيح طلب حماية التخزين الدائم. أبقِ نسخة احتياطية مشفرة خارج الجهاز.';
+    const status=document.getElementById('backupStatus');
+    if(status)status.textContent=message;
+  }
   const booted=await withStorageLock(async()=>{
     startupState=stateStore.load(defaultState);
     setLoadedState(startupState);

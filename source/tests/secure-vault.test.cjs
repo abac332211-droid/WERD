@@ -199,6 +199,43 @@ test('missing Argon2id provider fails closed without deleting legacy records or 
   assert.equal(unlockPrompts, 0);
 });
 
+
+test('persistent-storage requests are best-effort, verified and never block encrypted vault use', async () => {
+  async function openVault(storageManager) {
+    const legacyStorage = new MemoryStorage();
+    const env = createEnvironment(legacyStorage);
+    if (storageManager) env.navigator.storage = storageManager;
+    const vault = Vault.createVault({
+      env, adapter: new MemoryAdapter(), autoLock: false, argon2id: testArgon2idMock,
+      requestPassphrase: async () => BACKUP_PHRASE
+    });
+    await vault.ready;
+    return vault;
+  }
+
+  let requests = 0;
+  const granted = await openVault({
+    async persisted() { return requests > 0; },
+    async persist() { requests += 1; return true; }
+  });
+  assert.deepEqual(granted.storagePersistence, { supported: true, granted: true, requested: true });
+  assert.equal(requests, 1);
+  granted.close();
+
+  const unsupported = await openVault(null);
+  assert.deepEqual(unsupported.storagePersistence, { supported: false, granted: false, requested: false });
+  unsupported.close();
+
+  const denied = await openVault({
+    async persisted() { return false; },
+    async persist() { throw new Error('permission denied'); }
+  });
+  assert.deepEqual(denied.storagePersistence, { supported: true, granted: false, requested: true });
+  assert.equal(denied.isOpen, true, 'denial never prevents encrypted use');
+  denied.close();
+});
+
+
 test('completed migration can be reopened repeatedly without data changes', async () => {
   const legacy = seedLegacy(), first = createVaultHarness({ legacyStorage: legacy });
   await first.vault.ready;

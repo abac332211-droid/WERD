@@ -452,6 +452,13 @@ test('PWA exposes the embedded Haddad morning/evening text, keeps Ihya separate 
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const pwaWorkflow = fs.readFileSync(path.join(root, '..', '.github/workflows/verify-pwa.yml'), 'utf8');
+  const browserFixture = fs.readFileSync(path.join(root, 'tests/browser/argon2-csp.html'), 'utf8');
+  const bridgeEntry = fs.readFileSync(path.join(root, 'native-bridge-entry.mjs'), 'utf8');
+  let bridgeIsIgnored = false;
+  try {
+    execFileSync('git', ['check-ignore', '--quiet', 'source/native-bridge.bundle.js'], { cwd: path.dirname(root) });
+    bridgeIsIgnored = true;
+  } catch (_) {}
 
   assert.equal(pkg.version, '1.5.0');
   assert.match(pwaWorkflow, /cp source\/resources\/al-wird-al-latif-alhaddad\.pdf "\$PACKAGE_DIR\/resources\//);
@@ -490,16 +497,38 @@ test('PWA exposes the embedded Haddad morning/evening text, keeps Ihya separate 
   assert.ok(sw.includes('./ihya-awrad-ui.js'));
   assert.ok(sw.includes('./resources/al-wird-al-latif-alhaddad.pdf'));
 
-  for (const asset of ['./index.html','./styles.css','./state-core.js','./adhkar-source-core.js','./ihya-awrad-core.js','./ihya-awrad-ui.js','./awrad-core.js','./session-core.js','./reminder-core.js','./native-bridge.bundle.js','./native-reminders.js','./app.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png']) {
+  for (const asset of ['./index.html','./styles.css','./state-core.js','./adhkar-source-core.js','./ihya-awrad-core.js','./ihya-awrad-ui.js','./awrad-core.js','./session-core.js','./reminder-core.js','./native-reminders.js','./app.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png']) {
     assert.ok(fs.existsSync(path.join(root, asset.replace(/^\.\//, ''))), `asset exists: ${asset}`);
     assert.ok(sw.includes(asset), `asset is precached: ${asset}`);
   }
+  assert.ok(sw.includes('./native-bridge.bundle.js'), 'the generated bridge remains required by the offline shell');
+  assert.match(pkg.scripts['build:native'], /native-bridge-entry\.mjs/);
+  assert.match(pkg.scripts['build:native'], /--outfile=native-bridge\.bundle\.js/);
+  assert.ok(bridgeEntry.includes("import { argon2id } from 'hash-wasm'"));
+  assert.equal(bridgeIsIgnored, true, 'generated bridge is ignored instead of being treated as source');
+  assert.match(pwaWorkflow, /npm run build:web/);
+  assert.match(pwaWorkflow, /npm run verify:browser/);
   assert.match(html, /Content-Security-Policy/);
   assert.ok(html.includes('الإصدار 1.5.0'));
 });
 
+test('production CSP enables WebAssembly only and the browser fixture uses the same policy', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const fixture = fs.readFileSync(path.join(root, 'tests/browser/argon2-csp.html'), 'utf8');
+  const extract = source => {
+    const match = source.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/);
+    assert.ok(match, 'CSP meta tag exists');
+    return match[1];
+  };
+  const productionPolicy = extract(html);
+  assert.equal(extract(fixture), productionPolicy);
+  assert.match(productionPolicy, /script-src 'self' 'wasm-unsafe-eval'/);
+  assert.doesNotMatch(productionPolicy, /(?:^|[\\s;])'unsafe-eval'(?:$|[\\s;])/);
+  assert.match(productionPolicy, /object-src 'none'/);
+});
+
 test('all first-party JavaScript files pass the Node syntax checker', () => {
-  for (const file of ['state-core.js','adhkar-source-core.js','ihya-awrad-core.js','ihya-awrad-ui.js','awrad-core.js','session-core.js','reminder-core.js','native-bridge-entry.mjs','native-bridge.bundle.js','native-reminders.js','app.js','sw.js']) {
+  for (const file of ['state-core.js','adhkar-source-core.js','ihya-awrad-core.js','ihya-awrad-ui.js','awrad-core.js','session-core.js','reminder-core.js','native-bridge-entry.mjs','native-reminders.js','app.js','sw.js']) {
     execFileSync(process.execPath, ['--check', path.join(root, file)], { stdio: 'pipe' });
   }
 });

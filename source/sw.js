@@ -2,7 +2,7 @@
  * Cache ownership is namespaced so this PWA never deletes caches belonging
  * to other applications hosted on the same origin.
  */
-const CACHE_NAME = 'wird-shell-v1.5.0-secure-vault1';
+const CACHE_NAME = 'wird-shell-v1.5.0-secure-vault2';
 const CACHE_PREFIX = 'wird-shell-';
 const REQUIRED_APP_SHELL = [
   './index.html',
