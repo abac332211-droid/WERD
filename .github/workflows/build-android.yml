@@ -59,6 +59,14 @@ jobs:
         working-directory: source
         run: npx cap add android
 
+      - name: Apply privacy-first Android backup policy
+        working-directory: source
+        run: |
+          mkdir -p android/app/src/main/res/xml
+          cp resources/android/xml/backup_rules.xml android/app/src/main/res/xml/backup_rules.xml
+          cp resources/android/xml/data_extraction_rules.xml android/app/src/main/res/xml/data_extraction_rules.xml
+          node scripts/configure-android-backup.cjs android/app/src/main/AndroidManifest.xml
+
       - name: Install notification resources
         working-directory: source
         run: |

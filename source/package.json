@@ -5,7 +5,7 @@
   "description": "Arabic local-first PWA for the Haddad morning/evening wird, separate Ihya awrad, and personal user tools",
   "scripts": {
     "test": "node --test tests/*.test.cjs",
-    "check": "node --check state-core.js && node --check adhkar-source-core.js && node --check ihya-awrad-core.js && node --check ihya-awrad-ui.js && node --check awrad-core.js && node --check session-core.js && node --check native-bridge-entry.mjs && node --check reminder-core.js && node --check native-reminders.js && node --check app.js && node --check sw.js",
+    "check": "node --check state-core.js && node --check adhkar-source-core.js && node --check ihya-awrad-core.js && node --check ihya-awrad-ui.js && node --check awrad-core.js && node --check session-core.js && node --check native-bridge-entry.mjs && node --check reminder-core.js && node --check native-reminders.js && node --check app.js && node --check sw.js && node --check scripts/configure-android-backup.cjs",
     "build:native": "esbuild native-bridge-entry.mjs --bundle --format=iife --platform=browser --target=es2020 --outfile=native-bridge.bundle.js",
     "build:web": "npm run build:native",
     "verify": "npm run check && npm run checksums:check && npm test",
