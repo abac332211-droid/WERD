@@ -25,6 +25,17 @@ function staticServer() {
     let pathname;
     try { pathname = decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname); }
     catch (_) { res.writeHead(400).end('Bad request'); return; }
+    if (pathname === '/__test__/csp-eval-check.js') {
+      const source = "try { window.__wirdCspEvalResult = window.eval('1 + 1') === 2 ? 'allowed' : 'unexpected'; } catch (error) { window.__wirdCspEvalResult = error && error.name === 'EvalError' ? 'blocked' : 'error:' + String(error); }";
+      res.writeHead(200,{
+        'Content-Type':'text/javascript; charset=utf-8',
+        'Cache-Control':'no-store',
+        'Content-Security-Policy':CSP,
+        'X-Content-Type-Options':'nosniff'
+      });
+      res.end(source);
+      return;
+    }
     const target = path.resolve(ROOT,'.'+pathname);
     if (target !== ROOT && !target.startsWith(ROOT + path.sep)) {
       res.writeHead(403).end('Forbidden'); return;
@@ -266,15 +277,15 @@ async function testActualAppBackup(browser,baseUrl) {
   });
   await openActualApp(page);
   assert.ok(opened.loaded.includes(200),'Actual app.js must load.');
+  await page.addScriptTag({url:baseUrl + '/__test__/csp-eval-check.js'});
   const production = await page.evaluate(() => {
     const meta = document.querySelector('meta[http-equiv="Content-Security-Policy"]');
-    let evalBlocked = false;
-    try { window.eval('1 + 1'); } catch (error) { evalBlocked = error && error.name === 'EvalError'; }
     return {
       csp:meta && meta.content,
       argon2:!!(window.WirdNativeBridge && typeof window.WirdNativeBridge.argon2id === 'function'),
       core:!!window.WirdSecureVaultCore,
-      evalBlocked,
+      evalBlocked:window.__wirdCspEvalResult === 'blocked',
+      evalResult:window.__wirdCspEvalResult || null,
       persistCalls:window.__wirdTestHooks.persistCalls
     };
   });
