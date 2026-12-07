@@ -171,19 +171,37 @@ async function installHooks(context, config) {
 }
 
 async function completeVaultDialog(page,phrase) {
-  await page.waitForFunction(() => {
+  const appeared = await page.waitForFunction(() => {
     const dialogs = Array.from(document.querySelectorAll('dialog.wird-vault-dialog'));
     const dialog = dialogs[dialogs.length - 1];
     return !!dialog && dialog.querySelectorAll('input').length > 0;
-  },null,{timeout:30000});
+  },null,{timeout:10000}).then(() => true).catch(() => false);
+  if (!appeared) {
+    const state = await page.evaluate(() => ({
+      readyState:document.readyState,
+      body:(document.body && document.body.innerText || '').slice(0,1800),
+      dialogs:Array.from(document.querySelectorAll('dialog')).map(dialog => ({
+        className:dialog.className,open:dialog.open,text:dialog.innerText,
+        html:dialog.innerHTML.slice(0,1200)
+      })),
+      vaultPresent:!!window.WirdVault,
+      vaultOpen:!!(window.WirdVault && window.WirdVault.isOpen),
+      vaultBlocked:!!(window.WirdVault && window.WirdVault.isBlocked),
+      idb:!!window.indexedDB,
+      locks:!!(navigator.locks && typeof navigator.locks.request === 'function'),
+      argon2:!!(window.WirdNativeBridge && typeof window.WirdNativeBridge.argon2id === 'function'),
+      appScript:Array.from(document.scripts).map(item => item.src).filter(Boolean),
+      testHooks:!!window.__wirdTestHooks
+    }));
+    throw new Error('Vault password dialog did not initialize: ' + JSON.stringify(state));
+  }
   const dialog = page.locator('dialog.wird-vault-dialog').last();
   await dialog.waitFor({state:'visible',timeout:30000});
   const inputs = dialog.locator('input');
   const count = await inputs.count();
   const types = await inputs.evaluateAll(items => items.map(input => input.type));
   assert.ok((count === 1 || count === 2) && types.every(type => type === 'password'),
-    'Expected one or two password fields in the active vault dialog; got ' +
-    JSON.stringify({count,types,html:await dialog.innerHTML().catch(() => '')}));
+    'Unexpected vault dialog fields: ' + JSON.stringify({count,types}));
   await inputs.nth(0).fill(phrase);
   if (count === 2) await inputs.nth(1).fill(phrase);
   await dialog.locator('button[type="submit"]').click();
