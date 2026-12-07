@@ -382,7 +382,7 @@ test('export is blocked when saved progress cannot be read', async () => {
   assert.deepEqual(app.downloads, []);
   assert.equal(app.storage.peek(STORAGE_KEY), corruptRaw);
   assert.match(app.status.textContent, /تعذر التصدير|تعذر تصدير نسخة موثوقة/);
-  assert.match(app.status.textContent, /لا تمسح بيانات المتصفح/);
+  assert.match(app.status.textContent, /لم ننشئ نسخة ناقصة/);
 });
 
 test('export creates a file when the in-memory progress came from a valid read', async () => {
@@ -691,7 +691,7 @@ test('Ihya writes fail closed when the browser cannot provide a shared cross-tab
   const before = app.storage.peek(STORAGE_KEY);
   await app.click('count-up', 'word-1', 'word');
   assert.equal(app.storage.peek(STORAGE_KEY), before);
-  assert.match(app.status.textContent, /قفلًا مشتركًا/);
+  assert.match(app.status.textContent, /قفل التخزين المشترك/);
 });
 
 test('a new Ihya write recovers an interrupted journal before making another change', async () => {

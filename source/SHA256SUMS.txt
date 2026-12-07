@@ -42,6 +42,6 @@ e6575a032f93e1a235d3b523633b9783b87a1eb017abd779c5faf3d6af6fc9a7  ./secure-vault
 5f9cbead4d4fa6bd78188e632360ebba4b5e1e46cc70c2beec430bc38c5b4972  ./styles.css
 5bed019c4464652bc15ec50e77fe0f4bd232f21d89fd87b646186044b5772cb7  ./sw.js
 bf495fb7731be0c98ac99f70ac88cf85cbed7c43d6c4f4bef65d9879aa5ca518  ./tests/android-backup.test.cjs
-59949b34124d4ac99ec89fb75071a543ae90f5fa5f2d4bfc499b99178c7658c4  ./tests/ihya-awrad-ui.test.cjs
+23cd0428c4854cfe147f1eb815ae661d717ced1b0cd46f1c5a65c020bf62eae2  ./tests/ihya-awrad-ui.test.cjs
 7c5c5b9b0743e51df235c68082253f466e7dcc75ce1c73a6a312a7265b43e7a2  ./tests/regression.test.cjs
 e82e0dab38b8765afb985c359bacd211d6c90f4ca411bba4b59d6224a609cbd7  ./tests/secure-vault.test.cjs
