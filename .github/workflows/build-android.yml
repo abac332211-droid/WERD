@@ -2,12 +2,12 @@ name: Build WERD Android APK
 
 on:
   push:
-    branches: [main, integration/ihya-1.5.0]
+    branches: [main, integration/ihya-1.5.0, fix/secure-vault-release-gates]
     paths:
       - 'source/**'
       - '.github/workflows/build-android.yml'
   pull_request:
-    branches: [main]
+    branches: [main, integration/ihya-1.5.0]
     paths:
       - 'source/**'
       - '.github/workflows/build-android.yml'
@@ -43,29 +43,22 @@ jobs:
       - name: Install dependencies and verify source
         working-directory: source
         run: |
-          npm ci --no-audit --no-fund
+          npm ci
           npm audit --audit-level=low
           npm run verify
           npm run build:native
+          node -e "const fs=require('node:fs');const b=fs.readFileSync('native-bridge.bundle.js','utf8');if(!b.includes('argon2id')||!b.includes('WirdNativeBridge'))throw new Error('Argon2id provider missing from generated bridge');"
 
       - name: Prepare web assets
         working-directory: source
         run: |
           mkdir -p web/resources
-          cp index.html styles.css state-core.js adhkar-source-core.js ihya-awrad-core.js ihya-awrad-ui.js awrad-core.js session-core.js reminder-core.js native-reminders.js native-bridge.bundle.js app.js sw.js manifest.webmanifest icon.svg icon-192.png icon-512.png web/
+          cp index.html styles.css state-core.js secure-vault-core.js adhkar-source-core.js ihya-awrad-core.js ihya-awrad-ui.js awrad-core.js session-core.js reminder-core.js native-reminders.js native-bridge.bundle.js app.js sw.js manifest.webmanifest icon.svg icon-192.png icon-512.png web/
           cp resources/al-wird-al-latif-alhaddad.pdf web/resources/
 
       - name: Add Android platform
         working-directory: source
         run: npx cap add android
-
-      - name: Apply privacy-first Android backup policy
-        working-directory: source
-        run: |
-          mkdir -p android/app/src/main/res/xml
-          cp resources/android/xml/backup_rules.xml android/app/src/main/res/xml/backup_rules.xml
-          cp resources/android/xml/data_extraction_rules.xml android/app/src/main/res/xml/data_extraction_rules.xml
-          node scripts/configure-android-backup.cjs android/app/src/main/AndroidManifest.xml
 
       - name: Install notification resources
         working-directory: source
@@ -78,16 +71,33 @@ jobs:
         working-directory: source
         run: npx cap sync android
 
+      - name: Apply privacy-first Android backup policy
+        working-directory: source
+        run: |
+          mkdir -p android/app/src/main/res/xml
+          cp resources/android/xml/backup_rules.xml android/app/src/main/res/xml/backup_rules.xml
+          cp resources/android/xml/data_extraction_rules.xml android/app/src/main/res/xml/data_extraction_rules.xml
+          node scripts/configure-android-backup.cjs android/app/src/main/AndroidManifest.xml
+
       - name: Build debug APK
         working-directory: source/android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
+      - name: Record APK SHA-256 and source commit
+        working-directory: source
+        run: |
+          sha256sum android/app/build/outputs/apk/debug/app-debug.apk | tee android/app/build/outputs/apk/debug/app-debug.apk.sha256
+          printf '%s\n' "$GITHUB_SHA" > android/app/build/outputs/apk/debug/source-commit.txt
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v6
         with:
-          name: werd-android-debug-apk
-          path: source/android/app/build/outputs/apk/debug/app-debug.apk
+          name: werd-android-debug-apk-${{ github.sha }}
+          path: |
+            source/android/app/build/outputs/apk/debug/app-debug.apk
+            source/android/app/build/outputs/apk/debug/app-debug.apk.sha256
+            source/android/app/build/outputs/apk/debug/source-commit.txt
           if-no-files-found: error
           retention-days: 30

@@ -2,12 +2,14 @@
  * Cache ownership is namespaced so this PWA never deletes caches belonging
  * to other applications hosted on the same origin.
  */
-const CACHE_NAME = 'wird-shell-v1.5.0-audit3';
+const CACHE_NAME = 'wird-shell-v1.5.0-secure-vault2';
 const CACHE_PREFIX = 'wird-shell-';
 const REQUIRED_APP_SHELL = [
   './index.html',
   './styles.css',
   './state-core.js',
+  './secure-vault-core.js',
+  './native-bridge.bundle.js',
   './adhkar-source-core.js',
   './ihya-awrad-core.js',
   './ihya-awrad-ui.js',
@@ -18,7 +20,6 @@ const REQUIRED_APP_SHELL = [
 ];
 const OPTIONAL_APP_SHELL = [
   './',
-  './native-bridge.bundle.js',
   './native-reminders.js',
   './manifest.webmanifest',
   './icon.svg',

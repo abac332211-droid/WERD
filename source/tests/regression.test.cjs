@@ -452,10 +452,17 @@ test('PWA exposes the embedded Haddad morning/evening text, keeps Ihya separate 
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const pwaWorkflow = fs.readFileSync(path.join(root, '..', '.github/workflows/verify-pwa.yml'), 'utf8');
+  const browserFixture = fs.readFileSync(path.join(root, 'tests/browser/argon2-csp.html'), 'utf8');
+  const bridgeEntry = fs.readFileSync(path.join(root, 'native-bridge-entry.mjs'), 'utf8');
+  let bridgeIsIgnored = false;
+  try {
+    execFileSync('git', ['check-ignore', '--quiet', 'source/native-bridge.bundle.js'], { cwd: path.dirname(root) });
+    bridgeIsIgnored = true;
+  } catch (_) {}
 
   assert.equal(pkg.version, '1.5.0');
   assert.match(pwaWorkflow, /cp source\/resources\/al-wird-al-latif-alhaddad\.pdf "\$PACKAGE_DIR\/resources\//);
-  assert.match(pwaWorkflow, /resources\/al-wird-al-latif-alhaddad\.pdf; do/);
+  assert.match(pwaWorkflow, /resources\/al-wird-al-latif-alhaddad\.pdf(?: native-bridge\.bundle\.js)?; do/);
   assert.ok(sw.includes(`wird-shell-v${pkg.version}`));
   assert.equal(manifest.lang, 'ar');
   assert.equal(manifest.dir, 'rtl');
@@ -490,16 +497,41 @@ test('PWA exposes the embedded Haddad morning/evening text, keeps Ihya separate 
   assert.ok(sw.includes('./ihya-awrad-ui.js'));
   assert.ok(sw.includes('./resources/al-wird-al-latif-alhaddad.pdf'));
 
-  for (const asset of ['./index.html','./styles.css','./state-core.js','./adhkar-source-core.js','./ihya-awrad-core.js','./ihya-awrad-ui.js','./awrad-core.js','./session-core.js','./reminder-core.js','./native-bridge.bundle.js','./native-reminders.js','./app.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png']) {
+  for (const asset of ['./index.html','./styles.css','./state-core.js','./adhkar-source-core.js','./ihya-awrad-core.js','./ihya-awrad-ui.js','./awrad-core.js','./session-core.js','./reminder-core.js','./native-reminders.js','./app.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png']) {
     assert.ok(fs.existsSync(path.join(root, asset.replace(/^\.\//, ''))), `asset exists: ${asset}`);
     assert.ok(sw.includes(asset), `asset is precached: ${asset}`);
   }
+  assert.ok(sw.includes('./native-bridge.bundle.js'), 'the generated bridge remains required by the offline shell');
+  assert.match(pkg.scripts['build:native'], /native-bridge-entry\.mjs/);
+  assert.match(pkg.scripts['build:native'], /--outfile=native-bridge\.bundle\.js/);
+  assert.ok(bridgeEntry.includes("import { argon2id } from 'hash-wasm'"));
+  assert.equal(bridgeIsIgnored, true, 'generated bridge is ignored instead of being treated as source');
+  assert.match(pwaWorkflow, /npm run build:web/);
+  assert.match(pwaWorkflow, /npm run verify:browser/);
   assert.match(html, /Content-Security-Policy/);
   assert.ok(html.includes('الإصدار 1.5.0'));
+  assert.ok(html.includes('id="requestStoragePersistence"'));
+  assert.ok(app.includes("vault.requestStoragePersistence()"));
+  assert.ok(app.includes("updateStorageProtectionStatus()"));
+});
+
+test('production CSP enables WebAssembly only and the browser fixture uses the same policy', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const fixture = fs.readFileSync(path.join(root, 'tests/browser/argon2-csp.html'), 'utf8');
+  const extract = source => {
+    const match = source.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/);
+    assert.ok(match, 'CSP meta tag exists');
+    return match[1];
+  };
+  const productionPolicy = extract(html);
+  assert.equal(extract(fixture), productionPolicy);
+  assert.match(productionPolicy, /script-src 'self' 'wasm-unsafe-eval'/);
+  assert.doesNotMatch(productionPolicy, /(?:^|[\\s;])'unsafe-eval'(?:$|[\\s;])/);
+  assert.match(productionPolicy, /object-src 'none'/);
 });
 
 test('all first-party JavaScript files pass the Node syntax checker', () => {
-  for (const file of ['state-core.js','adhkar-source-core.js','ihya-awrad-core.js','ihya-awrad-ui.js','awrad-core.js','session-core.js','reminder-core.js','native-bridge-entry.mjs','native-bridge.bundle.js','native-reminders.js','app.js','sw.js']) {
+  for (const file of ['state-core.js','adhkar-source-core.js','ihya-awrad-core.js','ihya-awrad-ui.js','awrad-core.js','session-core.js','reminder-core.js','native-bridge-entry.mjs','native-reminders.js','app.js','sw.js']) {
     execFileSync(process.execPath, ['--check', path.join(root, file)], { stdio: 'pipe' });
   }
 });
@@ -673,18 +705,29 @@ test('app exposes native and browser reminder paths without requesting exact-ala
   assert.doesNotMatch(fs.readFileSync(path.join(root, 'capacitor.config.json'), 'utf8'), /SCHEDULE_EXACT_ALARM|USE_EXACT_ALARM/);
 });
 
-test('HTML document IDs are unique and all referenced first-party assets exist', () => {
+test('HTML document IDs are unique and all referenced first-party assets exist or are generated', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  const ids = Array.from(html.matchAll(/\sid="([^"]+)"/g), match => match[1]);
+  const ids = Array.from(html.matchAll(/\\sid="([^"]+)"/g), match => match[1]);
   assert.equal(new Set(ids).size, ids.length, 'duplicate HTML id attributes are not allowed');
-  const refs = Array.from(html.matchAll(/(?:src|href)="(?!https?:|#|data:|mailto:|tel:)([^"?]+)(?:\?[^" ]*)?"/g), match => match[1]);
+  const refs = Array.from(html.matchAll(/(?:src|href)="(?!https?:|#|data:|mailto:|tel:)([^"?]+)(?:\\?[^" ]*)?"/g), match => match[1]);
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   for (const ref of refs) {
     const safePath = path.resolve(root, ref.replace(/^\.\//, ''));
     assert.ok(safePath.startsWith(root + path.sep), `asset path must stay inside project: ${ref}`);
+    if (ref === 'native-bridge.bundle.js') {
+      assert.ok(pkg.scripts['build:native'].includes('native-bridge-entry.mjs'));
+      assert.ok(pkg.scripts['build:native'].includes('--outfile=native-bridge.bundle.js'));
+      let ignored = false;
+      try {
+        execFileSync('git', ['check-ignore', '--quiet', 'source/native-bridge.bundle.js'], { cwd: path.dirname(root) });
+        ignored = true;
+      } catch (_) {}
+      assert.equal(ignored, true, 'generated bridge is deliberately not tracked as source');
+      continue;
+    }
     assert.ok(fs.existsSync(safePath), `referenced asset exists: ${ref}`);
   }
 });
-
 test('active navigation keeps aria-current synchronized with the selected tab', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const switchTab = app.match(/function switchTab\([^)]*\)\s*\{([\s\S]*?)\n\}/);
@@ -990,15 +1033,26 @@ test('integrated 1.5.0 release metadata and runtime assets stay aligned', () => 
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  const bridge = fs.readFileSync(path.join(root, 'native-bridge-entry.mjs'), 'utf8');
+  const vault = fs.readFileSync(path.join(root, 'secure-vault-core.js'), 'utf8');
   assert.equal(pkg.version, '1.5.0');
   assert.equal(lock.version, pkg.version);
   assert.equal(lock.packages[''].version, pkg.version);
   assert.ok(html.indexOf('awrad-core.js') < html.indexOf('app.js'));
   assert.ok(html.indexOf('session-core.js') < html.indexOf('app.js'));
+  assert.ok(html.indexOf('native-bridge.bundle.js') < html.indexOf('secure-vault-core.js'));
+  assert.ok(html.indexOf('secure-vault-core.js') < html.indexOf('ihya-awrad-ui.js'));
+  assert.ok(html.indexOf('ihya-awrad-ui.js') < html.indexOf('app.js'));
   assert.ok(sw.includes('./awrad-core.js'));
   assert.ok(sw.includes('./session-core.js'));
+  assert.ok(sw.includes('./secure-vault-core.js'));
+  assert.ok(sw.includes('./native-bridge.bundle.js'));
+  assert.ok(bridge.includes("import { argon2id } from 'hash-wasm'"));
+  assert.ok(vault.includes("const KDF = 'Argon2id-v1.3'"));
+  assert.ok(vault.includes("const CIPHER = 'AES-256-GCM'"));
   assert.ok(app.includes("const SESSION_TIMER_KEY = 'wird.session.timer.v1'"));
-  assert.match(app, /بصيغة الإصدار 4/);
+  assert.ok(app.includes("vault.createPortableBackup()"));
+  assert.ok(app.includes("vault.decodePortableBackup(data)"));
   for (const workflowPath of [
     '.github/workflows/build-android.yml',
     'source/.github/workflows/build-apk.yml',
@@ -1461,7 +1515,8 @@ test('backup export and import share the same actual 8 MiB file-size boundary', 
   assert.equal(WirdCore.MAX_BACKUP_FILE_BYTES, 8 * 1024 * 1024);
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.match(app, /blob\.size>limit/);
-  assert.match(app, /file\.size>window\.WirdCore\.MAX_BACKUP_FILE_BYTES/);
+  assert.match(app, /file\.size>limit/);
+  assert.match(app, /actualSize>limit/);
 });
 
 
@@ -1627,10 +1682,10 @@ test('session timer writes use the shared lock and compare the stored raw value 
 
 test('backup import re-reads corrupt main state under lock before replacing it', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  assert.match(app, /Re-read under the shared lock/);
+  assert.match(app, /const imported=await withStorageLock\(async\(\)=>/);
   assert.match(app, /const latest=stateStore\.load\(defaultState\)/);
-  assert.match(app, /if\(latest\.blocked && !latest\.corrupt\)/);
-  assert.match(app, /if\(!latest\.persistent && !latest\.corrupt\)/);
+  assert.match(app, /if\(latest\.corruptArchiveConflict\)/);
+  assert.match(app, /latest\.blocked&&!latest\.corrupt\|\|!latest\.persistent&&!latest\.corrupt/);
   assert.match(app, /setLoadedState\(latest\)/);
 });
 
@@ -1679,7 +1734,7 @@ test('a third distinct corrupt main value is preserved and blocks automatic reco
 test('backup import UI refuses to overwrite a third corrupt value when both evidence slots are occupied', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.match(app, /if\(latest\.corruptArchiveConflict\)/);
-  assert.match(app, /أوقفنا الاستيراد/);
+  assert.match(app, /تعذر أرشفة الحالة التالفة دون استبدال بيانات سابقة/);
 });
 
 
@@ -1698,4 +1753,29 @@ test('failure to verify a corrupt evidence archive never permits primary recover
   assert.equal(storage.getItem(WirdCore.DEFAULT_KEYS.main), damaged);
   assert.equal(storage.getItem(WirdCore.DEFAULT_KEYS.backup), backup);
   assert.equal(storage.getItem(WirdCore.DEFAULT_KEYS.corrupt), null);
+});
+
+
+test('the actual vault password dialog attaches its form before being shown', () => {
+  const source = fs.readFileSync(path.join(root, 'secure-vault-core.js'), 'utf8');
+  assert.match(source, /form\.append\(title, description, error, actions\);\s*dialog\.appendChild\(form\);\s*const style/);
+});
+
+test('backup UI copy matches the encrypted portable export and import behavior', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+
+  assert.match(html, /النسخة المحمولة التي يصدرها وِرد ملف JSON مشفّر بالكامل/);
+  assert.match(html, /Argon2id وAES-256-GCM/);
+  assert.match(html, /تتطلب استعادتها عبارة المرور نفسها/);
+  assert.match(html, /أما ملفات JSON القديمة فقد تكون غير مشفّرة/);
+  assert.match(html, /لا تتوفر وظيفة تراجع يدوي داخل التطبيق/);
+  assert.doesNotMatch(html, /ملفات النسخ الحالية JSON غير مشفرة|النسخ المشفرة قيد التنفيذ/);
+
+  assert.match(app, /vault\.createPortableBackup\(\)/);
+  assert.match(app, /vault\.decodePortableBackup\(data\)/);
+  assert.match(app, /wird-encrypted-vault-backup/);
+  assert.match(app, /تحذير: هذه نسخة قديمة غير مشفرة وتحتوي حالة التطبيق فقط/);
+  assert.match(app, /بعد نجاح الاستيراد والتحقق منه لا تتوفر وظيفة تراجع يدوي/);
+  assert.match(app, /تعذّر إثبات سلامة التراجع فستنتقل الخزنة إلى وضع الحماية/);
 });

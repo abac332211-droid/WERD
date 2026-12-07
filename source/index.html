@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#123b32">
   <meta name="description" content="وِرد — أذكار الصباح والمساء من مراجع مختارة، وأوراد الإحياء وأدوات شخصية مستقلة.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
   <title>وِرد — صاحبك على الطاعة</title>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -197,9 +197,10 @@
           <div id="reminderStatus" class="helper-text" role="status" aria-live="polite"></div>
         </div>
         <div class="panel settings-panel">
-          <h2>النسخ الاحتياطي</h2><p class="helper-text">صدّر أورادك وتقدمك في ملف، أو استعد نسخة سابقة على هذا الجهاز.</p><p class="integrity-note" role="note"><strong>تنبيه خصوصية:</strong> ملفات النسخ الحالية JSON غير مشفرة وتحتوي بياناتك الشخصية. لا تشاركها، واحفظها في مكان موثوق. النسخ المشفرة قيد التنفيذ.</p>
+          <h2>النسخ الاحتياطي</h2><p class="helper-text">صدّر أورادك وتقدمك في ملف، أو استعد نسخة سابقة على هذا الجهاز.</p><p class="integrity-note" role="note"><strong>الخصوصية والاستعادة:</strong> النسخة المحمولة التي يصدرها وِرد ملف JSON مشفّر بالكامل باستخدام Argon2id وAES-256-GCM، وتشمل حالة التطبيق وتقدم الإحياء والمؤقت وسجلات الاسترداد. تتطلب استعادتها عبارة المرور نفسها التي أدخلتها عند إنشاء النسخة. أما ملفات JSON القديمة فقد تكون غير مشفّرة وتحتوي حالة التطبيق فقط؛ يعرض وِرد تحذيرًا صريحًا قبل استيرادها. عند الاستيراد يُستبدل محتوى الخزنة الحالية، ويحاول التطبيق التراجع تلقائيًا إذا فشل التحقق المباشر بعد الكتابة. إذا تعذّر إثبات سلامة التراجع تنتقل الخزنة إلى وضع الحماية وتُوقف الكتابة. بعد نجاح الاستيراد والتحقق منه لا تتوفر وظيفة تراجع يدوي داخل التطبيق؛ احتفظ بنسخة مستقلة قبل الاستبدال.</p>
           <div class="button-row"><button class="btn btn-secondary" id="exportData">↓ تصدير نسخة</button><label class="btn btn-ghost file-label">↑ استيراد نسخة<input type="file" id="importData" accept="application/json,.json"></label></div>
           <p id="backupStatus" class="helper-text" role="status"></p>
+          <button class="btn btn-ghost full" id="requestStoragePersistence" type="button" hidden>طلب حماية التخزين الدائم</button>
           <button class="btn btn-ghost full" id="retryStorageRecovery" type="button" hidden>إعادة محاولة استرداد البيانات</button>
         </div>
         <div class="panel settings-panel">
@@ -305,11 +306,12 @@
   <script src="state-core.js" defer></script>
   <script src="adhkar-source-core.js" defer></script>
   <script src="ihya-awrad-core.js" defer></script>
-  <script src="ihya-awrad-ui.js" defer></script>
   <script src="awrad-core.js" defer></script>
   <script src="session-core.js" defer></script>
   <script src="reminder-core.js" defer></script>
   <script src="native-bridge.bundle.js" defer></script>
+  <script src="secure-vault-core.js" defer></script>
+  <script src="ihya-awrad-ui.js" defer></script>
   <script src="native-reminders.js" defer></script>
   <script src="app.js" defer></script>
 </body>
