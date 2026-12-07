@@ -318,10 +318,10 @@ async function testActualAppBackup(browser,baseUrl) {
     assert.match(await page.locator('#backupStatus').textContent(),/لا يتيح هذا المتصفح طلب حماية التخزين الدائم/);
   }
 
-  await page.evaluate(async (key,value) => {
+  await page.evaluate(async ({key,value}) => {
     window.WirdVault.storage.setItem(key,value);
     if (!(await window.WirdVault.flush())) throw new Error('Initial test record failed to flush.');
-  },MARKER_KEY,MARKER_VALUE);
+  },{key:MARKER_KEY,value:MARKER_VALUE});
 
   const downloadPromise = page.waitForEvent('download');
   await page.locator('#exportData').click();
@@ -507,7 +507,7 @@ async function testRealIdbWriteReadbackAndRollback(browser,baseUrl) {
     catch (_) { refused = true; }
     if (!refused) throw new Error('Protected vault accepted a subsequent write.');
   },key);
-  const evidence = await page.evaluate(async (recordKey,phrase) => {
+  const evidence = await page.evaluate(async ({recordKey,phrase}) => {
     const database = await new Promise((resolve,reject) => {
       const request = indexedDB.open('wird-secure-vault');
       request.onsuccess = () => resolve(request.result);
@@ -529,7 +529,7 @@ async function testRealIdbWriteReadbackAndRollback(browser,baseUrl) {
       envelope,keyMaterial,window,'vault',window.WirdSecureVaultCore.FORMAT
     );
     return {value:oldRecords.get(recordKey),blocked:window.WirdVault.isBlocked};
-  },key,PHRASE);
+  },{recordKey:key,phrase:PHRASE});
   assert.equal(evidence.value,'verified-rollback-target');
   assert.equal(evidence.blocked,true);
   assert.equal(opened.errors.length,0);
