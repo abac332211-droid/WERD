@@ -990,15 +990,26 @@ test('integrated 1.5.0 release metadata and runtime assets stay aligned', () => 
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  const bridge = fs.readFileSync(path.join(root, 'native-bridge-entry.mjs'), 'utf8');
+  const vault = fs.readFileSync(path.join(root, 'secure-vault-core.js'), 'utf8');
   assert.equal(pkg.version, '1.5.0');
   assert.equal(lock.version, pkg.version);
   assert.equal(lock.packages[''].version, pkg.version);
   assert.ok(html.indexOf('awrad-core.js') < html.indexOf('app.js'));
   assert.ok(html.indexOf('session-core.js') < html.indexOf('app.js'));
+  assert.ok(html.indexOf('native-bridge.bundle.js') < html.indexOf('secure-vault-core.js'));
+  assert.ok(html.indexOf('secure-vault-core.js') < html.indexOf('ihya-awrad-ui.js'));
+  assert.ok(html.indexOf('ihya-awrad-ui.js') < html.indexOf('app.js'));
   assert.ok(sw.includes('./awrad-core.js'));
   assert.ok(sw.includes('./session-core.js'));
+  assert.ok(sw.includes('./secure-vault-core.js'));
+  assert.ok(sw.includes('./native-bridge.bundle.js'));
+  assert.ok(bridge.includes("import { argon2id } from 'hash-wasm'"));
+  assert.ok(vault.includes("const KDF = 'Argon2id-v1.3'"));
+  assert.ok(vault.includes("const CIPHER = 'AES-256-GCM'"));
   assert.ok(app.includes("const SESSION_TIMER_KEY = 'wird.session.timer.v1'"));
-  assert.match(app, /بصيغة الإصدار 4/);
+  assert.ok(app.includes("vault.createPortableBackup()"));
+  assert.ok(app.includes("vault.decodePortableBackup(data)"));
   for (const workflowPath of [
     '.github/workflows/build-android.yml',
     'source/.github/workflows/build-apk.yml',
@@ -1461,7 +1472,8 @@ test('backup export and import share the same actual 8 MiB file-size boundary', 
   assert.equal(WirdCore.MAX_BACKUP_FILE_BYTES, 8 * 1024 * 1024);
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.match(app, /blob\.size>limit/);
-  assert.match(app, /file\.size>window\.WirdCore\.MAX_BACKUP_FILE_BYTES/);
+  assert.match(app, /file\.size>limit/);
+  assert.match(app, /actualSize>limit/);
 });
 
 
@@ -1627,10 +1639,10 @@ test('session timer writes use the shared lock and compare the stored raw value 
 
 test('backup import re-reads corrupt main state under lock before replacing it', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  assert.match(app, /Re-read under the shared lock/);
+  assert.match(app, /const imported=await withStorageLock\(async\(\)=>/);
   assert.match(app, /const latest=stateStore\.load\(defaultState\)/);
-  assert.match(app, /if\(latest\.blocked && !latest\.corrupt\)/);
-  assert.match(app, /if\(!latest\.persistent && !latest\.corrupt\)/);
+  assert.match(app, /if\(latest\.corruptArchiveConflict\)/);
+  assert.match(app, /latest\.blocked&&!latest\.corrupt\|\|!latest\.persistent&&!latest\.corrupt/);
   assert.match(app, /setLoadedState\(latest\)/);
 });
 
@@ -1679,7 +1691,7 @@ test('a third distinct corrupt main value is preserved and blocks automatic reco
 test('backup import UI refuses to overwrite a third corrupt value when both evidence slots are occupied', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.match(app, /if\(latest\.corruptArchiveConflict\)/);
-  assert.match(app, /أوقفنا الاستيراد/);
+  assert.match(app, /تعذر أرشفة الحالة التالفة دون استبدال بيانات سابقة/);
 });
 
 
