@@ -33,7 +33,7 @@ a21f759cd286c5dd01a8f25f142674bd40c91757644eedc11fcdfa05b19277a7  ./resources/an
 865cae97840e81b9950d70457a05c5c1125a68364b0a83f44cd3daa030bc7e96  ./resources/android/xml/backup_rules.xml
 cb029b35db0e976c087100424e16e14a6256b46962398887520e51508c3b5842  ./resources/android/xml/data_extraction_rules.xml
 c932aecb3d666819ad8db59401257872929309dddb5018d8753b3a7c567f5482  ./scripts/configure-android-backup.cjs
-74d3f66f84df643016ddad29d879079dc601a9c42df287f2d9134fa85e9bb593  ./scripts/verify-app-integration.cjs
+1604d77da8e5ef68b02de78b5103d1a9d749d51f01729287c40ac2d819d39767  ./scripts/verify-app-integration.cjs
 a20dd90c5d6a66ce2031fe135d69f3db5dcdf8bfa26dd6c10054f51f688f7e4c  ./scripts/verify-browser-csp.cjs
 505bec6b9feab5829fe16de333bb916e6f1cb73352944f69a54ae62f72463815  ./scripts/verify-checksums.cjs
 da013da50d2acb63e3e3160c3ea2753a86d86129c31df176527e7e3b41ba7fcd  ./secure-vault-core.js
