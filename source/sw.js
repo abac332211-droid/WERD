@@ -9,6 +9,8 @@ const APP_SHELL = [
   './index.html',
   './styles.css',
   './state-core.js',
+  './ihya-awrad-core.js',
+  './ihya-awrad-ui.js',
   './muhasabah-core.js',
   './reminder-core.js',
   './native-bridge.bundle.js',
