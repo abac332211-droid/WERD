@@ -171,11 +171,19 @@ async function installHooks(context, config) {
 }
 
 async function completeVaultDialog(page,phrase) {
-  const dialog = page.locator('dialog.wird-vault-dialog');
+  await page.waitForFunction(() => {
+    const dialogs = Array.from(document.querySelectorAll('dialog.wird-vault-dialog'));
+    const dialog = dialogs[dialogs.length - 1];
+    return !!dialog && dialog.querySelectorAll('input').length > 0;
+  },null,{timeout:30000});
+  const dialog = page.locator('dialog.wird-vault-dialog').last();
   await dialog.waitFor({state:'visible',timeout:30000});
-  const inputs = dialog.locator('input[type="password"]');
+  const inputs = dialog.locator('input');
   const count = await inputs.count();
-  assert.ok(count === 1 || count === 2,'Expected the vault password dialog.');
+  const types = await inputs.evaluateAll(items => items.map(input => input.type));
+  assert.ok((count === 1 || count === 2) && types.every(type => type === 'password'),
+    'Expected one or two password fields in the active vault dialog; got ' +
+    JSON.stringify({count,types,html:await dialog.innerHTML().catch(() => '')}));
   await inputs.nth(0).fill(phrase);
   if (count === 2) await inputs.nth(1).fill(phrase);
   await dialog.locator('button[type="submit"]').click();
