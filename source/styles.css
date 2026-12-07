@@ -102,3 +102,53 @@ body.dark .mini-btn.favorite.active{background:#3a311d;border-color:#6b5830;colo
 body.dark .empty-state{background:#17241e;border-color:var(--line)}
 body.dark .counter-value.done{color:#8ad3a6}
 @media(max-width:420px){.review-hours-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+
+/* Personal awrad checklist and manual misbahah — v1.4.0 */
+.awrad-summary-panel{margin-top:0;margin-bottom:14px}
+.awrad-progress-track{height:8px;border-radius:20px;background:var(--surface-2);overflow:hidden;margin:10px 0 12px}
+.awrad-progress-track span{display:block;height:100%;width:0;background:var(--green-2);border-radius:20px;transition:width .2s ease}
+.awrad-controls-row{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:10px}
+.awrad-date-pick{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted);min-width:135px}
+.awrad-date-pick input{border:1px solid var(--line);border-radius:11px;padding:7px 10px;background:var(--surface);color:var(--ink);min-height:38px}
+.awrad-filters{margin-bottom:0;flex:1;min-width:210px}
+.awrad-filters .segment{padding-inline:9px}
+.awrad-form-body{padding:0 19px 18px}
+.bead-presets{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;font-size:11px;color:var(--muted)}
+.chip-btn{border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:20px;padding:5px 10px;font-size:11px;touch-action:manipulation}
+.chip-btn.active{background:var(--soft-green);color:var(--green);border-color:var(--green-2);font-weight:700}
+.archive-toggle{margin-top:12px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--muted);font-size:11px}
+.archive-toggle:disabled{opacity:.55;cursor:not-allowed}
+.awrad-card.is-done{border-color:#7ba78a;background:linear-gradient(to bottom,var(--soft-green),var(--surface) 45%)}
+.awrad-card{min-width:0}
+.personal-header{display:flex;align-items:flex-start;gap:11px}
+.wird-check-btn{flex:0 0 38px;width:38px;height:38px;border-radius:12px;border:2px solid var(--line);background:var(--surface);color:var(--muted);font-size:19px;font-weight:700;display:grid;place-items:center;touch-action:manipulation;user-select:none}
+.wird-check-btn.checked{background:var(--green-2);border-color:var(--green-2);color:#fff}
+.wird-check-btn:disabled{opacity:1;cursor:default}
+.personal-main{flex:1;min-width:0}
+.personal-meta-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:7px;font-size:11px;color:var(--muted)}
+.wird-done-tag{color:#205b39;background:#dcefe3;border-radius:20px;padding:2px 9px;font-weight:700}
+.awrad-description{font-size:16px!important;line-height:1.8!important;margin:7px 0 0!important;overflow-wrap:anywhere}
+.wird-meter{margin-top:12px}
+.wird-meter-labels{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;margin-bottom:5px;color:var(--muted)}
+.wird-meter-labels strong{font-size:16px;color:var(--green);font-variant-numeric:tabular-nums}
+.wird-meter-track{height:7px;border-radius:20px;background:var(--surface-2);overflow:hidden}
+.wird-meter-track span{display:block;height:100%;background:var(--green-2);border-radius:20px;transition:width .2s}
+.misbahah-actions{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:12px}
+.batch-btn{border:0;border-radius:12px;padding:10px 15px;background:var(--green-2);color:#fff;font-weight:700;font-size:13px;min-height:42px;touch-action:manipulation;user-select:none}
+.batch-btn:active,.step-btn:active{transform:scale(.98)}
+.batch-btn:disabled{opacity:.5;cursor:not-allowed}
+.step-btn{border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--surface-2);color:var(--ink);font-size:12px;font-weight:700;min-height:40px;touch-action:manipulation}
+.step-btn:disabled{opacity:.5;cursor:not-allowed}
+.awrad-manage-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.wird-history-strip{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);font-size:10px;color:var(--muted)}
+.history-dots{display:flex;gap:5px;direction:ltr}
+.history-dot{width:11px;height:11px;flex:0 0 11px;border-radius:4px;background:var(--surface-2);border:1px solid var(--line)}
+.history-dot.done{background:var(--green-2);border-color:var(--green-2)}
+.history-dot.partial{background:var(--gold);border-color:var(--gold)}
+.awrad-card .delete-btn{padding:7px 5px}
+body.dark .wird-check-btn.checked,body.dark .batch-btn,body.dark .awrad-progress-track span,body.dark .history-dot.done{background:#266451;border-color:#266451;color:#fff}
+body.dark .wird-done-tag{background:#1e4832;color:#c5e7cf}
+body.dark .awrad-date-pick input{background:#15221c;color:var(--ink)}
+body.dark .awrad-card.is-done{background:linear-gradient(to bottom,#1e4832,var(--surface) 55%)}
+@media(max-width:420px){.awrad-controls-row{align-items:stretch}.awrad-date-pick{width:100%}.awrad-filters{min-width:0;width:100%}.awrad-manage-actions{width:100%;justify-content:flex-start}}

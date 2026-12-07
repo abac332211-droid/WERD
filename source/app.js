@@ -46,7 +46,7 @@ const todayKey = () => {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 };
 const defaultState = () => ({
-  schemaVersion:3, theme:'light', favorites:[], dailyCounts:{}, personal:[], personalCounts:{},
+  schemaVersion:4, theme:'light', favorites:[], dailyCounts:{}, personal:[], personalCounts:{}, personalDone:{},
   quran:{pages:604,days:30,start:todayKey(),logs:{}},
   reminders:{enabled:false,morning:'06:00',evening:'17:00',lastSent:{}},
   muhasabah:{days:{}}, activeTab:'today'
@@ -70,6 +70,9 @@ let installPrompt = null;
 let toastTimer = null;
 let reminderCheck = null;
 let nativeReminderStatus = '';
+let awradSelectedDate = todayKey();
+let awradFilter = 'all';
+let awradShowArchived = false;
 
 function saveState(){
   if(startupBlocked || startupCorrupt){
@@ -100,11 +103,6 @@ function getDailyCounts(){
   const k=todayKey();
   if(!state.dailyCounts[k]) state.dailyCounts[k]={};
   return state.dailyCounts[k];
-}
-function getPersonalCounts(){
-  const k=todayKey();
-  if(!state.personalCounts[k]) state.personalCounts[k]={};
-  return state.personalCounts[k];
 }
 function dhikrText(item){return activeCategory==='evening' && item.eveningText ? item.eveningText : item.text;}
 function categoryItems(category){return DHIKR.filter(x=>x.category.includes(category));}
@@ -142,7 +140,8 @@ function renderToday(){
   document.getElementById('todayDhikrProgress').textContent=`${done} / ${items.length}`;
   const plan=state.quran; const goal=Math.ceil(plan.pages/Math.max(1,plan.days)); const read=plan.logs[todayKey()]||0;
   document.getElementById('todayQuranProgress').textContent=`${read} / ${goal}`;
-  document.getElementById('personalCount').textContent=String(state.personal.length);
+  const personalSummary = WirdAwrad.summarizeDay(state.personal, state.personalCounts[todayKey()], state.personalDone[todayKey()]);
+  document.getElementById('personalCount').textContent = `${personalSummary.done} / ${personalSummary.total}`;
   const counts=getDailyCounts(); const next=items.find(x=>(counts[dhikrCountKey(mode,x.id)]||0)<itemCount(x,mode)) || null;
   const card=document.getElementById('suggestedDhikr');
   if(next){
@@ -192,16 +191,364 @@ function renderQuran(){
   document.getElementById('planResult').textContent=`هدفك المقترح: ${target} صفحة يوميًا تقريبًا. يمكنك الزيادة أو التقليل حسب وقتك.`;
   document.getElementById('quranTodayMessage').textContent=today>=target?'بلغت هدفك اليومي أو تجاوزته، أحسنت.':`بقي ${Math.max(0,target-today)} صفحة لإكمال هدف اليوم.`;
 }
-function renderPersonal(){
-  const counts=getPersonalCounts();
-  document.getElementById('awradCount').textContent=state.personal.length;
-  const list=document.getElementById('personalList');
-  if(!state.personal.length){list.innerHTML='<div class="empty-state">لم تضف أورادًا بعد. أنشئ أول ورد في النموذج أعلاه.</div>';return;}
-  list.innerHTML=state.personal.map(item=>{
-    const count=counts[item.id]||0, target=Math.max(1,Number(item.target)||1), done=count>=target;
-    const kindLabel={personal:'شخصي',quran:'قراءة قرآنية',dua:'دعاء',dhikr:'ذكر'}[item.kind]||'شخصي';
-    return `<article class="personal-card"><div class="personal-top"><div><h3>${escapeHTML(item.title)}</h3><span class="personal-kind">${kindLabel}</span></div><button class="delete-btn" data-action="delete-personal" data-id="${escapeHTML(item.id)}">حذف</button></div><p>${escapeHTML(item.text)}</p><div class="card-bottom"><span class="helper-text">${done?'اكتمل الهدف اليومي':`المستهدف ${target}`}</span><div class="counter-area"><span class="counter-value ${done?'done':''}">${count} / ${target}</span><button class="counter-btn" data-action="personal-add" data-id="${escapeHTML(item.id)}" ${done?'disabled':''}>＋</button><button class="reset-btn" data-action="personal-reset" data-id="${escapeHTML(item.id)}">تصفير</button></div></div></article>`;
-  }).join('');
+function awradButton(label, className, action, id, extra = {}) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = className;
+  button.textContent = label;
+  if (action) button.dataset.action = action;
+  if (id) button.dataset.id = id;
+  for (const [key, value] of Object.entries(extra)) button.dataset[key] = String(value);
+  return button;
+}
+
+function awradDayMaps(dateKey) {
+  return {
+    counts: state.personalCounts[dateKey] || {},
+    done: state.personalDone[dateKey] || {}
+  };
+}
+
+function commitAwradChange(mutator, message) {
+  const previous = state;
+  const next = JSON.parse(JSON.stringify(state));
+  mutator(next);
+  state = next;
+  if (!saveState()) {
+    state = previous;
+    renderPersonal();
+    renderToday();
+    return false;
+  }
+  renderPersonal();
+  renderToday();
+  if (message) showToast(message);
+  return true;
+}
+
+function renderPersonal() {
+  const active = state.personal.filter(item => item.archived !== true);
+  const maps = awradDayMaps(awradSelectedDate);
+  const summary = WirdAwrad.summarizeDay(active, maps.counts, maps.done);
+  const countEl = document.getElementById('awradCount');
+  const summaryEl = document.getElementById('awradDaySummaryText');
+  const barEl = document.getElementById('awradDayBar');
+  const list = document.getElementById('personalList');
+  const dateInput = document.getElementById('awradSelectedDate');
+  const drawer = document.getElementById('addWirdDrawer');
+  const archiveToggle = document.getElementById('awradArchiveToggle');
+  if (!list) return;
+
+  if (dateInput) {
+    dateInput.max = todayKey();
+    if (dateInput.value !== awradSelectedDate) dateInput.value = awradSelectedDate;
+  }
+  if (countEl) countEl.textContent = String(summary.total);
+  if (summaryEl) {
+    const dateText = awradSelectedDate === todayKey()
+      ? 'اليوم'
+      : new Intl.DateTimeFormat('ar-YE', { year: 'numeric', month: 'long', day: 'numeric' })
+          .format(new Date(awradSelectedDate + 'T12:00:00'));
+    summaryEl.textContent = summary.total === 0
+      ? 'أضف أورادك الشخصية لتبدأ متابعة إنجازك'
+      : `أتممت ${summary.done} من ${summary.total} ${dateText}`;
+  }
+  if (barEl) {
+    const percent = summary.total ? Math.round(summary.done / summary.total * 100) : 0;
+    barEl.style.width = `${percent}%`;
+    barEl.parentElement?.setAttribute('aria-valuenow', String(percent));
+  }
+  if (drawer && active.length === 0) drawer.open = true;
+  if (archiveToggle) {
+    const archivedCount = state.personal.filter(item => item.archived === true).length;
+    archiveToggle.textContent = awradShowArchived
+      ? `العودة إلى أورادي (${active.length})`
+      : `الأرشيف (${archivedCount})`;
+    archiveToggle.setAttribute('aria-pressed', String(awradShowArchived));
+    archiveToggle.disabled = archivedCount === 0 && !awradShowArchived;
+  }
+
+  list.replaceChildren();
+  const visible = state.personal.filter(item => (item.archived === true) === awradShowArchived);
+  const filtered = visible.filter(item => {
+    const completed = WirdAwrad.isCompleted(item, maps.counts, maps.done);
+    if (awradFilter === 'done') return completed;
+    if (awradFilter === 'remaining') return !completed;
+    return true;
+  });
+  if (!filtered.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent = awradShowArchived
+      ? 'لا توجد أوراد مؤرشفة.'
+      : (active.length === 0
+        ? 'لم تضف أورادًا بعد. ابدأ من نموذج «إضافة ورد جديد».'
+        : 'لا توجد أوراد ضمن هذا الفلتر.');
+    list.appendChild(empty);
+    return;
+  }
+
+  const kindLabels = { personal: 'شخصي', quran: 'قراءة قرآنية', dua: 'دعاء', dhikr: 'ذكر' };
+  for (const raw of filtered) {
+    const wird = WirdAwrad.normalizeWird(raw);
+    if (!wird) continue;
+    const progress = WirdAwrad.getProgress(wird, maps.counts, maps.done);
+    const card = document.createElement('article');
+    card.className = `personal-card awrad-card${progress.done ? ' is-done' : ''}`;
+
+    const header = document.createElement('div');
+    header.className = 'personal-header';
+    const check = awradButton(
+      progress.done ? '✓' : '○',
+      `wird-check-btn${progress.done ? ' checked' : ''}`,
+      'wird-toggle-done',
+      wird.id
+    );
+    check.setAttribute('aria-pressed', String(progress.done));
+    check.setAttribute('aria-label', progress.autoDone
+      ? `اكتمل عدد ${wird.title}`
+      : (progress.manualDone ? `إلغاء التأشير عن ${wird.title}` : `تأشير إتمام ${wird.title}`));
+    if (progress.autoDone || wird.archived) check.disabled = true;
+
+    const main = document.createElement('div');
+    main.className = 'personal-main';
+    const top = document.createElement('div');
+    top.className = 'personal-top';
+    const title = document.createElement('h3');
+    title.textContent = wird.title;
+    const kind = document.createElement('span');
+    kind.className = 'personal-kind';
+    kind.textContent = kindLabels[wird.kind] || 'شخصي';
+    top.append(title, kind);
+    main.appendChild(top);
+    if (wird.text) {
+      const description = document.createElement('p');
+      description.className = 'awrad-description';
+      description.textContent = wird.text;
+      main.appendChild(description);
+    }
+
+    const meta = document.createElement('div');
+    meta.className = 'personal-meta-row';
+    if (progress.done) {
+      const tag = document.createElement('span');
+      tag.className = 'wird-done-tag';
+      tag.textContent = progress.autoDone ? '✓ اكتمل العدد' : '✓ تم التأشير يدويًا';
+      meta.appendChild(tag);
+    } else {
+      const detail = document.createElement('span');
+      detail.textContent = wird.mode === 'count'
+        ? `المتبقي ${progress.remaining.toLocaleString('ar-EG')} · نحو ${progress.remainingBatches.toLocaleString('ar-EG')} دفعة`
+        : 'بانتظار التأشير عند الإتمام';
+      meta.appendChild(detail);
+    }
+    main.appendChild(meta);
+    header.append(check, main);
+    card.appendChild(header);
+
+    if (wird.mode === 'count') {
+      const meter = document.createElement('div');
+      meter.className = 'wird-meter';
+      const labels = document.createElement('div');
+      labels.className = 'wird-meter-labels';
+      const current = document.createElement('strong');
+      current.textContent = `${progress.count.toLocaleString('ar-EG')} / ${progress.target.toLocaleString('ar-EG')}`;
+      const percent = document.createElement('span');
+      percent.textContent = `${progress.percent}%`;
+      labels.append(current, percent);
+
+      const track = document.createElement('div');
+      track.className = 'wird-meter-track';
+      track.setAttribute('role', 'progressbar');
+      track.setAttribute('aria-label', `تقدم ${wird.title}`);
+      track.setAttribute('aria-valuemin', '0');
+      track.setAttribute('aria-valuemax', String(progress.target));
+      track.setAttribute('aria-valuenow', String(progress.count));
+      const fill = document.createElement('span');
+      fill.style.width = `${progress.percent}%`;
+      track.appendChild(fill);
+      meter.append(labels, track);
+      card.appendChild(meter);
+
+      const actions = document.createElement('div');
+      actions.className = 'misbahah-actions';
+      const batch = Math.min(progress.step, progress.remaining);
+      const batchLabel = progress.step > 1
+        ? `+ ${batch.toLocaleString('ar-EG')} (${batch === progress.step ? 'مسبحة' : 'إتمام'})`
+        : '+ 1';
+      const plus = awradButton(batchLabel, 'batch-btn', 'wird-delta', wird.id, { delta: batch });
+      plus.disabled = progress.done || wird.archived;
+      plus.setAttribute('aria-label', `إضافة ${batch} إلى ${wird.title}`);
+      actions.appendChild(plus);
+
+      if (progress.step > 1) {
+        const one = awradButton('+ 1', 'step-btn', 'wird-delta', wird.id, { delta: 1 });
+        one.disabled = progress.done || wird.archived;
+        actions.appendChild(one);
+      }
+
+      const undo = Math.min(progress.step, progress.count);
+      const minus = awradButton(`− ${undo.toLocaleString('ar-EG')}`, 'step-btn', 'wird-delta', wird.id, { delta: -undo });
+      minus.disabled = undo === 0 || wird.archived;
+      minus.setAttribute('aria-label', `التراجع عن ${undo} من ${wird.title}`);
+      actions.appendChild(minus);
+
+      const editCount = awradButton('تعديل العدد', 'reset-btn', 'wird-set-count', wird.id);
+      editCount.disabled = wird.archived;
+      actions.appendChild(editCount);
+      card.appendChild(actions);
+    }
+
+    const historyRow = document.createElement('div');
+    historyRow.className = 'wird-history-strip';
+    const historyLabel = document.createElement('span');
+    historyLabel.textContent = 'آخر 7 أيام';
+    const dots = document.createElement('div');
+    dots.className = 'history-dots';
+    dots.setAttribute('aria-label', 'سجل آخر سبعة أيام من الأقدم إلى الأحدث');
+    const history = WirdAwrad.getWirdHistory(
+      wird, state.personalCounts, state.personalDone, awradSelectedDate, 7
+    );
+    for (const day of history) {
+      const dot = document.createElement('span');
+      dot.className = `history-dot ${day.status}`;
+      const status = day.status === 'done'
+        ? 'مكتمل'
+        : (day.status === 'partial' ? `جزئي: ${day.count}` : 'غير مسجل');
+      dot.title = `${day.dateKey}: ${status}`;
+      dot.setAttribute('aria-label', dot.title);
+      dots.appendChild(dot);
+    }
+
+    const manage = document.createElement('div');
+    manage.className = 'awrad-manage-actions';
+    if (wird.archived) {
+      manage.append(
+        awradButton('استعادة', 'step-btn', 'wird-restore', wird.id),
+        awradButton('حذف نهائي', 'delete-btn', 'wird-delete-permanent', wird.id)
+      );
+    } else {
+      manage.append(
+        awradButton('تعديل الاسم والوصف', 'step-btn', 'wird-edit', wird.id),
+        awradButton('أرشفة', 'delete-btn', 'wird-archive', wird.id)
+      );
+    }
+    historyRow.append(historyLabel, dots, manage);
+    card.appendChild(historyRow);
+    list.appendChild(card);
+  }
+}
+
+function handleAwradAction(action, id, deltaValue) {
+  const index = state.personal.findIndex(item => item.id === id);
+  if (index < 0) return;
+  const wird = WirdAwrad.normalizeWird(state.personal[index]);
+  if (!wird) return;
+  const maps = awradDayMaps(awradSelectedDate);
+
+  if (action === 'wird-delta') {
+    if (wird.archived || wird.mode !== 'count') return;
+    const delta = Number(deltaValue);
+    if (!Number.isSafeInteger(delta) || delta === 0) return;
+    if (delta > 0 && WirdAwrad.isCompleted(wird, maps.counts, maps.done)) return;
+    const count = WirdAwrad.applyBatchDelta(
+      WirdAwrad.getCount(wird, maps.counts), delta, wird.target
+    );
+    commitAwradChange(next => {
+      next.personalCounts[awradSelectedDate] ||= {};
+      if (count === 0) delete next.personalCounts[awradSelectedDate][id];
+      else next.personalCounts[awradSelectedDate][id] = count;
+      if (Object.keys(next.personalCounts[awradSelectedDate]).length === 0) {
+        delete next.personalCounts[awradSelectedDate];
+      }
+    }, count === wird.target ? 'اكتمل العدد المستهدف، تقبّل الله منك.' : 'سُجّلت الدفعة.');
+    return;
+  }
+
+  if (action === 'wird-toggle-done') {
+    if (wird.archived) return;
+    const manuallyDone = maps.done[id] === true;
+    if (!manuallyDone && wird.mode === 'count' && maps.counts[id] >= wird.target) return;
+    commitAwradChange(next => {
+      next.personalDone[awradSelectedDate] ||= {};
+      if (manuallyDone) delete next.personalDone[awradSelectedDate][id];
+      else next.personalDone[awradSelectedDate][id] = true;
+      if (Object.keys(next.personalDone[awradSelectedDate]).length === 0) {
+        delete next.personalDone[awradSelectedDate];
+      }
+    }, manuallyDone ? 'أُلغي التأشير اليدوي وبقي العدد كما هو.' : 'سُجّل إتمام الورد يدويًا.');
+    return;
+  }
+
+  if (action === 'wird-set-count') {
+    if (wird.archived || wird.mode !== 'count') return;
+    const raw = window.prompt(
+      `أدخل عدد «${wird.title}» من 0 إلى ${wird.target}:`,
+      String(WirdAwrad.getCount(wird, maps.counts))
+    );
+    if (raw === null) return;
+    const clean = raw.trim();
+    if (!/^\\d+$/.test(clean)) {
+      showToast('أدخل عددًا صحيحًا دون كسور أو رموز.');
+      return;
+    }
+    const count = Number(clean);
+    if (!Number.isSafeInteger(count) || count < 0 || count > wird.target) {
+      showToast(`العدد يجب أن يكون بين 0 و${wird.target}.`);
+      return;
+    }
+    commitAwradChange(next => {
+      next.personalCounts[awradSelectedDate] ||= {};
+      if (count === 0) delete next.personalCounts[awradSelectedDate][id];
+      else next.personalCounts[awradSelectedDate][id] = count;
+      if (Object.keys(next.personalCounts[awradSelectedDate]).length === 0) {
+        delete next.personalCounts[awradSelectedDate];
+      }
+    }, 'تم تعديل العدد وحفظه.');
+    return;
+  }
+
+  if (action === 'wird-edit') {
+    if (wird.archived) return;
+    const titleInput = window.prompt('اسم الورد:', wird.title);
+    if (titleInput === null) return;
+    const title = titleInput.trim();
+    if (!title || title.length > 60) {
+      showToast('اسم الورد مطلوب وبحد أقصى 60 حرفًا.');
+      return;
+    }
+    const description = window.prompt('النص أو الوصف (يمكن تركه فارغًا):', wird.text);
+    if (description === null) return;
+    if (description.length > 600) {
+      showToast('الوصف يتجاوز 600 حرف.');
+      return;
+    }
+    commitAwradChange(next => {
+      next.personal[index].title = title;
+      next.personal[index].text = description.trim();
+    }, 'تم تحديث الاسم والوصف دون المساس بالسجل.');
+    return;
+  }
+
+  if (action === 'wird-archive' || action === 'wird-restore') {
+    commitAwradChange(next => {
+      next.personal[index].archived = action === 'wird-archive';
+    }, action === 'wird-archive' ? 'أُرشف الورد مع الاحتفاظ بسجله.' : 'أُعيد الورد إلى القائمة.');
+    return;
+  }
+
+  if (action === 'wird-delete-permanent') {
+    if (!wird.archived || !confirm('سيُحذف هذا الورد نهائيًا مع سجلاته اليومية السابقة. لا يمكن التراجع. هل تتابع؟')) return;
+    commitAwradChange(next => {
+      next.personal = next.personal.filter(item => item.id !== id);
+      for (const field of ['personalCounts', 'personalDone']) {
+        for (const dateKey of Object.keys(next[field])) {
+          delete next[field][dateKey][id];
+          if (Object.keys(next[field][dateKey]).length === 0) delete next[field][dateKey];
+        }
+      }
+    }, 'حُذف الورد وسجله نهائيًا.');
+  }
 }
 function getTodayReview() {
   return state.muhasabah?.days?.[todayKey()] || WirdMuhasabah.defaultDay();
@@ -341,12 +688,6 @@ function addDhikr(id, category=activeCategory){
   if(current>=target){showToast('أتممت العدد المحدد لهذا الذكر اليوم.');return;}
   counts[key]=current+1; saveState(); renderDhikr(); renderToday();
   if(counts[key]>=target) showToast('أحسنت، أتممت هذا الذكر.');
-}
-function setPersonalCount(id,delta){
-  const item=state.personal.find(x=>x.id===id); if(!item)return;
-  const counts=getPersonalCounts(); const target=Math.max(1,Number(item.target)||1); const next=Math.max(0,Math.min(target,(counts[id]||0)+delta));
-  counts[id]=next; saveState(); renderPersonal(); renderToday();
-  if(next>=target)showToast('أتممت الورد الشخصي لهذا اليوم.');
 }
 function addPages(amount){
   const q=state.quran; const current=q.logs[todayKey()]||0; q.logs[todayKey()]=Math.max(0,Math.min(2000,current+amount));
@@ -526,6 +867,35 @@ document.addEventListener('click',event=>{
   if(tab){event.preventDefault();switchTab(tab.dataset.tab);return;}
   const seg=event.target.closest('.segment[data-category]');
   if(seg){switchCategory(seg.dataset.category);return;}
+  const filter=event.target.closest('[data-awrad-filter]');
+  if(filter){
+    awradFilter=filter.dataset.awradFilter;
+    document.querySelectorAll('[data-awrad-filter]').forEach(button=>{
+      const active=button.dataset.awradFilter===awradFilter;
+      button.classList.toggle('active',active);
+      button.setAttribute('aria-pressed',String(active));
+    });
+    renderPersonal();return;
+  }
+  const archive=event.target.closest('#awradArchiveToggle');
+  if(archive){
+    awradShowArchived=!awradShowArchived;awradFilter='all';
+    document.querySelectorAll('[data-awrad-filter]').forEach(button=>{
+      const active=button.dataset.awradFilter==='all';
+      button.classList.toggle('active',active);
+      button.setAttribute('aria-pressed',String(active));
+    });
+    renderPersonal();return;
+  }
+  const preset=event.target.closest('[data-step]');
+  if(preset){
+    const field=document.getElementById('wirdStepInput');
+    if(field){
+      field.value=preset.dataset.step;
+      document.querySelectorAll('[data-step]').forEach(button=>button.classList.toggle('active',button===preset));
+    }
+    return;
+  }
   const action=event.target.closest('[data-action]');
   if(!action)return;
   const id=action.dataset.id;
@@ -537,9 +907,14 @@ document.addEventListener('click',event=>{
     case 'copy':copyDhikr(id);break;
     case 'quran-plus':addPages(1);break;
     case 'quran-minus':addPages(-1);break;
-    case 'personal-add':setPersonalCount(id,1);break;
-    case 'personal-reset':getPersonalCounts()[id]=0;saveState();renderPersonal();showToast('تم تصفير عداد الورد.');break;
-    case 'delete-personal':if(confirm('هل تريد حذف هذا الورد؟')){state.personal=state.personal.filter(x=>x.id!==id);Object.keys(state.personalCounts).forEach(k=>delete state.personalCounts[k][id]);saveState();renderPersonal();renderToday();showToast('تم حذف الورد.');}break;
+    case 'wird-delta':
+    case 'wird-toggle-done':
+    case 'wird-set-count':
+    case 'wird-edit':
+    case 'wird-archive':
+    case 'wird-restore':
+    case 'wird-delete-permanent':
+      handleAwradAction(action.dataset.action,id,action.dataset.delta);break;
     case 'muhasabah-period-toggle':mutateTodayReview(day=>{const set=new Set(day.completedPeriods);if(set.has(id))set.delete(id);else set.add(id);day.completedPeriods=Array.from(set);});break;
     case 'muhasabah-hour-cycle':{const hour=Number(action.dataset.hour);if(Number.isInteger(hour)&&hour>=0&&hour<24)mutateTodayReview(day=>{day.hours[hour]=WirdMuhasabah.cycleHour(day.hours[hour]);});break;}
     case 'muhasabah-note-add':addVigilanceNote();break;
@@ -552,9 +927,53 @@ document.getElementById('themeToggle').addEventListener('click',()=>{state.theme
 document.getElementById('favoritesFilter').addEventListener('click',()=>{favoritesOnly=!favoritesOnly;renderDhikr();});
 document.getElementById('dhikrSearch').addEventListener('input',renderDhikr);
 document.getElementById('addWirdForm').addEventListener('submit',event=>{
-  event.preventDefault();const form=new FormData(event.currentTarget);const title=String(form.get('title')||'').trim(),text=String(form.get('text')||'').trim(),target=Number(form.get('target'));
-  if(!title||!text||!Number.isInteger(target)||target<1||target>100000){showToast('أكمل البيانات وتحقق من العدد.');return;}
-  state.personal.unshift({id:`p-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,title,text,target,kind:String(form.get('kind')||'personal')});saveState();event.currentTarget.reset();event.currentTarget.elements.target.value=100;renderPersonal();renderToday();showToast('أضيف الورد إلى قائمتك.');
+  event.preventDefault();
+  const form=new FormData(event.currentTarget);
+  const title=String(form.get('title')||'').trim();
+  const text=String(form.get('text')||'').trim();
+  const mode=String(form.get('mode')||'count');
+  const kind=String(form.get('kind')||'personal');
+  if(!title||title.length>60||text.length>600){showToast('تحقق من اسم الورد والوصف.');return;}
+  if(!['count','check'].includes(mode)||!['personal','quran','dua','dhikr'].includes(kind)){showToast('طريقة المتابعة أو التصنيف غير صالح.');return;}
+  const target=mode==='check'?1:Number(form.get('target'));
+  const step=mode==='check'?1:Number(form.get('step'));
+  if(mode==='count'&&(!Number.isSafeInteger(target)||target<1||target>WirdAwrad.MAX_TARGET||!Number.isSafeInteger(step)||step<1||step>WirdAwrad.MAX_STEP)){
+    showToast('تحقق من العدد المستهدف وحجم الدفعة.');return;
+  }
+  const wird={
+    id:'p-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),
+    title,text,kind,mode,target,step:mode==='check'?1:Math.min(step,target),archived:false
+  };
+  if(!WirdAwrad.normalizeWird(wird)){showToast('تعذر اعتماد بيانات الورد؛ راجع الاسم والعدد.');return;}
+  const saved=commitAwradChange(next=>{next.personal.unshift(wird);},'أُضيف الورد إلى قائمتك.');
+  if(saved){
+    event.currentTarget.reset();
+    event.currentTarget.elements.mode.value='count';
+    event.currentTarget.elements.target.value=1000;
+    event.currentTarget.elements.step.value=100;
+    document.getElementById('wirdTargetInput').disabled=false;
+    document.getElementById('wirdStepInput').disabled=false;
+    document.getElementById('wirdCountFields').hidden=false;
+    document.getElementById('beadPresets').hidden=false;
+    document.getElementById('addWirdDrawer').open=false;
+    document.querySelectorAll('[data-step]').forEach(button=>button.classList.toggle('active',button.dataset.step==='100'));
+    awradShowArchived=false;awradFilter='all';renderPersonal();
+  }
+});
+document.getElementById('wirdModeSelect').addEventListener('change',event=>{
+  const counting=event.currentTarget.value==='count';
+  document.getElementById('wirdCountFields').hidden=!counting;
+  document.getElementById('beadPresets').hidden=!counting;
+  document.getElementById('wirdTargetInput').disabled=!counting;
+  document.getElementById('wirdStepInput').disabled=!counting;
+});
+document.getElementById('awradSelectedDate').addEventListener('change',event=>{
+  const selected=event.currentTarget.value;
+  if(!WirdAwrad.isDateKey(selected)||selected>todayKey()){
+    event.currentTarget.value=awradSelectedDate;
+    showToast('اختر تاريخًا صحيحًا لا يتجاوز اليوم.');return;
+  }
+  awradSelectedDate=selected;renderPersonal();
 });
 document.getElementById('quranSavePages').addEventListener('click',()=>{const v=document.getElementById('quranCustomPages').value;if(v.trim()===''){showToast('أدخل عدد الصفحات أولًا.');return;}savePages(v);});
 document.getElementById('quranCustomPages').addEventListener('keydown',e=>{if(e.key==='Enter'){if(e.currentTarget.value.trim()===''){showToast('أدخل عدد الصفحات أولًا.');return;}savePages(e.currentTarget.value);}});
