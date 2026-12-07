@@ -712,8 +712,8 @@ test('HTML document IDs are unique and all referenced first-party assets exist o
     const safePath = path.resolve(root, ref.replace(/^\.\//, ''));
     assert.ok(safePath.startsWith(root + path.sep), `asset path must stay inside project: ${ref}`);
     if (ref === 'native-bridge.bundle.js') {
-      assert.match(pkg.scripts['build:native'], /native-bridge-entry\\.mjs/);
-      assert.match(pkg.scripts['build:native'], /--outfile=native-bridge\\.bundle\\.js/);
+      assert.ok(pkg.scripts['build:native'].includes('native-bridge-entry.mjs'));
+      assert.ok(pkg.scripts['build:native'].includes('--outfile=native-bridge.bundle.js'));
       let ignored = false;
       try {
         execFileSync('git', ['check-ignore', '--quiet', 'source/native-bridge.bundle.js'], { cwd: path.dirname(root) });
