@@ -47,5 +47,5 @@ c421d2a2be91e2e4099060268ef3391cef7df9d4a6a16c655d4a157cf5819101  ./tests/browse
 2577afaa25fbe54450334a7c2ae1aa71f1771e84d411f79f970e90fa0630b2c0  ./tests/browser/argon2-csp-probe.js
 12f54171acfd189b774a4b412c960b9fbd7ef3f49657783f95732027ae134540  ./tests/browser/argon2-csp.html
 23cd0428c4854cfe147f1eb815ae661d717ced1b0cd46f1c5a65c020bf62eae2  ./tests/ihya-awrad-ui.test.cjs
-cf5d8685aa040a4636487539333b23bff2ad036ceb7b1b167e621e7e0b63f22b  ./tests/regression.test.cjs
+40138cf9ba2efcf3508bf9aa6608cb2dc9ba20f60cd85a115830a649d97d947b  ./tests/regression.test.cjs
 c2a051df132f55cc2a1c91e715f6d6c46eaab8b9a23f70288d3478e31a8b5e49  ./tests/secure-vault.test.cjs

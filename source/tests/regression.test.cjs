@@ -1763,7 +1763,7 @@ test('backup UI copy matches the encrypted portable export and import behavior',
   assert.match(html, /النسخة المحمولة التي يصدرها وِرد ملف JSON مشفّر بالكامل/);
   assert.match(html, /Argon2id وAES-256-GCM/);
   assert.match(html, /تتطلب استعادتها عبارة المرور نفسها/);
-  assert.match(html, /ملفات JSON القديمة قد تكون غير مشفّرة/);
+  assert.match(html, /أما ملفات JSON القديمة فقد تكون غير مشفّرة/);
   assert.match(html, /لا تتوفر وظيفة تراجع يدوي داخل التطبيق/);
   assert.doesNotMatch(html, /ملفات النسخ الحالية JSON غير مشفرة|النسخ المشفرة قيد التنفيذ/);
 
