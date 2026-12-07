@@ -115,7 +115,6 @@ async function installHooks(context, config) {
       const tx = nativeTransaction.apply(this,args);
       const modeArg = args.length > 1 ? args[1] : 'readonly';
       const mode = typeof modeArg === 'string' ? modeArg : (modeArg && modeArg.mode) || 'readonly';
-      const database = this;
       const getStore = tx.objectStore.bind(tx);
       try {
         Object.defineProperty(tx,'objectStore',{
@@ -127,7 +126,22 @@ async function installHooks(context, config) {
             const nativeGet = store.get.bind(store);
             if (mode === 'readwrite') {
               store.put = function(value,key) {
-                const request = nativePut(value,key);
+                let storedValue = value;
+                if (key === 'primary' &&
+                    (hooks.fault === 'corrupt-primary-after-write' ||
+                     hooks.fault === 'corrupt-primary-and-abort-rollback')) {
+                  if (value && typeof value.ciphertext === 'string' && value.ciphertext.length) {
+                    storedValue = Object.assign({},value);
+                    const chars = storedValue.ciphertext.split('');
+                    const index = Math.floor(chars.length / 2);
+                    chars[index] = chars[index] === 'A' ? 'B' : 'A';
+                    storedValue.ciphertext = chars.join('');
+                    hooks.setFault(hooks.fault === 'corrupt-primary-and-abort-rollback'
+                      ? 'abort-rollback-restore'
+                      : null);
+                  }
+                }
+                const request = nativePut(storedValue,key);
                 if (key === 'primary' && hooks.fault === 'abort-primary-put') {
                   hooks.setFault(null);
                   queueMicrotask(() => { try { tx.abort(); } catch (_) {} });
@@ -153,31 +167,6 @@ async function installHooks(context, config) {
         });
       } catch (_) {}
 
-      const corruption = mode === 'readwrite' &&
-        (hooks.fault === 'corrupt-primary-after-write' ||
-         hooks.fault === 'corrupt-primary-and-abort-rollback')
-        ? hooks.fault : null;
-      if (corruption) {
-        tx.addEventListener('complete',() => {
-          if (hooks.fault !== corruption) return;
-          hooks.setFault(corruption === 'corrupt-primary-and-abort-rollback'
-            ? 'abort-rollback-restore' : null);
-          try {
-            const repair = nativeTransaction.call(database,'records','readwrite');
-            const store = repair.objectStore('records');
-            const request = store.get('primary');
-            request.onsuccess = () => {
-              const envelope = request.result;
-              if (!envelope || typeof envelope.ciphertext !== 'string' || !envelope.ciphertext.length) return;
-              const chars = envelope.ciphertext.split('');
-              const index = Math.floor(chars.length / 2);
-              chars[index] = chars[index] === 'A' ? 'B' : 'A';
-              envelope.ciphertext = chars.join('');
-              store.put(envelope,'primary');
-            };
-          } catch (_) {}
-        },{once:true});
-      }
       return tx;
     };
   },config || {});
@@ -490,8 +479,12 @@ async function testRealIdbWriteReadbackAndRollback(browser,baseUrl) {
     if (!(await window.WirdVault.flush())) throw new Error('Could not store rollback target.');
     window.WirdVault.storage.setItem(recordKey,'candidate-with-bad-readback');
     window.__wirdTestHooks.setFault('corrupt-primary-after-write');
-    if (await window.WirdVault.flush() !== false || window.WirdVault.isBlocked) {
-      throw new Error('Verified rollback did not complete after read-back authentication failure.');
+    const saved = await window.WirdVault.flush();
+    if (saved !== false || window.WirdVault.isBlocked) {
+      throw new Error('Verified rollback did not complete after read-back authentication failure: ' +
+        JSON.stringify({saved,blocked:window.WirdVault.isBlocked,
+          memoryValue:window.WirdVault.storage.getItem(recordKey),
+          injectedFault:window.__wirdTestHooks.fault}));
     }
   },key);
   assert.equal(await page.evaluate(recordKey => window.WirdVault.storage.getItem(recordKey),key),
