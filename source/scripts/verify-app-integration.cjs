@@ -528,7 +528,10 @@ async function testRealIdbWriteReadbackAndRollback(browser,baseUrl) {
     );
     return {value:oldRecords.get(recordKey),blocked:window.WirdVault.isBlocked};
   },{recordKey:key,phrase:PHRASE});
-  assert.equal(evidence.value,'verified-rollback-target');
+  // A second successful flush committed last-verifiable-value before the
+  // intentionally failed candidate write, so that is the rollback record
+  // which must remain decryptable when the subsequent rollback aborts.
+  assert.equal(evidence.value,'last-verifiable-value');
   assert.equal(evidence.blocked,true);
   assert.equal(opened.errors.length,0);
   await opened.context.close();
